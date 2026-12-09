@@ -1,0 +1,9 @@
+# The activity heatmap: PRs merged since a date, paged by `gh api --paginate`. See docs/dev/devboard.md.
+query Activity($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
+    nodes {
+      ... on PullRequest { number title url headRefName mergedAt }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}

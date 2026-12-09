@@ -1,0 +1,426 @@
+---
+type: Guide
+title: devboard
+description: The laptop-local dashboard that shows each issue's stage and launches and monitors the plugin's sessions, and the `devboard` CLI.
+resource: ../src/cli.ts
+tags: [devboard]
+---
+
+# devboard
+
+devboard's board is a laptop-local dashboard for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills: `/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`, and [`/devboard:scout`](../../plugin/docs/scout.md). GitHub stays the record; the board is the control plane and the monitor.
+
+## Install
+
+devboard is on npm as `@ragtag-dev/devboard` and runs on Bun. Install it, and upgrade later with the same command:
+
+```bash
+bun add -g @ragtag-dev/devboard
+```
+
+This puts `devboard` and `devboard-hook` on `PATH` (Bun's global bin, `~/.bun/bin`). Add the [shell helpers](#shell) to `~/.zshrc` once, with `export GITHUB_USERNAME=<your login>`:
+
+```bash
+eval "$(devboard shell)"
+```
+
+The package carries the `devboard` plugin, which holds the skills and registers the [Session hooks](#session-hooks); the sessions devboard starts [load it](#plugin-dir), so there is nothing else to install. Then write a [profile](#profiles), which holds the GitHub token your sessions and boards run with, give each repo devboard should serve a [`devboard.json`](#configuration), run [`devboard doctor`](#doctor) to see what is left, and run `devboard start` (or `_devboard`) from its root.
+
+`devboard --version` prints the installed version, to check it against the latest release before upgrading.
+
+### Releasing
+
+Bump `version` in `devboard/package.json` in a PR and merge it. The merge is the release: the [release workflow](../../.github/workflows/release.yml) tests, typechecks, builds the page, publishes `@ragtag-dev/devboard` to npm with provenance, pushes the tag `v<version>`, and creates a GitHub Release with generated notes. Publishing needs the repository secret `NPM_TOKEN`, a granular npm token that can publish the package.
+
+A merge that touches `devboard/package.json` without a new version does nothing, because the tag already exists.
+
+If a run fails, re-run it from the Actions tab: it skips a version that is already published and carries on to the tag. The Release is best-effort and never fails the run; if it is missing, create it with `gh release create v<version> --verify-tag --generate-notes`.
+
+## Starting it
+
+Tailscale is optional. With it running, devboard also prints and links a tailnet URL for other devices; without it everything works on localhost.
+
+From the root of a repo with a [`devboard.json`](#configuration):
+
+```bash
+# prints the local and tailnet URLs, and opens the board in the browser
+devboard start
+```
+
+`devboard start` ([`src/cli.ts`](../src/cli.ts)) takes your GitHub username from `GITHUB_USERNAME` (the claim; falling back to a personal `gh` keyring login if you have one), builds the page when run from a source checkout whose `web/dist` is missing or older than its sources, prints the local URL and, when Tailscale is installed (`tailscale` on `PATH` or the macOS app), the tailnet URL, and runs the server in the repo root. It runs as one of your [profiles](#profiles): the one named by `DEVBOARD_PROFILE`, else your default, and it refuses to start when you have none. With the profile's `secrets: "op"` the server runs under one `op run --env-file=<envFile>`, so the server's `gh` and every session it launches act as the profile's account without another Touch ID prompt; with `secrets: "none"` Bun loads its `envFile` (if set) as plain values. It runs under `caffeinate -is` when `caffeinate` exists (macOS), keeping the laptop awake for the sessions. It listens on `devboard.json`'s `port` (default 4300; `DEVBOARD_PORT` overrides it): open `http://localhost:4300`, or `http://<machine>.<tailnet>.ts.net:4300` from a phone; plain http is fine for a dashboard. Give each repo on a laptop its own `port`, so two boards can run at once and each session's hooks reach its own. Once it is serving, the board opens in the default browser at its local URL ([`src/open.ts`](../src/open.ts)), unless a devboard page on the laptop reconnects within a few seconds (so a restart adds no second tab) or the launch came over SSH. SSH is read from the launching shell's environment, so inside tmux it is whoever started that tmux session that counts, not who is attached to it now. A foreground `devboard start` is stopped with Ctrl-C, and a board `rc` started with [`devboard stop`](#stop).
+
+### rc
+
+`devboard rc [--no-devb] [--profile <name>] [claude args…]` (`_rc`) is how you start your own session ([`src/rc.ts`](../src/rc.ts)). The session and the board it starts both run as one of your [profiles](#profiles): the one named by `--profile`, else `DEVBOARD_PROFILE`, else your default. Nothing in the repo says which account that is, and with no profile `rc` refuses to start and says how to create one. It first [checks the token reaches the repo](#repo-access), then brings this repo's devboard up, unless `--no-devb` or it is already serving on the config's `port`; a board that is already serving is left as it is, whichever profile it runs as. The board runs in a detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, where it keeps running after the Claude session ends, until [`devboard stop`](#stop); `rc` waits up to 2 minutes for it (long enough for op's Touch ID prompt) and prints its URLs. A board `rc` starts opens in the browser [the same way](#starting-it); one that is already serving is not opened. Then it runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `claudeArgs`, the profile's, and your args, at the repo root. With the profile's `secrets: "op"` it runs under `op run --env-file=<envFile> --no-masking`, with `secrets: "none"` it loads `envFile` as plain values, and it runs under `caffeinate -is` when there is one. It exports `DEVBOARD_PORT`, so the session's hooks reach this repo's board, and `DEVBOARD_PROFILE`, so a devboard started from the session runs as the same profile. Later args win, so a one-off `--model` or `--effort` beats both pins. It replaces each repo's own `claude-remote.sh`.
+
+So `_rc` works from any workspace. In a checkout with no `devboard.json`, or outside a git checkout, it starts the same session with no board. With no profiles file either, `rc` says what's missing and how to set it up instead of failing. At a terminal it offers to start `claude --plugin-dir <the bundled plugin> /devboard:setup` at the repo root, as you rather than a profile, since setup changes repo and board settings a profile's token often can't; without a terminal it prints the command. A `devboard.json` that exists but is invalid is still an error, not a reason to fall back.
+
+### stop
+
+`devboard stop`, run in the repo's checkout, kills the tmux session `devboard-<prefix>` that `rc` started and says so ([`src/rc.ts`](../src/rc.ts)); when no board is running it says that instead. It stops only the board: ticket sessions (`<prefix>-<verb>-<issue>`) and the dev servers keep running. A board started in the foreground with `devboard start` is stopped with Ctrl-C; `stop` leaves it alone, reports it, and exits 1. It also exits 1, with a warning, when the port still answers 5 seconds after the session was killed.
+
+### Profiles
+
+A profile is a token and Claude args of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.config/devboard/profiles.json` (`$XDG_CONFIG_HOME/devboard/profiles.json` when that is set):
+
+```jsonc
+{
+  // used when no profile is asked for; optional with a single profile
+  "default": "personal",
+  "profiles": {
+    "personal": {
+      // absolute, under ~/, or relative to this file; default none
+      "envFile": "personal.env",
+      // "op": resolve envFile with `op run`; "none" (default): load it as plain values
+      "secrets": "op",
+      // passed to claude; default []
+      "claudeArgs": ["--model", "claude-opus-5-5"]
+    },
+    "work": { "envFile": "work.env", "secrets": "op" }
+  }
+}
+```
+
+`secrets` defaults to `none`: the env file holds the token itself, readable only by you (`chmod 600`), and nothing else needs installing. 1Password is optional: with `secrets: "op"` the file holds `op://` references that its CLI resolves at launch, which keeps the token off disk.
+
+Unknown keys are errors. The profile is the one named by `--profile <name>` (`rc` only), else `DEVBOARD_PROFILE`, else `default`, else the only profile; with several and none chosen, devboard lists them and exits. There is no per-repo mapping: to use another profile in one repo, pass `--profile` there.
+
+```bash
+# the default profile, for the session and the board
+_rc
+
+# another profile for both, with a one-off claude arg
+_rc --profile work --effort high
+
+# the board alone, as another profile
+DEVBOARD_PROFILE=work devboard start
+```
+
+Where there is no `devboard.json`, the session runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the profile's `claudeArgs` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate` as above, at the repo root (or where you are, outside a checkout). It starts no board and sets no `DEVBOARD_PORT`, and nothing is written to the repo.
+
+A profile with no `envFile` only pins Claude args: its sessions act as your own `gh` login and SSH key. Sessions launched from a board still need a `GH_TOKEN`, so such a profile suits `rc` only.
+
+An env file holds the token and routes git through it:
+
+```bash
+# the token itself; with secrets: "op", its reference instead: op://<vault>/<item>/<field>
+GH_TOKEN=<token>
+
+# Route git over HTTPS so it uses GH_TOKEN, not the personal SSH key.
+GIT_CONFIG_COUNT=3
+GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf
+GIT_CONFIG_VALUE_0=git@github.com:
+GIT_CONFIG_KEY_1=credential.helper
+GIT_CONFIG_VALUE_1=
+GIT_CONFIG_KEY_2=credential.helper
+GIT_CONFIG_VALUE_2=!gh auth git-credential
+```
+
+Keep the `GIT_CONFIG_*` lines: without them `git` in the session still uses your SSH key, which reaches every repo you can and can push.
+
+With only those lines you are the committer as well as the author. When the token is a machine account's, add the account as the committer, so its commits are attributed to it while the author stays your own git identity:
+
+```bash
+GIT_COMMITTER_NAME=<login>
+# the id is printed by: gh api users/<login> --jq .id
+GIT_COMMITTER_EMAIL=<id>+<login>@users.noreply.github.com
+```
+
+#### Repo access
+
+Before a session starts, `rc` asks GitHub whether the profile's `GH_TOKEN` reaches the repo behind `origin` ([`src/access.ts`](../src/access.ts)), reading an `op://` token with `op read`. It prints nothing when it does. Otherwise:
+
+- a pending collaborator invitation for this repo is accepted, and `rc` says so. Only this repo's invitation is ever accepted;
+- with no invitation, `rc` prints the link to the repo's collaborator settings, where a repo admin invites the account in the browser. Run `rc` there again and it accepts;
+- for a fine-grained token, it says to add the repo to the token instead;
+- a token GitHub rejects is reported as expired or revoked.
+
+After any of these messages `rc` waits for Enter at a terminal, since Claude Code clears the screen; Ctrl-C there cancels the launch. The session starts either way. The check is skipped outside a checkout, without a GitHub `origin`, without a `GH_TOKEN` in the env file, and when GitHub can't be reached.
+
+#### A profile's token
+
+Which token depends on who owns the repos the profile is for:
+
+- **Repos in an organization you belong to, or your own**: a fine-grained personal access token, made as yourself under Settings → Developer settings → Fine-grained tokens.
+  - **Resource owner**: the organization, or your user. The token reaches only its owner's repos, which is what keeps profiles apart; an organization may have to allow or approve it first.
+  - **Repository access**: all of the owner's repositories, or only the ones you pick.
+  - **Repository permissions**, for a read-only session: `Contents`, `Issues`, `Pull requests`, and `Actions`, each **Read-only** (`Metadata` is added for you). Raise `Contents` and `Pull requests` to **Read and write** for a profile that should push branches and open PRs.
+- **Repos you share with other people's accounts**: a machine account's classic token with the `repo` scope, since a fine-grained token can't reach a repo you are only a collaborator on. The account reaches only the repos it is invited to ([Repo access](#repo-access)), and it can push to them: a classic token has no read-only form. Add the account's committer identity to the env file, as above. For the ticket workflow the token also needs the `project` scope, to move issues on the board, and `workflow`, to push branches that change `.github/workflows/`.
+
+A classic token of your own doesn't fit: its `repo` scope is read and write on every private repo you can reach, in every organization. Any of these tokens limits what the session can do on GitHub, not on disk: a session can still read any checkout on the laptop.
+
+### shell
+
+`devboard shell` prints shell functions for `~/.zshrc` (bash works too) that work in every repo, so no repo needs its own aliases ([`src/shell.ts`](../src/shell.ts)):
+
+- `_rc`: `devboard rc`, as one of your [profiles](#profiles);
+- `_devboard`: `devboard start` from the repo root;
+- `_check <branch>`: fetch and check out a remote branch, fast-forwarding;
+- `_reset`: hard-reset the current branch to its upstream.
+
+### plugin-dir
+
+`devboard plugin-dir` prints the folder of the plugin that comes with the package ([`src/plugin.ts`](../src/plugin.ts)): `plugin/` beside `devboard/` in a source checkout, else `plugin/` inside the installed package. `rc` and the launcher pass it to `claude --plugin-dir`, so their sessions load the plugin without an install; for plain `claude` sessions, export it as `CLAUDE_CODE_PLUGIN_DIRS` ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). It exits 1 when the package has no plugin folder.
+
+### doctor
+
+`devboard doctor` checks, read-only, that this laptop and repo are set up for the workflow, printing ✓, ✗ with the fix, or – when a check is skipped ([`src/doctor.ts`](../src/doctor.ts)). It exits 1 when any check fails. It covers:
+
+- tools on `PATH` (`op` only when the profile has `secrets: "op"`), `GITHUB_USERNAME`, Claude Code login, and the board port;
+- your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
+- the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, an [OKF](../../plugin/docs/okf.md) docs bundle, `.claude/worktrees/` ignored, and the servers station's scripts present;
+- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, the `scout` label, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
+
+The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`). doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
+
+`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key exits 1 with no output.
+
+`devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<n> app=http://localhost:<appPort> tailnet=http://<host>:<appPort>` (no `tailnet=` without Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
+
+`devboard link <issue>` prints this repo's dashboard URLs for one issue, as one line: `local=http://localhost:<port>/#<issue> tailnet=http://<host>:<port>/#<issue>` (no `tailnet=` without Tailscale), with the port as `devboard start` picks it. The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)).
+
+`devboard board-options` reads a board's Status options as JSON on stdin (`[{ id, name, color, description }]`) and prints the plan for matching them to the [Project board](#project-board) names: `changes`, a `rows` table (keep, rename, or add), and the full `options` list for `updateProjectV2Field`, with each existing option's `id` kept ([`src/board.ts`](../src/board.ts)). The `/devboard:setup` skill sends that list unchanged.
+
+For UI work: `bun run dev:server` (API on 4300) and `bun run dev` (Vite on 4301, proxying `/api` and `/hooks`) in `devboard/`, both started from the target repo's checkout so the config is found. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
+
+### Previewing a branch
+
+To look at a devboard change before it is released, run the branch's devboard from a clone of this repo against a target checkout:
+
+```bash
+# builds the page and serves it on 4310, beside your own on 4300
+bun run --cwd <devboard clone>/devboard preview --root <target checkout>
+```
+
+`--root` defaults to the current directory. The preview reads the target's `devboard.json`, lock dirs, and tmux sessions like your own devboard, but keeps its own sessions file (`${TMPDIR}/devboard/<repo>/preview/`), and hooks still go to 4300, so its sessions show only what tmux reports. It runs without `op run` or `caffeinate`, inheriting the profile's env from the shell or session that starts it (with the profile's `secrets: "none"` Bun still loads its `envFile`). It is for looking at the change: launch and stop sessions from your own devboard. It exits on its own 30 minutes after its last page closes (no open page and no request), so a forgotten preview stops polling GitHub; run it again to bring it back. A preview is not listed on [other boards](#other-boards), shows its repo name without a menu, and only prints its URL, without opening the browser.
+
+## Configuration
+
+devboard finds the repo root with `git rev-parse --show-toplevel` from where it is started and reads `devboard.json` there; a missing or invalid file is a startup error naming the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. `envFile`, `secrets`, and `bot`, which older versions read, are errors that say to remove them: the token and identity come from your [profile](#profiles). [`devboard.example.json`](../devboard.example.json) is a full example.
+
+```jsonc
+{
+  // GitHub project whose Status column drives the stages; required
+  "project": "my-app",
+  // tmux session names: <prefix>-<verb>-<issue>; default "dev"
+  "sessionPrefix": "app",
+  // passed to every launched claude, before the profile's own; default []
+  "claudeArgs": ["--model", "claude-opus-5-5", "--effort", "medium"],
+  // the dashboard's port (DEVBOARD_PORT overrides it); unique per repo so boards run side by side; default 4300
+  "port": 4300,
+  "stations": {
+    // omitted: no test-DB station
+    "testDb": { "lockDir": "${TMPDIR}/my-app-dev-stack" },
+    // omitted: no dev-servers station, no Serve or Stop serving
+    "servers": {
+      "lockDir": "${TMPDIR}/my-app-dev-stack",
+      // not used by devboard: the command the serve skill brings the stack up with
+      "up": "bin/dev/dev-stack.sh up --app",
+      // run with sh -c in the root by Stop serving
+      "down": "bin/dev/dev-stack.sh down",
+      // the served app, linked from the station; default 3000
+      "appPort": 3000,
+      // Stop serving only removes worktrees under this; default shown
+      "serveWorktreePrefix": ".claude/worktrees/serve-"
+    }
+  }
+}
+```
+
+`${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`). The page shows only configured stations and leaves the Stations panel out when there are none; the cat room keeps the scratching post and cat tree as furniture, empty. Below, `<prefix>` is the configured `sessionPrefix`, and paths and commands not under devboard are examples.
+
+### Project board
+
+devboard finds the board by exact title among the repo owner's projects: the title must equal `project`, case included. It reads and sets the Status field's options `Backlog`, `To Do`, `In Progress`, and `In Review` ([`STATUS`](../src/traces.ts)), also matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed. Other options, such as `Done`, are ignored. `/devboard:setup` makes those changes as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)).
+
+## Happy path
+
+1. A ticket starts in Backlog. Click **Refine** on its card: the session asks you its questions (answer in the Claude app; they show in Waiting on you), then rewrites the issue and moves it to To Do. Or click **Ready** when it needs no refining, which moves it straight to To Do, or refine it on GitHub and move it yourself. Click **Plan** on its card. The session writes the plan and opens the plan PR; the card moves to Plan review and the PR shows in Waiting on you. The session then reads **finished: close it**: click **Close**.
+2. Review the plan PR on GitHub. Leave comments (or reply with your pick when it asks you to choose an approach) and click **Re-plan**, or merge it; the card moves to Ready to work. To reject the plan, close the PR without merging: on its next poll devboard stops the plan session if it is still open and releases your claim (unassigns you and sets `Status` to `To Do`), so the card is back in To Do with **Plan** offered.
+3. **Work**. The session works the steps on a draft PR (progress `k/n` on the card), then marks it ready; the card moves to Work review. **Close** the session.
+4. Optionally **Serve** to try the branch (the URL is in the Dev servers station and the serve session's reply), then **Stop serving** when you are done.
+5. Review the work PR on GitHub. To have Claude change something, leave comments (or request changes) and click **Re-work**: the session turns the PR back to draft (the card moves to Working), addresses the review, and marks it ready again. Otherwise merge it; the issue closes and the card moves to Recently completed.
+
+Closing a finished session only ends the Claude process and its tmux window; the PR, the issue, and the transcript are unaffected, and no other action is needed. Leaving it open lets you ask it follow-ups, but blocks launching the same skill on that issue again (a re-plan needs the plan session closed first).
+
+## The page
+
+Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop). Pipeline and Recently completed fold behind the caret on their heading.
+
+- **Repo name and switcher**: the header shows the repo's name (the checkout's directory name) beside the devboard title. When other devboards are running on this machine the name is a menu of them, by name; picking one opens that board's main page in the same tab, on the host the page was opened on, so it works on localhost and over the tailnet. With no other board running it is plain text. How boards find each other: [Other boards](#other-boards).
+- **Activity**: the grid icon at the top right, on the devboard title's row, opens a heatmap of every PR merged into the repo in the last 30 days (plan, work, and any other branch), one square per local day, greener with more merges (0 / 1 / 2–3 / 4–5 / 6+). Hovering a square previews that day's PRs by title; clicking or tapping pins it.
+- **Cat room**: the cat-face icon beside Activity opens [`/pets`](#cat-room-pets).
+- **Scout**: the compass icon beside the cat room opens a small popover to start a [scout run](../../plugin/docs/scout.md): pick all categories or one, or type a free-text focus (which replaces the category), and click **Scout** to launch `<prefix>-scout` running `/devboard:scout code <args>`. While `<prefix>-scout` is live the icon takes the session's colour and the popover shows its state, **Join**, and a stop or close button instead.
+- **Waiting on you** (top, loudest): every plan review, work review, and session waiting on a permission prompt or question, each with the link or place that resolves it (a plan-review row links `plan` · `PR #n`, a work-review row its `PR #n`; a review row notes changes requested and merge conflicts), grouped under the owner's avatar and GitHub username (you first, then other devs alphabetically, then unclaimed). Your devboard's sessions are yours; a review belongs to the issue's first assignee. Prompts and questions are answered in the Claude app (Remote Control, listed under Code; a waiting session's row links straight to it) or with `tmux attach -t <session>`; devboard is not a chat client.
+- **Stations**: the test DB holder and its queue, and which issue the dev servers are serving, with the app URL on the host you opened devboard on and a `Stop serving` button.
+- **Sessions**: every `<prefix>-*` session, its state, last hook event, a **Join** button that opens it in the Claude app (once its Remote Control URL is known; see [Sessions](#sessions)), and a stop button.
+- **Pipeline**: one column per in-flight stage (below), except that `backlog` issues share the To Do lane, listed under the `todo` ones; `done` has its own section. Cards show the claim (assignee avatar), labels, step progress (a segmented bar on Working cards, one segment per plan step, the current one pulsing while a session runs; `k/n` on Work review; no bar until the work PR's first `Step k/n done` comment), badges (`choose approach`, `changes requested`, `merge conflict` when the open plan or work PR conflicts with `main`, `stale claim`), links to the issue and its PRs (`plan` opens the plan's rendered `OVERVIEW.md` and `PR #n` the plan PR beside it; `plan` is left out when the plan PR has no overview), any live session with **Join** leading the buttons once its Remote Control URL is known, and the actions for the stage: `Ready` (backlog: sets Status to `To Do`), `Plan` (to do), `Refine` (backlog and to do: launches `/devboard:refine`), `Re-plan` (plan review; the re-plan reads the PR's review comments and any reply picking an approach), `Work` (ready to work), `Resume` (working, no live session), `Re-work` (work review, no live work session; the session addresses the work PR's review comments on its draft, then marks it ready again), `Serve` (working, work review), `Stop serving` (while serving; see [Serving](#serving)), `Stop <verb>` (live refine, plan, or work session), `Release claim` (stale). A refusal shows inline on the card; replacing another issue's dev servers asks to confirm.
+- **Recently completed**: the 10 most recently completed issues (closed, or work PR merged), newest first, in two columns, each card saying when it completed. Kept out of the Pipeline so the done pile doesn't crowd the stages still moving.
+- **Scout reports**: every open `scout` report issue, newest first, with its age, comment count, and a link; open when there are any. Comment the finding numbers to keep on the report first, then click **Promote** to launch `<prefix>-promote-<report>` running `/devboard:scout promote <report>`; while that session is live the row shows it with **Join** and a stop or close button instead. Scout reports never appear in the Pipeline or Recently completed, and get no cat.
+
+## Cat room (/pets)
+
+`/pets` is a second page over the same live state, drawn as a cozy isometric lofi study room in three.js with no labels or panels: each in-flight issue is a cat at the spot for its stage, and a need bubble over a cat means its Claude session is waiting on you. A cat's state is learned from where it is; with a mouse, hovering a cat previews its card along the bottom and clicking pins it there; hovering a piece of furniture names the spot, except the basket, which previews the PR heatmap. On a phone a tap opens the card. A cat's card shows its issue's card from the main page, the same component. The model (zones, needs, click targets) is the pure `packages/devboard/src/pets.ts`; the page and scene are in `packages/devboard/web/src/pets/`, and three.js is loaded only on this page.
+
+| Stage | Zone | The cat |
+| --- | --- | --- |
+| Backlog | Backlog bed | naps |
+| To do | Bed | naps |
+| Backlog or To do, refining | Mirror | grooms itself |
+| Planning | Map | reads the map |
+| Plan review, Work review | Door | waits by the door (on you) |
+| Ready to work | Mat | stretches |
+| Working | Desk | types on the laptop |
+
+A Backlog or To Do cat goes to the mirror while its refine session is starting, running, waiting, idle, or finished but still open, and walks back to its bed once the session ends.
+
+Cats are low-poly figures: one walks or hops to its new spot when its stage changes, and pops in or out when it appears or leaves. Backlog cats nap in their own rose bed beside the lavender To Do bed. A cat's coat and name come from a hash of the issue number, so a cat looks the same on every device and after a reload.
+
+- **Needs** come from the issue's most urgent live session (refine, plan, work, or serve): **food** for a permission prompt, **water** for a question, **yarn** (play) for an idle session waiting for input or serving a branch to try, a **drumstick** (hungry) once such a session has sat idle for over 5 minutes (so the page meows again), and a **heart** (pets) for a finished session to close. With no session need, a cat whose plan or work review is waiting on you is bored and shows **yarn** too. `starting` and `running` sessions need nothing, and a cat whose session is busy is never bored. In the board's status-light colours, a cat with a need shows its emoji in an amber thought bubble over an amber ring, a cat whose session is starting or running gets an emerald ring, and a cat whose issue is a [stale claim](#launching-claims-and-release) is mad: a red ring, flattened ears, angry brows, a lashing tail, and a 💢 by its head, with a red 😾 status line on its card. A teammate's waiting cat (a review whose issue's first assignee is another dev, by the main page's ownership in `src/waiting.ts`) keeps the amber ring but has no bubble. Sessions are always yours, since a devboard only sees its own laptop's; with your login unknown, every cat counts as yours.
+- **Hovering or clicking a cat**: with a mouse, hovering a cat previews its card in the same spot the pinned card uses, and clicking pins it; while a card is pinned (or the whiteboard list is open), hovering another cat or server shows that one's card until the pointer leaves, and the selection ring follows whichever card is on screen. On a phone a tap opens the card, with no preview. The card (a sheet along the bottom on a phone) shows the cat's name, where it is and what that means, a status line in the board's session colours (yellow with its need when it waits on you, green with the verb while a session is starting or running; a server's hover tooltip shows the same dot), then the board's card for its issue (`web/src/Card.tsx`, the same component as the main page, so its labels, avatar, badges, step bar, `plan` · `PR #n` · `work #n` links, live session lines, and buttons match, with the same confirm prompts and inline errors), with **Join** leading its buttons for the session that produced its need (else any live session with a Remote Control URL). A plan-review cat with no session URL targets the overview (else the plan PR), for example from its notification. A generic cat has none. Clicking elsewhere or Escape closes the card.
+- **Scratching post** (test DB): the holder scratches it and the queue sits beside it in order. **Cat tree** (dev servers): the serving issue's cat perches on top, and clicking the tree opens the served app on `:3000`. A cat at a station is drawn there instead of in its zone; a lock taken outside a ticket session is a plain grey cat whose card says "Someone's terminal". **Basket**: the recently completed issues sleep in it, at most 12. Its cats can't be hovered or clicked one by one; the basket and the pile on it act as one spot. Hovering it previews the main page's **Activity** heatmap near the top of the room, clear of the basket, and clicking pins it like a cat's card.
+- **Alerts**: when one of your cats (not a teammate's) gains a new need while the page is open, the page meows loudly (synthesised with Web Audio, with the radio dipped for a moment so it is heard) and, on `localhost`, shows a browser notification that opens the cat's target. Loading or reloading the page never alerts. Sound and notifications are on by default, but browsers keep audio locked until you interact, so the first click or keypress anywhere on the page unlocks audio and asks for notification permission; until then the speaker icon in the header pulses amber. Notifications need a secure context, so over the tailnet's plain http only the meow plays (the icon's tooltip says so). The mute state is remembered in the browser's `localStorage`.
+- **Waiting-on-you whiteboard**: beside the door hangs the board's **Waiting on you** list (the same rows, from [`src/waiting.ts`](../src/waiting.ts)), handwritten with `#n`, the reason, and the title under each owner's avatar and username, grouped and ordered like the main page (you first, other devs alphabetically, unclaimed last), six rows at most with a "+n more". An avatar that can't load (for example the `github.com/<login>.png` fallback, which may fail CORS) is drawn as the owner's initial. An amber light over it pulses and washes the wall while anything is waiting, and is dark when nothing is. Clicking the whiteboard opens the full list, grouped by owner like the main page, with the same links to resolve each row.
+- **Session servers**: each Claude session is a big server along the left wall, live ones first (a row on the floor, then a row stacked on top, eight at most). Its light strips, floor glow, and screen face are in the board's status-light colours: green and steaming while it is starting or running, yellow when it is waiting or idle (it needs you), dark once ended. The screen names its verb and issue; hovering previews its session card and clicking pins it, like a cat's: the session's name, its issue, its state in the same colours with its last event, and, like a row of the main page's Sessions list, **Join** (greyed out, with the reason in its tooltip, while a live session has no Remote Control URL yet; a [branch preview](#previewing-a-branch) never gets one, since hooks go to 4300) and **Stop** (**Close** once its skill is done; **Stop serving** for a serve). Clicking a server also rings its issue's cat.
+- **Zoom and pan**: the mouse wheel (or a trackpad pinch) zooms toward the cursor and a drag pans; on a phone, pinch with two fingers to zoom and drag to pan. Zoom runs from 1× (the whole room) to 3× and starts at 1.3×; the last zoom is remembered in the browser's `localStorage`.
+- **Ambience**: the window's sky follows the local clock, the wall clock shows the real time, and a lava lamp glows on top of the bookshelf. The record player, or the now-playing chip, tunes in a free lofi hip-hop internet radio station, moving to the next station in [`src/radio.ts`](../src/radio.ts) if one is down, and the chip shows the song and artist. Browsers can't read a stream's titles, so the page polls `GET /api/radio/<station>` every 20 s while it plays, and the server reads the stream's ICY metadata (cached 15 s, known stations only). Under the radio plays a faint city generated with Web Audio (no audio files): street rumble, the odd passing car, and rain now and then. It is off on load because browsers block autoplay, and the header's sound button mutes it along with the meow. Separately from the radio, each busy spot plays a sound matching what its cat does, decided by `soundingSpots` in [`src/pets.ts`](../src/pets.ts): keyboard typing at the desk, a purr at the mirror, paper rustles and pencil strokes at the map, and claws on sisal at the scratching post, each while a cat there has a session starting or running (at the post only the holder counts, never the queue), plus a low hum at the cat tree whenever a cat perches there, i.e. while the dev servers are up. A spot plays once however many cats are there; the beds, mat, door, and basket stay silent. All are synthesised with Web Audio, wait for audio to be unlocked, and follow the mute button.
+
+## Another dev
+
+Each dev runs their own devboard on their own laptop; there is no shared server. GitHub is the only shared state: the assignee says who has an issue (and devboard refuses to launch on someone else's), `Status` says a session is running, and the PRs give the stage. Another dev's sessions and locks are not visible, only their claims.
+
+## Follow-ups
+
+- A pixel-art room view of the same `/api/state` (sessions at stations, the test-DB queue, a wave for waiting-on-you), as a third page alongside the main board and the [cat room](#cat-room-pets).
+- HTTPS and push notifications for waiting-on-you, through Tailscale Serve.
+- Writing the derived stage back to the project board's `Status`.
+
+## Session hooks
+
+Every Claude Code session started from a configured repo runs `devboard-hook` ([`bin/devboard-hook.sh`](../bin/devboard-hook.sh)) on its lifecycle events, registered by the `devboard` plugin's [`hooks/hooks.json`](../../plugin/hooks/hooks.json). The plugin comes with devboard and is loaded per session with `--plugin-dir` ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set. That file also holds one hook that is not devboard's, which approves reads of the plugin's own files ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). Each `devboard-hook` entry runs only when `devboard-hook` is on `PATH`. The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`, where `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in the session's repo's `devboard.json` (read with `sed`, so no Bun start on every tool call), else 4300, with two headers taken from the session's environment:
+
+- `X-Devboard-Issue: $DEVBOARD_ISSUE` — the issue (or, for `promote`, the scout report) the session was launched for; empty for `<prefix>-scout` and for a session you started yourself;
+- `X-Devboard-Verb: $DEVBOARD_VERB` — `plan`, `work`, `serve`, `refine`, `promote`, or `scout`; empty for your own sessions.
+
+| Event | Matcher | Meaning for devboard |
+| --- | --- | --- |
+| `SessionStart` | — | session is running; payload carries `session_id` |
+| `PermissionRequest` | — | a permission prompt is showing: waiting on a human |
+| `PreToolUse` | `AskUserQuestion` | a question is pending: waiting on a human |
+| `PostToolUse` | — | a tool finished: a question was answered or a permission approved, so the session is working again |
+| `Stop` | — | the turn finished: the session is idle (or done) |
+| `SessionEnd` | — | the session exited |
+
+All payloads carry `session_id`, `cwd`, `hook_event_name`, `permission_mode`, and `transcript_path`; the tool events also carry `tool_name`, `SessionStart` carries `source`, and `SessionEnd` carries `reason`.
+
+The hook is a no-op when no devboard is listening: `curl --max-time 1`, all output discarded, always exit 0. It never prints to stdout, because a `PermissionRequest` or `PreToolUse` hook's stdout is read as a decision; the prompt is always shown as normal. The hooks run synchronously (not `async`) so devboard receives `PreToolUse` before the matching `PostToolUse`.
+
+## Launching sessions
+
+The server runs [`bin/devboard-launch.sh`](../bin/devboard-launch.sh), which starts a skill in a detached tmux session (needs `tmux`):
+
+```bash
+# tmux session <prefix>-plan-42 running /devboard:p 42; also work, serve, and refine
+bin/dev/devboard-launch.sh plan 42
+# <prefix>-promote-51 running /devboard:scout promote 51
+bin/dev/devboard-launch.sh promote 51
+# <prefix>-scout running /devboard:scout code security (the focus is optional, one line)
+bin/dev/devboard-launch.sh scout security
+# kill <prefix>-plan-42; `stop scout` takes no issue
+bin/dev/devboard-launch.sh stop plan 42
+```
+
+Each session is named `<prefix>-<verb>-<issue>`, except the issue-less `<prefix>-scout` (one at a time), and the script refuses to start one that already exists. It runs `claude --permission-mode auto --remote-control <name>` (so the app lists it under that name) plus `--plugin-dir <the bundled plugin>`, the config's `claudeArgs` (a repo can pin the model and effort there, shared with `_rc`) and the board's profile's, in the repo root, with `DEVBOARD_ISSUE`/`DEVBOARD_VERB`, `GH_TOKEN`, and every variable the profile's `envFile` sets passed in through `tmux -e`. The server hands it the root, prefix, env file, Claude args, and its own port as `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE`, `DEVBOARD_CLAUDE_ARGS` (a JSON array, starting with the `--plugin-dir` pair), and `DEVBOARD_PORT`, which the session's hooks post to. It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID. It waits for Claude's `❯` input prompt, types the skill command, and returns.
+
+These are ordinary interactive sessions: they are listed in the Claude app under Code, where permission prompts and questions are answered, or you can `tmux attach -t <prefix>-plan-42` and detach again with `Ctrl-b` then `d`, which leaves the session running (`Ctrl-c` or `/exit` in the pane would end it). `tmux kill-session -t <prefix>-plan-42` is the emergency stop.
+
+## Pipeline stages
+
+The server (`devboard start`, or `bun run start` in `devboard/`, port `DEVBOARD_PORT`, else the config's `port`, on `0.0.0.0`) polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs (with their head commit and up to 30 changed file paths), of which only `claude/*` branches count. Issues labelled `scout` are split out first ([`splitScoutReports`](../src/stage.ts)): open ones become `scoutReports` (`{ number, title, url, createdAt, commentCount }`, newest first) and closed ones are dropped, so they never get a stage. Each remaining issue's stage is derived from its PRs and its project `Status` ([`stage.ts`](../src/stage.ts)), first match wins:
+
+Branch names, step comments, the approach marker, and `Status` values are the [traces](#traces) defined in [`src/traces.ts`](../src/traces.ts).
+
+| Condition | Stage |
+| --- | --- |
+| issue closed, or work PR `claude/<n>-*` merged | `done` |
+| work PR open, draft | `working` |
+| work PR open, ready | `work_review` (waiting on you) |
+| plan PR `claude/plan-<n>` open | `plan_review` (waiting on you) |
+| plan PR merged, `Status` `In Progress` | `working` (`/devboard:work` running before its first push) |
+| plan PR merged | `ready_to_work` |
+| `Status` `In Progress` | `planning` |
+| plan PR closed unmerged (none open or merged), `Status` `In Review` | `todo` |
+| `Status` `To Do` | `todo` |
+| anything else | `backlog` |
+
+When an issue has several plan or work PRs (a re-plan), the open one wins, else the latest merged. Each issue also carries `needsApproachChoice` (the open plan PR's body says "Choose an approach before merging"), `changesRequested` (the review decision of the PR under review: the open plan PR in `plan_review`, the ready work PR in `work_review`), `mergeConflict` (the open plan or work PR's `mergeable` is `CONFLICTING`; `UNKNOWN`, which GitHub returns until it has computed it, counts as no conflict), step progress from the latest `Step k/n done` comment on the work PR, `claimedBy` (assignee logins), the plan PR's `overviewUrl` (its `plans/todo/<folder>/OVERVIEW.md` from the PR's changed files, on GitHub at the PR's head commit so it still resolves after merge and branch deletion; `null` when the PR has none, and always `null` on the work PR), `planClosedAt` (when the latest plan PR was closed without merging and no plan PR is open or merged, else `null`), and for `done` issues `completedAt` (when the issue closed, else when its work PR merged). Only the 10 latest `done` issues by `completedAt` are kept. Separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones. `GET /api/state` returns `{ fetchedAt, rateLimit, issues, scoutReports, activity: { prs, error? }, error? }`; `GET /api/events` is an SSE stream that sends it on connect and on every change. A failed poll keeps the last good issues and sets `error`, and pauses every GitHub call (both polls and the refresh after a launch) until the token's GraphQL budget resets when it is spent, else for 5 minutes; `error` ends with the time it will retry.
+
+The server runs as its [profile](#profiles): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs the `project` scope to read `Status`. GraphQL is limited to 5000 points an hour per token, not requests, and every devboard, preview, and session using the same token shares its budget. The pipeline query costs about 5 points, so a devboard spends about 300 an hour on it plus 60 or more on the heatmap (1 point a page); at the old 20 s cadence two devboards and their sessions ran the budget out. The pipeline query also asks for its `rateLimit` (`cost`, `limit`, `remaining`, `resetAt`): the server logs it on every poll, and the page header shows it after the last poll's time as a small bar that fills as the budget is used (amber past four fifths), with the reset time. A failed poll keeps the last reading.
+
+## Traces
+
+devboard reads the workflow's state from what the skills leave on GitHub. Each trace has one formatter and one parser in [`src/traces.ts`](../src/traces.ts), tested against each other, and a `devboard` helper that writes it, and the `devboard` plugin's skills write every trace through the helpers, never by hand:
+
+| Trace | Format | Helper |
+| --- | --- | --- |
+| plan branch | `claude/plan-<n>` | `devboard branch plan <n>` |
+| work branch | `claude/<n>-<slug>`, the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>` |
+| step comment on the work PR | first line `Step k/n done: <title>`, then any body | `devboard step <pr> <k> <n> <title…>` (body from stdin) |
+| approach marker in a plan PR body | `Choose an approach before merging` | `devboard approach-marker` |
+| project `Status` | `To Do`, `In Progress`, `In Review` (and `Backlog`, which refine and scout promote file into) | `devboard status <n> [<status>]` (prints it, or adds the issue to the project and sets it) |
+
+The helpers run `gh` in the repo root with whatever token it has, and read the project from `devboard.json`.
+
+## Sessions
+
+The server keeps a registry of the sessions it launched, keyed by tmux session name, fed by the hooks above (requests without `X-Devboard-Verb`, or without `X-Devboard-Issue` for any verb but `scout` — your own sessions — are ignored) and reconciled with `tmux list-sessions` every 3 s. The registry is saved to devboard's own state dir, `${TMPDIR}/devboard/<repo>/devboard-sessions.json` (`<repo>` is the root's directory name), so a restart keeps each session's last hook state (a finished plan stays `idle`); saved sessions whose tmux session is gone are marked `ended`, and an `<prefix>-*` tmux session the file does not know (launched by hand) is adopted as `running`. A hook that fires while the server is down is still missed until the session's next event.
+
+Each session's Claude app URL comes from its transcript (the hook payload's `transcript_path`): Remote Control writes a `bridge_status` line with the `https://claude.ai/code/session_…` URL near the start, and the server reads the first 64 KB until it finds it. That line is not a documented interface, so if a Claude Code update changes it, the Join button just stops appearing. An adopted session gets its URL on its next hook. The links open the native app: on a computer as `claude://claude.ai/code/session_…`, which the Claude desktop app handles (without it installed, the link does nothing); on a phone as the https URL, which the Claude app claims as a universal link.
+
+| State | Meaning |
+| --- | --- |
+| `starting` | launched, waiting for its `SessionStart` |
+| `running` | working; any hook event other than the ones below returns a session here |
+| `waiting` (`permission`) | a permission prompt is showing: answer it in the Claude app or `tmux attach` |
+| `waiting` (`question`) | an `AskUserQuestion` is pending: answer it the same way |
+| `idle` | the turn finished (`Stop`). The page shows **finished: close it** with a `Close` button once the skill's work shows on GitHub (plan → plan review or later, work → work review or later, refine → past Backlog, promote → its report closed, scout → an open report created after the session started); otherwise **idle: waiting for input**, a session waiting for you to type. A finished session is left running so you can still read or follow up in it, and closed with one click |
+| `ended` | the session exited or its tmux session is gone; listed for 10 minutes |
+
+## Stations
+
+The same 3 s tick reads each configured station's lock files from its `lockDir` (the repo's own scripts write them; the plugin's dev-stack template writes `servers.lock`: [dev-stack.md](../../plugin/templates/docs/guides/dev-stack.md)) into `stations`, `null` for a station that is not configured: `testdb.holder` and `testdb.waiters` (oldest first; dead pids dropped) and `servers.holder`, each `{ pid, issue, branch, since }`. When a lock file has no `issue` (a run without `DEVBOARD_ISSUE`, or a ticket branch whose own `dev-stack.sh` predates the field), it is taken from a `claude/<n>-*` branch name; otherwise it is a run from someone's own terminal.
+
+## Other boards
+
+Servers stay one per repo, each on its own port, and share only a registry of which are running ([`src/boards.ts`](../src/boards.ts)). Each server that is not a preview writes `${TMPDIR}/devboard-boards/<port>.json` (`{ name, port, pid }`) when it starts and removes it when it exits. The same 3 s tick reads that directory into the snapshot's `boards`, leaving out its own port and dropping (and deleting) an entry whose pid is gone, so a board that was killed drops out too. The snapshot's `repo` is the board's own name.
+
+A board running a devboard older than 0.12.0 never registers, so it is not listed until it is restarted on a newer one.
+
+## Launching, claims, and release
+
+`POST /api/launch { verb, issue }` (or `{ verb: "scout", args? }`, where `args` is one line of at most 200 characters) runs `devboard-launch.sh` after these checks, each a 409 with the reason:
+
+- the tmux session `<prefix>-<verb>-<issue>` (or `<prefix>-scout`) already exists (or a launch of it is still starting); this is the only check for `scout`;
+- `promote`: the issue is not an open scout report;
+- `refine`: the issue's stage is past `todo`;
+- `plan`/`work`/`refine`: the issue is assigned to someone other than `GITHUB_USERNAME`, or is `In Progress` with no assignee (a session someone started outside devboard; assign yourself on GitHub to take it over). Your own claim does not block, so resume and re-plan work;
+- `work` while the plan PR is still open;
+- `serve` while the dev servers serve a different issue: 409 with `confirm: true`; repeat with `confirm: true` to replace it (serving is last-one-wins).
+
+**The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches `Status`; the skills set that. `serve`, `scout`, and `promote` claim nothing.
+
+When a poll finds an issue with `planClosedAt` (a plan PR closed unmerged), devboard acts once per closure ([`closedPlanActions`](../src/finished.ts)): it stops a live plan session on the issue that started before the close, and, when the issue is `In Review` and assigned to you with no session started since, releases it like a stale claim. A failure is logged and not retried.
+
+`POST /api/stop { verb, issue }` kills a `plan`, `work`, `refine`, or `promote` session's tmux session; `{ verb: "scout" }` kills `<prefix>-scout`.
+
+## Serving
+
+A serve is one thing with one stop. **Serve** launches `<prefix>-serve-<n>`, which runs the [`serve`](../../plugin/skills/serve/SKILL.md) skill: it checks the branch out in a `serve-<n>` worktree and starts the dev servers. The session then shows as **serving #n** and stays up for follow-ups (restart the backend, look at a log) while you test. The served app has a tailnet URL only with Tailscale running; on localhost it works without it.
+
+**Stop serving** (on the served card, in the Dev servers station, and on the serve session; `POST /api/serve-stop`, or `/api/stop` with `verb: "serve"`) is done by devboard directly, without a Claude session: it kills every `<prefix>-serve-*` session, runs the station's `down` command (for example `bin/dev/dev-stack.sh down`), and removes the served checkout recorded in `servers.lock`'s `root` with `git worktree remove --force --force`, but only when it is under `serveWorktreePrefix`. Without the servers station, `serve` launches and Stop serving are refused (409). Serving a different issue (after the confirm) stops the current serve the same way first. `/devboard:serve stop` in a terminal session still works as before.
+
+An issue is `claimStale` when its `Status` is `In Progress`, it is assigned to you, and none of your live sessions is on it (a crashed or killed run). `POST /api/release { issue }` removes your assignee and sets `Status` to `To Do` with the same code as `devboard status`. It only works on your own stale claims; another dev's claim is shown, never touched.
+
+`POST /api/ready { issue }` (the **Ready** button) sets `Status` to `To Do` with the same code as `devboard status`, only for an issue in the `backlog` stage (409 otherwise), and assigns nobody.
+
+The server only answers loopback and Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), since it listens on `0.0.0.0`, and POSTs must be `Content-Type: application/json` so another site's page cannot trigger a launch. With `curl`, pass `-H 'Content-Type: application/json'`.

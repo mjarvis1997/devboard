@@ -1,0 +1,111 @@
+import { describe, expect, test } from 'bun:test'
+import { parseConfig } from './config'
+import { doctor, formatResults, type DoctorDeps } from './doctor'
+
+const ENV = `GH_TOKEN=op://v/i/token
+GIT_CONFIG_COUNT=3
+GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf
+GIT_CONFIG_VALUE_0=git@github.com:
+GIT_CONFIG_KEY_1=credential.helper
+GIT_CONFIG_VALUE_1=
+GIT_CONFIG_KEY_2=credential.helper
+GIT_CONFIG_VALUE_2=!gh auth git-credential
+GIT_COMMITTER_EMAIL=42+bot@users.noreply.github.com
+`
+const FILES: Record<string, string> = {
+  'docs/index.md': '---\nokf_version: "0.2"\n---\n# Docs\n',
+  'bin/dev/dev-stack.sh': '#!/bin/sh',
+}
+const USER_FILES: Record<string, string> = {
+  'settings.json': JSON.stringify({ enabledPlugins: { 'other@x': true } }),
+}
+const OPTIONS = ['Backlog', 'To Do', 'In Progress', 'In Review'].map((name, i) => ({ id: String(i), name, color: 'GRAY', description: '' }))
+const GH: Record<string, string> = {
+  'api user': 'bot\n',
+  'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE' }),
+  'label list': JSON.stringify([{ name: 'scout' }]),
+  'api repos/o/r/rules/branches/main': JSON.stringify([{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }]),
+  'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
+  'api graphql': JSON.stringify({ data: { node: { viewerCanUpdate: true, repositories: { nodes: [{ nameWithOwner: 'o/r' }] }, field: { options: OPTIONS } } } }),
+}
+
+const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
+
+function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null } = {}): DoctorDeps {
+  const files = { ...FILES, ...over.files }
+  const user = { ...USER_FILES, ...over.user }
+  const gh = { ...GH, ...over.gh }
+  return {
+    root: '/r',
+    profile: over.profile ?? { profile: PROFILE, text: ENV },
+    env: { GITHUB_USERNAME: 'me', ...over.env },
+    has: () => true,
+    read: (p) => files[p] ?? null,
+    readUser: (p) => user[p] ?? null,
+    listening: async () => false,
+    pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
+    run: async (cmd) => {
+      if (cmd[0] === 'git') return { code: 0, stdout: '' }
+      if (cmd[0] === 'claude') return { code: 0, stdout: '{ "loggedIn": true }' }
+      const reply = gh[cmd.slice(1, 3).join(' ')]
+      return reply == null ? { code: 1, stdout: '' } : { code: 0, stdout: reply }
+    },
+  }
+}
+
+const c = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', up: 'bin/dev/dev-stack.sh up', down: 'bin/dev/dev-stack.sh down' } } })
+const failing = async (d: DoctorDeps) => (await doctor(c, d)).filter((r) => r.status === 'fail').map((r) => r.name)
+
+describe('doctor', () => {
+  test('a fully set-up repo passes every check', async () => {
+    expect(await failing(deps())).toEqual([])
+  })
+
+  test('each known gap fails with its own check', async () => {
+    const old = ENV.replace('GIT_CONFIG_COUNT=3', 'GIT_CONFIG_COUNT=2').replace('GIT_CONFIG_VALUE_1=\n', 'GIT_CONFIG_VALUE_1=!gh auth git-credential\n')
+    expect(await failing(deps({ profile: { profile: PROFILE, text: old } }))).toEqual(['env file: credential helpers'])
+    const template = ENV.replace('op://v/i/token', 'op://<vault>/<item>/<field>')
+    expect(await failing(deps({ profile: { profile: PROFILE, text: template } }))).toEqual(['env file: secret references'])
+    expect(await failing(deps({ profile: { profile: PROFILE, text: null } }))).toEqual(['profile env file'])
+    expect(await failing(deps({ profile: { error: 'no profiles file at /h/profiles.json' } }))).toEqual(['profile'])
+    expect(await failing(deps({ gh: { 'label list': '[]' } }))).toEqual(['scout label'])
+    expect(await failing(deps({ gh: { 'api repos/o/r/rules/branches/main': '[]' } }))).toEqual(['main ruleset'])
+    expect(await failing(deps({ files: { 'docs/index.md': '# Docs' } }))).toEqual(['OKF docs bundle'])
+    expect(await failing(deps({ gh: { 'project list': JSON.stringify({ projects: [] }) } }))).toEqual(['project board'])
+    expect(await failing(deps({ files: { '.claude/settings.json': JSON.stringify({ enabledPlugins: { 'factory@ragtag': true } }) } }))).toEqual(['no plugin entries in the repo'])
+    expect(await failing(deps({ files: { '.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { ragtag: {} } }) } }))).toEqual(['no plugin entries in the repo'])
+    expect(await failing(deps({ pluginDir: null }))).toEqual(['plugin bundled'])
+  })
+
+  test('an installed copy of the plugin fails, with the uninstall command', async () => {
+    const results = await doctor(c, deps({ user: { 'settings.json': JSON.stringify({ enabledPlugins: { 'factory@ragtag': true } }) } }))
+    expect(results.filter((r) => r.status === 'fail')).toMatchObject([{ name: 'no installed copy', fix: 'claude plugin uninstall factory@ragtag' }])
+    expect(await failing(deps({ user: { 'settings.json': null } }))).toEqual([])
+  })
+
+  test("the committer must be the token's account, when the env file sets one", async () => {
+    expect(await failing(deps({ gh: { 'api user': 'someone\n' } }))).toEqual(['env file: committer identity'])
+    const mine = ENV.replace(/GIT_COMMITTER_EMAIL=.*\n/, '')
+    expect(await failing(deps({ gh: { 'api user': 'someone\n' }, profile: { profile: PROFILE, text: mine } }))).toEqual([])
+  })
+
+  test('a profile without an env file runs as you: its checks are skipped', async () => {
+    const results = await doctor(c, deps({ profile: { profile: { ...PROFILE, envFile: null, secrets: 'none' }, text: null } }))
+    expect(results.filter((r) => r.status === 'fail')).toEqual([])
+    expect(results.find((r) => r.name === 'profile env file')).toMatchObject({ status: 'skip' })
+  })
+
+  test('a GH_TOKEN GitHub rejects fails, instead of skipping the GitHub checks', async () => {
+    expect(await failing(deps({ gh: { 'api user': null }, env: { GH_TOKEN: 't' } }))).toEqual(['gh identity'])
+  })
+
+  test('without gh auth the GitHub checks are skipped, not failed', async () => {
+    const results = await doctor(c, deps({ gh: { 'api user': null } }))
+    expect(results.filter((r) => r.status === 'fail')).toEqual([])
+    expect(results.at(-1)).toMatchObject({ name: 'GitHub checks', status: 'skip' })
+  })
+
+  test('formatResults marks each line and indents the fix', () => {
+    expect(formatResults([{ name: 'a', status: 'ok' }, { name: 'b', status: 'fail', detail: 'd', fix: 'f' }])).toEqual(['✓ a', '✗ b — d', '    fix: f'])
+  })
+})

@@ -1,0 +1,97 @@
+# Publishes @ragtag-dev/devboard to npm when a version bump merges to main, then tags and releases it. Needs the NPM_TOKEN secret.
+# See devboard/docs/devboard.md#releasing.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: ['devboard/package.json']
+
+permissions:
+  contents: write
+  # for npm provenance
+  id-token: write
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      released: ${{ steps.version.outputs.released }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version and whether its tag exists
+        id: version
+        run: |
+          version=$(node -p "require('./devboard/package.json').version")
+          code=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" || code=$?
+          # Only 2 means no such tag; any other failure must not read as "not released".
+          case "$code" in
+            0) released=true; echo "v$version is already released, nothing to do" ;;
+            2) released=false; echo "releasing v$version" ;;
+            *) exit "$code" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+
+  devboard:
+    needs: check
+    if: needs.check.outputs.released == 'false'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    defaults:
+      run:
+        working-directory: devboard
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun test
+
+      - run: bun run typecheck
+
+      # The package ships the built page, so installing needs no build.
+      - run: bun run build
+
+      - name: Check the tarball carries the plugin
+        run: |
+          files=$(npm pack --dry-run --json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8'))[0].files.map((f) => f.path).join('\\n')")
+          for file in plugin/.claude-plugin/plugin.json plugin/hooks/hooks.json plugin/skills/p/SKILL.md; do
+            echo "$files" | grep -qx "$file" || { echo "the package is missing $file"; exit 1; }
+          done
+
+      # A re-run after a failed tag push must get past a version the registry already has.
+      - name: Publish, unless this version is already published
+        run: |
+          if [ "$(npm view "@ragtag-dev/devboard@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "$VERSION is already published"
+          else
+            npm publish --provenance --access public
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Tag the release
+        run: git tag "v$VERSION" && git push origin "v$VERSION"
+
+      # Release notes never fail a release.
+      - name: Create the GitHub Release
+        continue-on-error: true
+        run: gh release create "v$VERSION" --verify-tag --generate-notes --title "v$VERSION"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

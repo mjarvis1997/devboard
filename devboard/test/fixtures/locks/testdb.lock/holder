@@ -1,0 +1,5 @@
+pid=100
+issue=42
+branch=claude/42-x
+since=2026-10-03 12:00:00
+cmd=bun run test

@@ -1,0 +1,367 @@
+#!/usr/bin/env bun
+// The devboard command. Run it from the root (or anywhere) of a checkout with a devboard.json. See docs/devboard.md.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { parseBoardOptions, planStatusOptions } from './board'
+import { config, ConfigError, dashboardPort, repoRoot, type Config } from './config'
+import { doctor, formatResults, type DoctorDeps } from './doctor'
+import { run } from './exec'
+import { getStatus, gh, setStatus, type Gh } from './github'
+import { readStations } from './locks'
+import { openFlag } from './open'
+import { activeProfile, loadProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
+import { pluginDir } from './plugin'
+import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
+import { SHELL_INIT } from './shell'
+import { tailnetHost } from './tailnet'
+import { APPROACH_MARKER, isStatus, planBranch, STATUS, stepComment, workBranch } from './traces'
+import type { LockEntry } from './types'
+import { version as VERSION } from '../package.json'
+
+const PKG = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
+const SERVER = join(PKG, 'src/server.ts')
+const PREVIEW_PORT = '4310'
+
+export const USAGE = `usage: devboard <command>
+
+  start                         start the dashboard for the checkout you are in (devboard.json port, default 4300)
+  stop                          stop the devboard that rc started for the checkout you are in
+  preview [--root <path>]       build this devboard and run it on port 4310 for the checkout at <path> (default: here)
+  config [--raw] <key>          print one devboard.json value as JSON (a string raw with --raw), e.g. stations.servers.up
+  rc [--no-devb] [claude args…]  start this repo's devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile
+  rc [--profile <name>] […]     as that ~/.config/devboard profile, not the default; without a devboard.json, a session with no board
+  shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
+  doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
+  serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
+  link <issue>                  print this repo's devboard URLs with the issue's card highlighted
+  board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
+  status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
+  step <pr> <k> <n> <title…>    comment "Step k/n done: <title>" on the PR, with the body from stdin when piped
+  branch plan <issue>           print the plan branch name
+  branch work <issue> <title…>  print the work branch name
+  approach-marker               print the line a plan PR body carries when the reviewer must pick an approach
+  plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
+  version                       print the installed devboard version (also --version, -v)`
+
+export class UsageError extends Error {}
+
+// What the helpers touch outside the process, stubbed in tests.
+export interface Deps {
+  gh: Gh
+  config: () => Config
+  tailnet: () => Promise<string | null>
+  out: (line: string) => void
+  err: (line: string) => void
+  // Piped stdin, or null at a terminal.
+  stdin: () => Promise<string | null>
+  doctor: () => DoctorDeps
+  stop: (c: Config) => Promise<{ line: string; code: number }>
+  pluginDir: () => string | null
+}
+
+const realDeps: Deps = {
+  gh,
+  config,
+  tailnet: () => tailnetHost(),
+  out: (line) => console.log(line),
+  err: (line) => console.error(line),
+  stdin: async () => (process.stdin.isTTY ? null : await new Response(Bun.stdin.stream()).text()),
+  doctor: () => {
+    const root = repoRoot()
+    return {
+      root,
+      profile: doctorProfile(),
+      env: process.env,
+      has: (cmd) => Bun.which(cmd) !== null,
+      run: async (cmd) => {
+        const r = await run(cmd, root)
+        return { code: r.code, stdout: r.stdout }
+      },
+      read: (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null),
+      readUser: (path) => {
+        const file = join(homedir(), '.claude', path)
+        return existsSync(file) ? readFileSync(file, 'utf8') : null
+      },
+      listening: serving,
+      pluginDir: pluginDir(),
+    }
+  },
+  stop: stopBoard,
+  pluginDir,
+}
+
+// The profile doctor checks, with its env file's text; a missing or invalid profiles file is a result, not a crash.
+function doctorProfile(): DoctorDeps['profile'] {
+  try {
+    const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
+    const text = profile.envFile && existsSync(profile.envFile) ? readFileSync(profile.envFile, 'utf8') : null
+    return { profile, text }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+function positive(arg: string | undefined): number {
+  const n = Number(arg)
+  if (!arg || !Number.isInteger(n) || n <= 0) throw new UsageError(USAGE)
+  return n
+}
+
+// The server command line: under `op run` when the profile's secrets come from 1Password, else with its env
+// file loaded by Bun, and under caffeinate when there is one so the laptop stays awake for the sessions.
+export function serverCommand(p: Profile, has: (cmd: string) => boolean): string[] {
+  let cmd = ['bun', ...(p.envFile && p.secrets === 'none' ? [`--env-file=${p.envFile}`] : []), 'run', SERVER]
+  if (p.secrets === 'op') cmd = ['op', 'run', `--env-file=${p.envFile}`, '--no-masking', '--', ...cmd]
+  // -i blocks idle sleep, -s system sleep on AC, for the server and every session it spawns.
+  if (has('caffeinate')) cmd = ['caffeinate', '-is', ...cmd]
+  return cmd
+}
+
+// One value by dotted path; undefined when there is no such key.
+export function configValue(c: Config, key: string): unknown {
+  let v: unknown = c
+  for (const part of key.split('.')) {
+    if (typeof v !== 'object' || v === null || !Object.hasOwn(v, part)) return undefined
+    v = (v as Record<string, unknown>)[part]
+  }
+  return v
+}
+
+// One line of key=value fields, for skills to read; tailnet= only with a tailnet host.
+export function servingLine(holder: LockEntry, appPort: number, host: string | null): string {
+  const fields = [
+    `worktree=${holder.root ?? ''}`,
+    `branch=${holder.branch ?? ''}`,
+    `issue=${holder.issue ?? ''}`,
+    `app=http://localhost:${appPort}`,
+    ...(host ? [`tailnet=http://${host}:${appPort}`] : []),
+  ]
+  return fields.join(' ')
+}
+
+// The page highlights the card named by the hash; tailnet= only with a tailnet host.
+export function linkLine(issue: number, port: number, host: string | null): string {
+  return [`local=http://localhost:${port}/#${issue}`, ...(host ? [`tailnet=http://${host}:${port}/#${issue}`] : [])].join(' ')
+}
+
+// Newest mtime under dir, skipping skip.
+function newest(dir: string, skip: string): number {
+  let t = 0
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name)
+    if (p === skip) continue
+    t = Math.max(t, e.isDirectory() ? newest(p, skip) : statSync(p).mtimeMs)
+  }
+  return t
+}
+
+// The published package ships web/dist built; a source checkout rebuilds it when any page source is newer.
+async function buildPageIfStale() {
+  const web = join(PKG, 'web')
+  if (!existsSync(join(web, 'src'))) return
+  const index = join(web, 'dist', 'index.html')
+  if (existsSync(index) && newest(web, join(web, 'dist')) <= statSync(index).mtimeMs) return
+  await buildPage()
+}
+
+async function buildPage() {
+  const code = await Bun.spawn(['bun', 'run', 'build'], { cwd: PKG, stdout: 'inherit', stderr: 'inherit' }).exited
+  if (code !== 0) throw new Error('building the page failed')
+}
+
+// Your GitHub username (the claim). Only the name is needed, never a personal token: claims are made
+// with the profile's token. Falls back to a personal gh keyring login if you have one.
+async function githubUsername(): Promise<string> {
+  if (process.env.GITHUB_USERNAME) return process.env.GITHUB_USERNAME
+  const env = { ...process.env }
+  delete env.GH_TOKEN
+  const proc = Bun.spawn(['gh', 'api', 'user', '-q', '.login'], { env, stdout: 'pipe', stderr: 'ignore' })
+  const login = (await new Response(proc.stdout).text()).trim()
+  if ((await proc.exited) !== 0 || !login) throw new Error('set GITHUB_USERNAME to your GitHub username (e.g. in ~/.zshrc); see docs/devboard.md')
+  return login
+}
+
+async function start(): Promise<number> {
+  const c = config()
+  const root = repoRoot()
+  const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
+  const port = String(dashboardPort(c))
+  const me = await githubUsername()
+  await buildPageIfStale()
+  const host = await tailnetHost()
+  console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
+  console.log(`local:   http://localhost:${port}`)
+  if (host) console.log(`tailnet: http://${host}:${port}`)
+  const proc = Bun.spawn(serverCommand(profile, (cmd) => Bun.which(cmd) !== null), {
+    cwd: root,
+    // DEVBOARD_PROFILE, so the sessions the server launches use this profile's env file and Claude args.
+    env: { ...process.env, GITHUB_USERNAME: me, DEVBOARD_PORT: port, DEVBOARD_PROFILE: profile.name, DEVBOARD_OPEN: openFlag(process.env) },
+    stdio: ['inherit', 'inherit', 'inherit'],
+  })
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => proc.kill(sig))
+  return proc.exited
+}
+
+// A branch's devboard beside your own: its own sessions file, the same locks and tmux sessions, and no
+// op run or caffeinate, since it inherits the profile's env from the session or shell that starts it.
+async function preview(root: string): Promise<number> {
+  process.chdir(root)
+  // Fail on a bad devboard.json before building.
+  config()
+  const profile = activeProfile()
+  await buildPage()
+  const host = await tailnetHost()
+  console.log(`devboard preview of ${PKG} for ${repoRoot()}`)
+  console.log(`local:   http://localhost:${PREVIEW_PORT}`)
+  if (host) console.log(`tailnet: http://${host}:${PREVIEW_PORT}`)
+  const envFile = profile?.envFile && profile.secrets === 'none' ? [`--env-file=${profile.envFile}`] : []
+  const proc = Bun.spawn(['bun', ...envFile, 'run', SERVER], {
+    cwd: repoRoot(),
+    env: { ...process.env, DEVBOARD_PORT: PREVIEW_PORT, DEVBOARD_PREVIEW: '1', DEVBOARD_OPEN: '0' },
+    stdio: ['inherit', 'inherit', 'inherit'],
+  })
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => proc.kill(sig))
+  return proc.exited
+}
+
+export async function main(args: string[], deps: Deps = realDeps): Promise<number> {
+  const [cmd, ...rest] = args
+  switch (cmd) {
+    case 'start':
+      if (rest.length) break
+      return start()
+    case 'stop': {
+      if (rest.length) break
+      const { line, code } = await deps.stop(deps.config())
+      ;(code === 0 ? deps.out : deps.err)(line)
+      return code
+    }
+    case 'preview': {
+      if (rest.length === 0) return preview(process.cwd())
+      if (rest.length === 2 && rest[0] === '--root') return preview(resolve(rest[1]))
+      break
+    }
+    case 'rc': {
+      const { profile, args } = takeProfileFlag(rest)
+      const profiles = loadProfiles()
+      const name = profile ?? (process.env.DEVBOARD_PROFILE || undefined)
+      if (isSetUp()) return rc(deps.config(), repoRoot(), requireProfile(profiles, name), args)
+      if (profiles) return rcProfile(pickProfile(profiles, name), args)
+      if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/devboard.md#profiles`)
+      return offerSetup()
+    }
+    case 'shell':
+      if (rest.length) break
+      deps.out(SHELL_INIT)
+      return 0
+    case 'doctor': {
+      if (rest.length) break
+      const results = await doctor(deps.config(), deps.doctor())
+      for (const line of formatResults(results)) deps.out(line)
+      return results.some((r) => r.status === 'fail') ? 1 : 0
+    }
+    case 'config': {
+      const raw = rest[0] === '--raw'
+      const keys = raw ? rest.slice(1) : rest
+      if (keys.length !== 1) break
+      const v = configValue(deps.config(), keys[0])
+      // Silent, so a caller can tell a missing key (exit 1) from a value.
+      if (v === undefined) return 1
+      deps.out(raw && typeof v === 'string' ? v : JSON.stringify(v))
+      return 0
+    }
+    case 'serving': {
+      if (rest.length) break
+      const servers = deps.config().stations.servers
+      if (!servers) {
+        deps.err('devboard.json has no stations.servers')
+        return 1
+      }
+      const holder = readStations({ testDb: null, servers }).servers?.holder
+      if (holder) deps.out(servingLine(holder, servers.appPort, await deps.tailnet()))
+      return 0
+    }
+    case 'link': {
+      if (rest.length !== 1) break
+      deps.out(linkLine(positive(rest[0]), dashboardPort(deps.config()), await deps.tailnet()))
+      return 0
+    }
+    case 'board-options': {
+      if (rest.length) break
+      const current = parseBoardOptions((await deps.stdin()) ?? '')
+      if (!current) break
+      deps.out(JSON.stringify(planStatusOptions(current), null, 2))
+      return 0
+    }
+    case 'status': {
+      if (rest.length < 1 || rest.length > 2) break
+      const issue = positive(rest[0])
+      if (rest.length === 1) {
+        deps.out((await getStatus(issue, deps.gh)) ?? '')
+        return 0
+      }
+      const status = rest[1]
+      if (!isStatus(status)) {
+        deps.err(`unknown status "${status}"; one of: ${Object.values(STATUS).join(', ')}`)
+        return 1
+      }
+      await setStatus(issue, status, deps.gh)
+      deps.out(`#${issue} → ${status}`)
+      return 0
+    }
+    case 'step': {
+      if (rest.length < 4) break
+      const [pr, k, n] = [positive(rest[0]), positive(rest[1]), positive(rest[2])]
+      if (k > n) throw new UsageError(USAGE)
+      const body = stepComment(k, n, rest.slice(3).join(' '), (await deps.stdin()) ?? undefined)
+      deps.out((await deps.gh(['pr', 'comment', String(pr), '--body', body])).trim())
+      return 0
+    }
+    case 'branch':
+      if (rest[0] === 'plan' && rest.length === 2) {
+        deps.out(planBranch(positive(rest[1])))
+        return 0
+      }
+      if (rest[0] === 'work' && rest.length >= 3) {
+        deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' ')))
+        return 0
+      }
+      break
+    case 'approach-marker':
+      if (rest.length) break
+      deps.out(APPROACH_MARKER)
+      return 0
+    case 'plugin-dir': {
+      if (rest.length) break
+      const dir = deps.pluginDir()
+      if (!dir) throw new Error('this devboard has no plugin folder; reinstall devboard')
+      deps.out(dir)
+      return 0
+    }
+    case 'version':
+    case '--version':
+    case '-v':
+      if (rest.length) break
+      deps.out(VERSION)
+      return 0
+    case 'help':
+    case '--help':
+    case '-h':
+      deps.out(USAGE)
+      return 0
+  }
+  throw new UsageError(USAGE)
+}
+
+// main with errors turned into exit codes: 2 and the usage for bad arguments, 1 for anything else.
+export async function cli(args: string[], deps: Deps = realDeps): Promise<number> {
+  try {
+    return await main(args, deps)
+  } catch (e) {
+    deps.err(e instanceof Error ? e.message : String(e))
+    return e instanceof UsageError ? 2 : 1
+  }
+}
+
+if (import.meta.main) process.exit(await cli(process.argv.slice(2)))

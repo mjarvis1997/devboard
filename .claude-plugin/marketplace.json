@@ -1,0 +1,12 @@
+{
+  "name": "ragtag-dev",
+  "owner": { "name": "mjarvis1997" },
+  "metadata": { "description": "Claude Code plugins for a GitHub-issue workflow" },
+  "plugins": [
+    {
+      "name": "devboard",
+      "source": "./plugin",
+      "description": "Ticket workflow: issue → refine → plan PR → work PR → serve, plus scout"
+    }
+  ]
+}

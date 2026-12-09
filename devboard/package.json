@@ -1,0 +1,60 @@
+{
+  "name": "@ragtag-dev/devboard",
+  "version": "0.14.0",
+  "description": "A laptop-local dashboard for a GitHub-issue workflow run by Claude Code sessions; the workflow's Claude Code plugin comes with it",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mjarvis1997/devboard.git",
+    "directory": "devboard"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "devboard": "src/cli.ts",
+    "devboard-hook": "bin/devboard-hook.sh"
+  },
+  "files": [
+    "src",
+    "!src/*.test.ts",
+    "bin",
+    "web/dist",
+    "plugin",
+    "docs",
+    "devboard.example.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "scripts": {
+    "start": "bun run src/server.ts",
+    "dev": "vite --config web/vite.config.ts",
+    "dev:server": "bun run --hot src/server.ts",
+    "build": "tsc -p web/tsconfig.json && vite build --config web/vite.config.ts",
+    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit -p tsconfig.json && bunx tsc -p web/tsconfig.json",
+    "preview": "bun src/cli.ts preview",
+    "prepack": "rm -rf plugin && cp -R ../plugin plugin",
+    "postpack": "rm -rf plugin"
+  },
+  "dependencies": {
+    "hono": "^4.12.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/bun": "^1.3.11",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@types/three": "^0.186.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.13",
+    "three": "^0.186.1",
+    "typescript": "~5.8.3",
+    "vite": "^8.0.1"
+  }
+}

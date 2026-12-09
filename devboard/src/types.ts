@@ -1,0 +1,62 @@
+// The /api/state shape, shared with the page (web/). Keep this file free of Bun/Node imports.
+import type { MergedPr } from './activity'
+import type { Session } from './sessions'
+import type { PipelineIssue, ScoutReport } from './stage'
+
+export type { MergedPr } from './activity'
+export type { Session, SessionState } from './sessions'
+export type { PipelineIssue, PrRef, ScoutReport, Stage } from './stage'
+
+export interface LockEntry {
+  pid: number
+  issue: number | null
+  branch: string | null
+  since: string | null
+  // The checkout being served (servers.lock only).
+  root: string | null
+}
+
+// A station devboard.json does not configure is null.
+export interface Stations {
+  testdb: { holder: LockEntry | null; waiters: LockEntry[] } | null
+  servers: { holder: LockEntry | null } | null
+}
+
+// GitHub's GraphQL budget for the profile's token, as of the last pipeline poll.
+export interface RateLimit {
+  cost: number
+  limit: number
+  remaining: number
+  resetAt: string
+}
+
+export interface BoardIssue extends PipelineIssue {
+  claimStale: boolean
+}
+
+export interface BoardRef {
+  name: string
+  port: number
+}
+
+export interface Snapshot {
+  // This board's repo: the served checkout's directory name.
+  repo: string
+  // The other devboards running on this machine; always empty on a preview.
+  boards: BoardRef[]
+  fetchedAt: string | null
+  rateLimit: RateLimit | null
+  login: string | null
+  issues: BoardIssue[]
+  // Open scout report issues, newest first; never in `issues`.
+  scoutReports: ScoutReport[]
+  sessions: Session[]
+  // devboard.json's sessionPrefix, for session names the page builds.
+  sessionPrefix: string
+  stations: Stations
+  // The served app's port, null without the servers station.
+  appPort: number | null
+  // PRs merged in the last ~30 days, for the activity heatmap.
+  activity: { prs: MergedPr[]; error?: string }
+  error?: string
+}

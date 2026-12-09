@@ -1,0 +1,137 @@
+import { describe, expect, test } from 'bun:test'
+import { parseConfig } from './config'
+import { boardEnv, boardSession, parseEnvFile, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
+
+const PLUGIN = ['--plugin-dir', '/pkg/plugin']
+
+describe('rcCommand', () => {
+  test("op secrets: caffeinate, op run on the profile's env file, the plugin, the repo's pin, the profile's, then the passed args", () => {
+    const c = parseConfig({ project: 'p', sessionPrefix: 'sf', port: 4301, claudeArgs: ['--model', 'm'] })
+    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: ['--effort', 'low'] }
+    expect(rcCommand(c, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
+      cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'low', '--effort', 'high'],
+      env: { DEVBOARD_PORT: '4301', DEVBOARD_PROFILE: 'work' },
+    })
+    expect(boardSession(c)).toBe('devboard-sf')
+  })
+
+  test('no secrets manager: the env file is loaded into the env, no caffeinate without it', () => {
+    const c = parseConfig({ project: 'p' })
+    const read = (p: string) => (p === '/h/.env' ? 'GH_TOKEN=t\n' : '')
+    expect(rcCommand(c, { name: 'me', envFile: '/h/.env', secrets: 'none', claudeArgs: [] }, [], () => false, read, [])).toEqual({
+      cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
+      env: { DEVBOARD_PORT: '4300', DEVBOARD_PROFILE: 'me', GH_TOKEN: 't' },
+    })
+  })
+})
+
+describe('stopBoard', () => {
+  const c = parseConfig({ project: 'p', sessionPrefix: 'sf', port: 4301 })
+  // `answers` is what the port check returns, in order; the last one repeats.
+  function deps(killed: boolean, answers: boolean[]) {
+    const seen = { kills: [] as string[], ports: [] as number[], sleeps: [] as number[] }
+    let i = 0
+    return {
+      seen,
+      kill: async (session: string) => {
+        seen.kills.push(session)
+        return killed
+      },
+      serving: async (port: number) => {
+        seen.ports.push(port)
+        return answers[Math.min(i++, answers.length - 1)]
+      },
+      sleep: async (ms: number) => {
+        seen.sleeps.push(ms)
+      },
+    }
+  }
+
+  test('killed and the port goes quiet: stopped, exit 0', async () => {
+    const d = deps(true, [true, true, false])
+    expect(await stopBoard(c, d)).toEqual({ line: 'Stopped devboard on port 4301 (tmux session devboard-sf)', code: 0 })
+    expect(d.seen.kills).toEqual(['devboard-sf'])
+    expect(d.seen.ports).toEqual([4301, 4301, 4301])
+    expect(d.seen.sleeps).toEqual([250, 250])
+  })
+
+  test('killed but still answering after the wait: warning, exit 1', async () => {
+    const d = deps(true, [true])
+    expect(await stopBoard(c, d)).toEqual({ line: 'warning: killed tmux session devboard-sf, but something is still serving on port 4301', code: 1 })
+    // 5 seconds of 250 ms polls.
+    expect(d.seen.sleeps.length).toBe(20)
+  })
+
+  test('no session and a quiet port: nothing running, exit 0', async () => {
+    const d = deps(false, [false])
+    expect(await stopBoard(c, d)).toEqual({ line: 'No devboard is running for this repo (no tmux session devboard-sf, nothing on port 4301)', code: 0 })
+    expect(d.seen.ports).toEqual([4301])
+    expect(d.seen.sleeps).toEqual([])
+  })
+
+  test('no session but the port answers: rc did not start it, exit 1', async () => {
+    const d = deps(false, [true])
+    expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard-sf, so rc did not start it; stop it with Ctrl-C where devboard start runs', code: 1 })
+    expect(d.seen.ports).toEqual([4301])
+    expect(d.seen.sleeps).toEqual([])
+  })
+})
+
+describe('boardEnv', () => {
+  const p = { name: 'work', envFile: null, secrets: 'none' as const, claudeArgs: [] }
+
+  test('passes the set variables, the profile, and DEVBOARD_OPEN=1 from a plain shell', () => {
+    expect(boardEnv(p, { PATH: '/bin', HOME: '/h', EDITOR: 'vi' })).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1'])
+  })
+
+  test('DEVBOARD_OPEN=0 over SSH', () => {
+    expect(boardEnv(p, { SSH_CONNECTION: '10.0.0.2 50000 10.0.0.1 22' })).toEqual(['-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=0'])
+  })
+})
+
+describe('profileCommand', () => {
+  test('op secrets: the profile env file as given, the plugin, the pin, the passed args, and no DEVBOARD_PORT', () => {
+    const p = { name: 'work', envFile: '/h/.config/devboard/work.env', secrets: 'op' as const, claudeArgs: ['--model', 'm'] }
+    expect(profileCommand(p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
+      cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/.config/devboard/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'high'],
+      env: {},
+    })
+  })
+
+  test('no secrets manager: the env file is loaded into the env; no env file, nothing added', () => {
+    const read = (path: string) => (path === '/e' ? 'GH_TOKEN=t\n' : '')
+    expect(profileCommand({ name: 'p', envFile: '/e', secrets: 'none', claudeArgs: [] }, [], () => false, read).env).toEqual({ GH_TOKEN: 't' })
+    expect(profileCommand({ name: 'p', envFile: null, secrets: 'none', claudeArgs: [] }, [], () => false, read, [])).toEqual({
+      cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
+      env: {},
+    })
+  })
+})
+
+describe('parseEnvFile', () => {
+  test('KEY=value lines; comments, blanks, and quotes; empty values kept', () => {
+    expect(parseEnvFile('# c\nA=1\n\nB="two words"\nC=\nnot a line\n')).toEqual({ A: '1', B: 'two words', C: '' })
+  })
+})
+
+describe('setupAdvice', () => {
+  test('outside a git checkout: no setup to run', () => {
+    const a = setupAdvice('/tmp/x', null, PLUGIN)
+    expect(a.canRun).toBe(false)
+    expect(a.lines[0]).toContain('/tmp/x is not a git checkout')
+  })
+
+  test('a checkout without devboard.json: the setup steps, loading the bundled plugin', () => {
+    expect(setupAdvice('/r/sub', '/r', PLUGIN)).toEqual({
+      lines: ['/r is not set up for the devboard workflow (no devboard.json).', '', 'To set it up:', '  claude --plugin-dir /pkg/plugin /devboard:setup', '  devboard doctor', '  devboard rc'],
+      canRun: true,
+    })
+  })
+})
+
+describe('setupCommand', () => {
+  test('claude with the plugin loaded, then the skill', () => {
+    expect(setupCommand(PLUGIN)).toEqual(['claude', '--plugin-dir', '/pkg/plugin', '/devboard:setup'])
+    expect(setupCommand([])).toEqual(['claude', '/devboard:setup'])
+  })
+})

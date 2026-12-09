@@ -1,0 +1,20 @@
+# Documentation Update Log
+
+## 2026-12-09
+* **Token delivery**: a plain env file first, 1Password as the option, in [Claude + GitHub](/dev/claude-github.md).
+* **Name**: the project is called devboard throughout, in [Purpose](/purpose.md).
+* **Plugin install**: the plugin comes with devboard, not a per-laptop install, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+
+## 2026-12-08
+* **Purpose**: added [Purpose](/purpose.md), which states what factory is for, its principles, and its bounds.
+
+## 2026-12-06
+* **Skills**: `design` joins the list of plugin skills, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+
+## 2026-12-05
+* **Plugin install**: this repo's `.claude/settings.json` is gone; the plugin is installed once per laptop, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+* **Session identity**: sessions act as the account in each developer's devboard profile; the repo names no bot and has no `.env.claude`, in [Claude + GitHub](/dev/claude-github.md).
+* **Commit identity**: the machine account is the committer only and the author stays the developer, in [Claude + GitHub](/dev/claude-github.md).
+
+## 2026-11-01
+* **Initialization**: Created the OKF v0.2 bundle with [Claude ticket workflow](/dev/claude-ticket-workflow.md) and [Claude + GitHub](/dev/claude-github.md).

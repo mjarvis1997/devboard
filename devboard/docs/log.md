@@ -1,0 +1,36 @@
+# Documentation Update Log
+
+## 2026-12-09
+* **Install**: devboard is `@ragtag-dev/devboard` on public npm under Apache 2.0, installed with one command and no token; the release workflow publishes there with the `NPM_TOKEN` secret, in [devboard](/devboard.md#install).
+* **Open source**: the config example is neutral, links into a private repo are gone, `doctor` no longer checks access to the plugin's repo, and 1Password and Tailscale are described as optional, in [devboard](/devboard.md#profiles).
+* **Name**: the project has one name, devboard; the dashboard is "the board" where the parts are told apart, and `doctor` fails while the old install is enabled, in [devboard](/devboard.md#doctor).
+* **Plugin**: the package carries the plugin; `rc` and the launcher load it with `--plugin-dir`, and `devboard plugin-dir` prints its folder, in [devboard](/devboard.md#plugin-dir).
+* **CLI**: `doctor` checks the plugin is bundled and that no installed copy is left; the auto-update and plugin repo checks are gone, in [devboard](/devboard.md#doctor).
+* **CLI**: `rc` no longer offers to install the plugin before its `/factory:setup` offer, in [devboard](/devboard.md#rc).
+
+## 2026-12-06
+* **CLI**: `start`, and `rc` when it starts the board, open the board in the browser unless a page reconnects or the launch is over SSH, in [devboard](/devboard.md#starting-it).
+* **Page**: the header shows the repo's name, a menu of the other running devboards when there are any, in [devboard](/devboard.md#other-boards).
+
+## 2026-12-05
+* **Session hooks**: the plugin that registers them is installed per laptop, not enabled by the repo, in [devboard](/devboard.md#session-hooks).
+* **CLI**: `rc` offers to install the plugin at user scope before its `/factory:setup` offer, in [devboard](/devboard.md#rc).
+* **CLI**: `doctor` checks the plugin on the laptop: enabled in `~/.claude/settings.json`, no entries left in the repo, and auto-update on, in [devboard](/devboard.md#doctor).
+* **Releasing**: merging a version bump publishes devboard, tags it, and creates a GitHub Release, in [devboard](/devboard.md#releasing).
+* **Session hooks**: the plugin's `hooks.json` also holds a hook that is not devboard's, in [devboard](/devboard.md#session-hooks).
+* **CLI**: `devboard stop` stops the board `rc` started, in [devboard](/devboard.md#stop).
+* **CLI**: every session and board runs as the user's profile; `devboard.json` no longer has `envFile`, `secrets`, or `bot`, and `rc` and `start` refuse without a profile, in [devboard](/devboard.md#profiles).
+* **CLI**: `doctor` checks the profile's env file, and its committer against the token's account, in [devboard](/devboard.md#doctor).
+* **CLI**: `doctor` checks the env file's `GIT_COMMITTER_EMAIL`, now that the machine account is the committer only, in [devboard](/devboard.md#doctor).
+* **CLI**: a profile session checks the token reaches the repo and accepts its pending invitation, in [devboard](/devboard.md#repo-access).
+* **CLI**: `rc` starts a session from a per-user profile in `~/.config/devboard/profiles.json` where there is no `devboard.json`, in [devboard](/devboard.md#profiles).
+
+## 2026-11-17
+* **CLI**: `doctor` fails an env file whose `op://` reference is still the template placeholder, in [devboard](/devboard.md#doctor).
+
+## 2026-11-01
+* **CLI**: `rc` offers `/factory:setup` in a checkout without a `devboard.json`, in [devboard](/devboard.md#rc).
+
+## 2026-10-26
+* **Initialization**: Made the devboard docs an OKF v0.2 bundle.
+* **CLI**: Documented `rc`, `shell`, and `doctor`, and the `port` and `bot` config keys, in [devboard](/devboard.md).

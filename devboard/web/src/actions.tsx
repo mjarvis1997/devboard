@@ -1,0 +1,176 @@
+// The board's action buttons, shared by the main page and the cat room: launch, stop, close, serve, and Join.
+// What each action does: docs/devboard.md.
+import { useState } from 'react'
+import { finished } from '../../src/finished'
+import type { BoardIssue, ScoutReport, Session } from '../../src/types'
+import { appLink } from './appLink'
+import { post } from './useBoard'
+
+export interface Action {
+  label: string
+  path: string
+  body: object
+  // Shown as the button's hover tooltip.
+  hint: string
+  danger?: boolean
+}
+
+const STOP_HINT = 'End the Claude session and close its tmux window; work already pushed is kept'
+// One stop for a serve: its session, the dev servers, and the serve worktree go together.
+export const STOP_SERVING: Action = {
+  label: 'Stop serving',
+  path: '/api/serve-stop',
+  body: {},
+  hint: 'Take the dev servers down, end the serve session, and remove its worktree',
+  danger: true,
+}
+export const CLOSE_HINT = 'The skill is done: end the idle session and close its tmux window'
+
+export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: number | null, reports: ScoutReport[]): string {
+  if (s.verb === 'serve' && s.state !== 'ended') {
+    if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
+    return servingIssue === s.issue && s.state === 'idle' ? `serving #${s.issue}` : 'starting the dev servers'
+  }
+  if (finished(s, issue, reports)) return 'finished: close it'
+  if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
+  if (s.state === 'idle') return 'idle: waiting for input'
+  return s.state
+}
+
+// Yellow when the session needs a human: a prompt, a question, or an idle turn (finished, waiting
+// for input, or serving a branch for you to try).
+export function sessionTone(s: Session): string {
+  if (s.state === 'ended') return 'text-zinc-500'
+  if (s.state === 'waiting' || s.state === 'idle') return 'text-amber-300'
+  return 'text-emerald-300'
+}
+
+export function stopAction(s: Session): Action | null {
+  if (!s.verb || (s.issue === null && s.verb !== 'scout')) return null
+  if (s.verb === 'serve') return STOP_SERVING
+  return { label: 'Stop', path: '/api/stop', body: { verb: s.verb, issue: s.issue }, hint: STOP_HINT, danger: true }
+}
+
+// A session's own stop, or Close once its skill is done: the main page's Sessions list and a cat-room server card.
+export function sessionActions(s: Session, issue: BoardIssue | undefined, reports: ScoutReport[]): Action[] {
+  const stop = s.state !== 'ended' ? stopAction(s) : null
+  if (!stop) return []
+  return [finished(s, issue, reports) ? { ...stop, label: 'Close', hint: CLOSE_HINT, danger: false } : stop]
+}
+
+// `canServe`: devboard.json has a dev-servers station, without which there is no Serve or Stop serving.
+export function cardActions(issue: BoardIssue, live: Session[], servingIssue: number | null, reports: ScoutReport[], canServe: boolean): Action[] {
+  const n = issue.number
+  const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
+  const running = (verb: string) => live.some((s) => s.verb === verb)
+  const actions: Action[] = []
+  if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan and opens a plan PR for review'))
+  if (issue.stage === 'backlog') actions.push({ label: 'Ready', path: '/api/ready', body: { issue: n }, hint: 'Mark this issue ready to plan: set its Status to To Do' })
+  if ((issue.stage === 'backlog' || issue.stage === 'todo') && !running('refine')) {
+    actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
+  }
+  if (issue.stage === 'plan_review' && !running('plan')) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that revises the plan from the PR review comments'))
+  if (issue.stage === 'ready_to_work' && !running('work')) actions.push(launch('Work', 'work', 'Start a Claude session that implements the merged plan on a work PR'))
+  if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
+  if (issue.stage === 'working' && live.length === 0) actions.push(launch('Resume', 'work', 'Start a Claude session that picks the work PR up from its first unfinished step'))
+  const serving = canServe && (servingIssue === n || running('serve'))
+  if (canServe && (issue.stage === 'working' || issue.stage === 'work_review') && !serving) {
+    actions.push(launch('Serve', 'serve', 'Run this branch on the dev servers so you can try it (localhost or tailnet)'))
+  }
+  if (serving) actions.push(STOP_SERVING)
+  for (const s of live) {
+    const stop = s.verb === 'serve' ? null : stopAction(s)
+    if (stop) actions.push({ ...stop, ...(finished(s, issue, reports) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
+  }
+  if (issue.claimStale) actions.push({ label: 'Release claim', path: '/api/release', body: { issue: n }, hint: 'Unassign yourself and move the issue back to To Do', danger: true })
+  return actions
+}
+
+// A hover/focus tooltip above its child, mouse only since a tap would leave it covering the card; the native title attribute shows too late and too unreliably.
+export function Tip({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <span className="group relative inline-block">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden w-64 rounded bg-zinc-700 px-2.5 py-1.5 text-sm leading-snug font-normal text-zinc-100 shadow-lg pointer-fine:group-focus-within:block pointer-fine:group-hover:block"
+      >
+        {text}
+      </span>
+    </span>
+  )
+}
+
+// A row of action buttons with inline errors, and an inline confirm for a 409 that asks for one.
+// `lead` (a link, such as Join) goes first in the button row.
+export function Actions({ actions, lead }: { actions: Action[]; lead?: React.ReactNode }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<{ action: Action; reason: string } | null>(null)
+
+  async function run(action: Action, confirmed = false) {
+    setBusy(action.label)
+    setError(null)
+    setConfirm(null)
+    const r = await post(action.path, confirmed ? { ...action.body, confirm: true } : action.body)
+    setBusy(null)
+    if (r.ok) return
+    if (r.confirm) setConfirm({ action, reason: r.error })
+    else setError(r.error)
+  }
+
+  if (actions.length === 0 && !lead) return null
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex flex-wrap gap-1">
+        {lead}
+        {actions.map((a) => (
+          <Tip key={a.label} text={a.hint}>
+            <button
+              disabled={busy !== null}
+              onClick={() => run(a)}
+              className={`rounded px-2 py-0.5 text-xs font-medium disabled:opacity-50 ${
+                a.danger ? 'bg-zinc-800 text-red-300 hover:bg-zinc-700' : 'bg-sky-700 text-white hover:bg-sky-600'
+              }`}
+            >
+              {busy === a.label ? `${a.label}…` : a.label}
+            </button>
+          </Tip>
+        ))}
+      </div>
+      {confirm && (
+        <div className="rounded bg-amber-950 p-2 text-xs text-amber-200">
+          {confirm.reason}.{' '}
+          <button className="font-semibold underline" onClick={() => run(confirm.action, true)}>
+            {confirm.action.label} anyway
+          </button>{' '}
+          <button className="text-amber-400" onClick={() => setConfirm(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {error && <p className="text-xs text-red-400">{error}</p>}
+    </div>
+  )
+}
+
+const JOIN_HINT = 'Open this session in the Claude app (Remote Control) to answer prompts or follow up'
+
+const NO_URL_HINT = "No Remote Control URL yet: it comes from the session's hook events, so it shows after its next one (a branch preview devboard never gets them)"
+
+// Without a URL, a disabled Join that says why.
+export function JoinButton({ url }: { url: string | null }) {
+  if (!url)
+    return (
+      <Tip text={NO_URL_HINT}>
+        <span className="inline-block cursor-not-allowed rounded bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-500">Join</span>
+      </Tip>
+    )
+  return (
+    <Tip text={JOIN_HINT}>
+      <a {...appLink(url)} className="inline-block rounded bg-sky-700 px-2 py-0.5 text-xs font-medium text-white hover:bg-sky-600">
+        Join
+      </a>
+    </Tip>
+  )
+}

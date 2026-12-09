@@ -1,0 +1,120 @@
+---
+type: Guide
+title: Using the plugin in a repo
+description: What a repo, its GitHub settings, and each laptop need so the skills and the board can run the ticket workflow there.
+resource: ../skills/setup/SKILL.md
+tags: [setup, repo]
+---
+
+# Using the plugin in a repo
+
+What a repo needs so the `devboard` plugin's skills can run the [ticket workflow](./workflow.md) in it. The skills hold the workflow; everything particular to one repo (how to test it, how to run it) comes from the repo itself, through the files below.
+
+A repo set up before the plugin was renamed names skills that no longer exist in its `CLAUDE.md` and docs: run `/devboard:setup` there once after upgrading, and it offers to rewrite them.
+
+Run `/devboard:setup` at the repo's root to have Claude prepare the project board, the repo's GitHub settings, and the files below, grounded in the repo's own commands. It shows the diff before committing and lists the manual steps left, with `devboard doctor`'s report. It is safe to run again, for example once the board exists. A new project can start from the [web-db-factory](#7-starting-fresh) template, which has all of this already.
+
+## 1. The plugin comes with devboard
+
+The devboard package carries the plugin, so installing devboard ([section 2](#2-install-devboard)) is the whole install: there is no `claude plugin install` and no marketplace to add. Every session `_rc` (`devboard rc`) or the board starts loads it with `claude --plugin-dir <the package's plugin folder>`, so a session always runs the skills and hooks of the devboard version on the laptop. The skills update when devboard is upgraded; there is no plugin auto-update to turn on.
+
+A plain `claude` session does not load it. To have the skills in every Claude Code session on the laptop (Claude Code 2.1.280 or later), add this to `~/.zshrc`; `devboard plugin-dir` prints the folder:
+
+```bash
+export CLAUDE_CODE_PLUGIN_DIRS="$(devboard plugin-dir)"
+```
+
+The repo's `.claude/settings.json` does not declare the plugin, and a copy installed earlier with `claude plugin install` is no longer needed: remove it with the uninstall command `devboard doctor` prints, or both copies load and every hook event is sent twice. `/devboard:setup` removes a repo's old entries, and `devboard doctor` checks that the package has the plugin, that the repo declares none, and that no installed copy is left.
+
+Where an organization's managed settings turn off loading a plugin from a folder (`disableSideloadFlags`), install it the normal way instead, from this repo's marketplace file: `claude plugin marketplace add mjarvis1997/devboard`, then `claude plugin install devboard@ragtag-dev`. This path has not been tested: what Claude Code does with `--plugin-dir` under that setting is not known, and `devboard doctor` will report the installed copy.
+
+The plugin also registers devboard's hooks, so drop any `devboard-hook` entries from the repo's own `hooks` block, or events are sent twice. It also approves `Read` of files under its own folder ([`hooks/allow-own-reads.sh`](../hooks/allow-own-reads.sh)), so its skills read their own files, docs, and templates without a prompt and the repo needs no permission rule for it.
+
+## 2. Install devboard
+
+The ticket flows write their GitHub traces (board Status, step comments, branch names) through the `devboard` CLI, so it must be on `PATH`: follow devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#install). The dashboard itself is optional; the skills only need the CLI, and the hooks do nothing when no devboard is listening.
+
+Each dev, once per laptop: add `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc`. Then write a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) with the token your sessions run with ([section 4](#4-give-your-sessions-an-account)). That gives `_rc` (a session as your profile, with this repo's board started first), `_devboard`, `_check`, and `_reset` in every repo, so a repo needs no launcher script or aliases of its own. Then run `devboard doctor` in the repo to see what is left.
+
+Add a `devboard.json` at the repo root with at least `project`, the GitHub project whose Status column the workflow moves ([devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#configuration)). Give it a `sessionPrefix` and a `port` that no other repo on the laptop uses (for example `app`/4300 and `shop`/4301), so tmux sessions and boards don't collide. It holds nothing about tokens or accounts. The app's own ports, its compose project, and its lock dir must be unique per repo too.
+
+`/devboard:serve` also needs a `stations.servers` entry with `up`, `down`, and `appPort`. Without one it replies that the repo has nothing to serve. `up` and `down` are usually `bin/dev/dev-stack.sh up` and `down`, from the plugin's [`templates/dev-stack.sh`](../templates/dev-stack.sh): you edit only its settings block (state dir, ports, processes, shared services), and it writes the `servers.lock` devboard reads. Have the frontend dev server listen on all interfaces and allow `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch can be opened from a phone.
+
+The board needs devboard's Status names ([Project board](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#project-board)). A human admin creates the board (the owner, for a user-owned repo) and, if someone else runs setup, such as the machine account, adds them to it with at least the **Write** role. `/devboard:setup` then renames or adds the Status options without losing any item's Status, links the repo, and sets `devboard.json`'s `project` to the board's exact title.
+
+## 3. Add a Ticket workflow section to CLAUDE.md
+
+The skills read repo specifics from a `## Ticket workflow` section of the repo's `CLAUDE.md`, one bullet per key. Every key is optional; the list says what the skills do when it is missing.
+
+| Key | What it holds | When missing |
+| --- | --- | --- |
+| **Worktree setup** | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `bin/dev/worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
+| **Verify** | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills follow whatever else `CLAUDE.md` says about testing, and ask once if it says nothing. |
+| **Commit areas** | The `<area>` list for commit subjects and how to derive it from the staged paths. | Subjects drop the area: `#<issue>: <blurb>`. |
+| **Try it** | The commands for running a branch on the laptop, shown in the work PR's final comment. | The **Try it** section names only `/devboard:serve`. |
+| **Docs** | Where the docs map lives, for grounding issues, plans, and scout findings in the docs. Normally the [OKF](./okf.md) bundle's `docs/index.md`. | The skills use `docs/index.md` if it exists, else look for a README and a `docs/` folder. |
+| **Scale** | Team and user size, which sets how hard issue, refine, and scout bias toward small. | Assume a small team and bias toward the smallest change. |
+| **Serve notes** | For `/devboard:serve`: example pages to link, how to find a record id, and warnings to give, such as a schema the servers push to a shared database. | Link the app's root unless the page is obvious from the change. |
+
+Keep each value to the facts and link the repo's docs rather than repeating them.
+
+### Example
+
+An example section:
+
+```markdown
+## Ticket workflow
+
+Repo settings for the `devboard` plugin's skills ([repo-setup.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/repo-setup.md)).
+
+- **Worktree setup**: `bin/dev/worktree-setup.sh`; it fails when the main checkout has no `.env`, so stop and report then.
+- **Verify**: `bun run test` and `bun run typecheck` in the package the change touches. After a schema change, run `bun run db:generate`, and say in the PR body that the reviewer's backend applies it to the shared dev database on its next start.
+- **Commit areas**: [Commit messages](./docs/dev/claude-ticket-workflow.md#commit-messages).
+- **Try it**: `_check claude/<issue>-<slug>`, then `bun run dev`; add `bun install` after a dependency change.
+- **Docs**: the OKF bundle, [docs/index.md](./docs/index.md).
+- **Scale**: about 20 users and 2 developers; bias hard toward the smallest change.
+- **Serve notes**: pages are under `/items` and `/items/$itemId`; for a route that needs an id, use one already known from the conversation, the PR, or the user, else link the list page and say how to reach it; never query the dev database for ids.
+```
+
+## 4. Give your sessions an account
+
+Which GitHub account sessions run as is each developer's choice, kept in their devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) and nowhere in the repo: `devboard.json` has no key for it, and `CLAUDE.md` names no bot. `_rc` and `devboard start` refuse to start without a profile. A machine account keeps Claude's GitHub access separate from yours and lets `main` protection apply to it. A human does these steps, once per developer, not per repo; `/devboard:setup` checks the access.
+
+1. Create a GitHub account for your sessions. Its email can be a `+` alias of yours.
+2. Invite it to the repo as a collaborator with **Write**. `_rc` accepts the invite the next time it starts there.
+3. Give it **Write** on the project board (the board's Manage access).
+4. As the account, create a classic PAT with `repo`, `read:org`, `project`, and `workflow`. Fine-grained PATs can't reach repos where the account is only a collaborator. Save it where the profile's env file reads it.
+5. Write a profile whose env file holds `GH_TOKEN`, git over HTTPS with the inherited credential helpers cleared and `gh` as the only one, and the account as committer with its noreply email; the author stays your own git identity. The plain form needs nothing else: `secrets: "none"` (the default) and the token itself in a file only you can read (`chmod 600`). 1Password is the option that keeps the token off disk: `secrets: "op"` and an `op://` reference in the file. devboard's [Profiles](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) has the file.
+6. Describe what the account needs in this repo in `docs/dev/claude-github.md` ([`templates/docs/dev/claude-github.md`](../templates/docs/dev/claude-github.md)).
+
+Check it with `devboard doctor`, run inside `_rc`.
+
+A repo set up before profiles has a `.env.claude` and `envFile`, `secrets`, and `bot` in `devboard.json`, which devboard now rejects. Move the `.env.claude` to your profile's env file as it is, and remove the three keys and the **Bot** line from `CLAUDE.md`.
+
+## 5. GitHub repo settings
+
+A repo admin applies these; `/devboard:setup` applies them itself when its `gh` account is an admin, else prints the commands.
+
+* **`main` ruleset**: [`templates/ruleset-main.json`](../templates/ruleset-main.json) requires a PR with an approving review, dismisses stale approvals, allows only squash and rebase merges (no merge commits), and blocks force-pushes and deletion, with an empty bypass list. So the bot can never merge or push `main`, and the skills' "never merge" rule is enforced, not just convention. Add CI as a required check by appending [`templates/ruleset-required-check.json`](../templates/ruleset-required-check.json) to its `rules` with the job's name. Apply it with `gh api --method POST repos/<owner>/<repo>/rulesets --input ruleset-main.json`. GitHub never lets you approve your own PR, so a solo developer's own PRs need a second reviewer or an admin override; the bot's PRs, which are the workflow's, don't.
+* **Bot branches** (optional): [`templates/ruleset-bot-branches.json`](../templates/ruleset-bot-branches.json) blocks creating, updating, or deleting any branch except `claude/**` for everyone but repo admins. Then a write-role bot can push only `claude/*`. Use it only when every human who merges is an admin, since it also blocks merges by non-admins.
+* **Delete head branches**: `gh api --method PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`, so merged `claude/*` branches don't pile up.
+* **Labels**: `scout` for scout reports (`gh label create scout --color 0E8A16 --description "Scout report"`); an account with Write can create it. Issue and promote pick from the repo's other labels (`bug`, `feature`, `documentation`, ...).
+* **Board**: devboard can't configure the board's views or built-in workflows. In the board's UI, give it a Board view grouped by Status; the built-in "Item closed" workflow can stay as it is.
+* **`.gitignore`**: `.claude/worktrees/`, where the ticket sessions' worktrees live.
+
+## 6. Docs as an OKF bundle
+
+Keep `docs/` as an [OKF](./okf.md) bundle checked by `test/docs.test.ts`, and point the README and `CLAUDE.md` at `docs/index.md`. Add the bundle's rules to `CLAUDE.md`'s **Keeping documentation current**: frontmatter on every page, new pages listed in their folder's `index.md`, and a dated bullet at the top of `docs/log.md`. `/devboard:setup` proposes the migration for existing docs.
+
+## 7. Starting fresh
+
+[aambrioso01/web-db-factory](https://github.com/aambrioso01/web-db-factory) is a template repo with all of the above for an empty Bun + React + Prisma + Postgres app:
+
+```bash
+gh repo create <owner>/<name> --template aambrioso01/web-db-factory --private --clone
+cd <name>
+# app name, ports, session prefix, and board title
+bun run init
+```
+
+Then follow its README: render the env file, `mprocs`, set up the machine account (section 4), and run `/devboard:setup` from `_rc` for the board and repo settings.

@@ -1,0 +1,51 @@
+# The devboard poll: open issues, recently closed issues, and recent PRs (filtered to claude/* in code).
+# One request per poll; see docs/dev/devboard.md. Paste into https://docs.github.com/en/graphql/overview/explorer to iterate.
+fragment IssueFields on Issue {
+  number
+  title
+  url
+  state
+  createdAt
+  closedAt
+  comments { totalCount }
+  labels(first: 10) { nodes { name color } }
+  assignees(first: 5) { nodes { login avatarUrl } }
+  projectItems(first: 5) {
+    nodes {
+      project { title }
+      fieldValueByName(name: "Status") {
+        ... on ProjectV2ItemFieldSingleSelectValue { name }
+      }
+    }
+  }
+}
+
+query Pipeline($owner: String!, $name: String!) {
+  # The token's GraphQL budget, shown in the page header and logged on each poll.
+  rateLimit { cost limit remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    open: issues(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { ...IssueFields }
+    }
+    closed: issues(states: CLOSED, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { ...IssueFields }
+    }
+    pullRequests(states: [OPEN, MERGED, CLOSED], first: 50, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes {
+        number
+        url
+        headRefName
+        headRefOid
+        isDraft
+        state
+        mergedAt
+        closedAt
+        body
+        reviewDecision
+        mergeable
+        comments(last: 30) { nodes { body } }
+        files(first: 30) { nodes { path } }
+      }
+    }
+  }
+}

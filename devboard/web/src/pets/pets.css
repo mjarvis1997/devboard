@@ -1,0 +1,45 @@
+/* The /pets page chrome: a dusk backdrop behind the transparent canvas, and frosted HUD pills. */
+.pets {
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  color: #f6ecff;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgb(255 170 150 / 0.18), transparent 55%),
+    radial-gradient(ellipse at 80% 90%, rgb(120 160 255 / 0.16), transparent 50%),
+    linear-gradient(180deg, #2a2148 0%, #1b1631 60%, #141026 100%);
+}
+
+.pets canvas {
+  display: block;
+  /* The page handles pinch and drag itself, so the browser must not zoom or scroll on them. */
+  touch-action: none;
+}
+
+.pets .hud {
+  background: rgb(36 28 58 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+
+.pets .now-playing:hover {
+  background: rgb(52 40 84 / 0.75);
+}
+
+/* A tiny record for the now-playing chip. */
+.pets .vinyl {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle, #fff1c9 0 2px, #ff9fb2 2px 8px, transparent 8px),
+    repeating-radial-gradient(circle, #1a1720 0 2px, #26222e 2px 3px);
+}
+.pets .vinyl--spin {
+  animation: pets-spin 2.4s linear infinite;
+}
+@keyframes pets-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
