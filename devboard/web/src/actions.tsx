@@ -70,7 +70,7 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
     actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
   }
   if (issue.stage === 'plan_review' && !running('plan')) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that revises the plan from the PR review comments'))
-  if (issue.stage === 'ready_to_work' && !running('work')) actions.push(launch('Work', 'work', 'Start a Claude session that implements the merged plan on a work PR'))
+  if (issue.stage === 'plan_review' && issue.hasPlan && !running('work')) actions.push(launch('Work', 'work', 'Start a Claude session that implements the merged plan on a work PR'))
   if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
   if (issue.stage === 'working' && live.length === 0) actions.push(launch('Resume', 'work', 'Start a Claude session that picks the work PR up from its first unfinished step'))
   const serving = canServe && (servingIssue === n || running('serve'))

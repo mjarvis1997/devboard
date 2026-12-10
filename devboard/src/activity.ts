@@ -1,6 +1,6 @@
 // The activity heatmap: merged PRs bucketed into local days over the last 30. Shared with the
 // page (web/), so no Bun/Node imports. See docs/devboard.md.
-import { parsePlanBranch, parseWorkBranch } from './traces'
+import { parseWorkBranch } from './traces'
 
 export const ACTIVITY_DAYS = 30
 
@@ -12,7 +12,7 @@ export interface MergedPr {
   mergedAt: string
 }
 
-export type PrKind = 'plan' | 'work' | 'other'
+export type PrKind = 'work' | 'other'
 
 export interface ActivityDay {
   // Local YYYY-MM-DD.
@@ -21,7 +21,6 @@ export interface ActivityDay {
 }
 
 export function prKind(pr: MergedPr): PrKind {
-  if (parsePlanBranch(pr.headRefName) !== null) return 'plan'
   if (parseWorkBranch(pr.headRefName)) return 'work'
   return 'other'
 }

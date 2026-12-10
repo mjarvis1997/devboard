@@ -9,7 +9,9 @@ import { CLAIMING, checkLaunch, checkReady, claim, launch, markReady, release, s
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { sessionName } from './sessions'
-import { getSnapshot, LOGIN, pollGithub, pollLocal, refresh, registry, startPolling, subscribe } from './state'
+import type { PlanStep } from './stage'
+import { readPlan } from './plans'
+import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollLocal, refresh, registry, startPolling, subscribe } from './state'
 
 const PORT = dashboardPort(config())
 // Under Bun's idle timeout, so an idle SSE stream is never cut.
@@ -206,6 +208,20 @@ app.get('/api/radio/:station', async (c) => {
   const n = Number(c.req.param('station'))
   if (!Number.isInteger(n) || !STATIONS[n]) return c.json({ error: 'no such station' }, 404)
   return c.json({ now: await nowPlaying(n) })
+})
+
+// An issue's local plan for the plan page: its markdown, when it last changed, and its steps.
+export function planResponse(dir: string, param: string): { status: 200; body: { markdown: string; updatedAt: string; steps: PlanStep[] } } | { status: 400 | 404; body: { error: string } } {
+  const n = Number(param)
+  if (!Number.isInteger(n) || n <= 0) return { status: 400, body: { error: 'expected an issue number' } }
+  const plan = readPlan(dir, n)
+  if (!plan) return { status: 404, body: { error: `no plan for #${n} on this machine` } }
+  return { status: 200, body: { markdown: plan.markdown, updatedAt: plan.updatedAt, steps: plan.summary.steps } }
+}
+
+app.get('/api/plan/:issue', (c) => {
+  const r = planResponse(PLANS_DIR, c.req.param('issue'))
+  return c.json(r.body, r.status)
 })
 
 // The built page (web/dist); index.html for any other path.

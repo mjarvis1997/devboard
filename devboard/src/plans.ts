@@ -5,17 +5,8 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { githubRepo } from './access'
+import type { PlanStep, PlanSummary } from './stage'
 import { hasApproachMarker } from './traces'
-
-export interface PlanStep {
-  title: string
-  done: boolean
-}
-
-export interface PlanSummary {
-  steps: PlanStep[]
-  approachChoice: boolean
-}
 
 // <owner>/<repo> from a GitHub origin, so every clone and worktree shares a folder; else local/<checkout name>.
 export function repoKey(remoteUrl: string | null, root: string): string {

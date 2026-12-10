@@ -64,8 +64,8 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
   if (issue.status === STATUS.inProgress && issue.claimedBy.length === 0) {
     return { ok: false, reason: `#${issueNumber} is ${STATUS.inProgress} with no assignee; assign yourself on GitHub to take it over` }
   }
-  if (verb === 'work' && issue.planPr?.state === 'OPEN') {
-    return { ok: false, reason: `the plan PR #${issue.planPr.number} is still open; merge it first` }
+  if (verb === 'work' && !issue.hasPlan) {
+    return { ok: false, reason: `no plan for #${issueNumber} on this machine; click Plan first` }
   }
   return { ok: true }
 }

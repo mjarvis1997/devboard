@@ -1,16 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { checkLaunch, checkReady, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
-import { deriveStage, type GhIssue, type GhPull } from './stage'
+import { deriveStage, type GhIssue } from './stage'
 
-function issue(over: Partial<GhIssue> = {}, prs: GhPull[] = []) {
+// `hasPlan`: this machine has the issue's plan file.
+function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
   const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: 'To Do', ...over }
-  return deriveStage(base, prs)
+  return deriveStage(base, [], { plan: hasPlan ? { steps: [], approachChoice: false } : null, workSession: false })
 }
-
-const planPr = (state: GhPull['state']): GhPull => ({
-  number: 9, url: 'u', headRefName: 'claude/plan-42', headRefOid: 'abc123', isDraft: false, state, mergedAt: null, closedAt: null, body: '', reviewDecision: null, mergeable: 'MERGEABLE', comments: [], files: [],
-})
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
   return { login: 'me', issue: issue(), tmuxNames: [], canServe: true, servingIssue: null, scoutReports: [], ...over }
@@ -38,17 +35,18 @@ describe('checkLaunch', () => {
   })
 
   test('allows resuming or re-planning your own claim', () => {
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ assignees: [me], status: 'In Progress' }, [planPr('MERGED')]) })).ok).toBe(true)
-    expect(checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [me], status: 'In Review' }, [planPr('OPEN')]) })).ok).toBe(true)
+    expect(checkLaunch('work', 42, ctx({ issue: issue({ assignees: [me], status: 'In Progress' }, true) })).ok).toBe(true)
+    expect(checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [me], status: 'In Review' }, true) })).ok).toBe(true)
   })
 
   test('refuses In Progress with no assignee', () => {
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Progress' }, [planPr('MERGED')]) })).ok).toBe(false)
+    expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Progress' }, true) })).ok).toBe(false)
   })
 
-  test('refuses work while the plan PR is open', () => {
-    const r = checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }, [planPr('OPEN')]) }))
-    expect(r).toMatchObject({ ok: false, reason: 'the plan PR #9 is still open; merge it first' })
+  test('refuses work without a plan file on this machine; Work on a plan ready to work is allowed', () => {
+    const r = checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }) }))
+    expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; click Plan first' })
+    expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }, true) })).ok).toBe(true)
   })
 
   test('refuses plan/work without GITHUB_USERNAME', () => {
@@ -79,7 +77,7 @@ describe('checkLaunch: refine, promote, scout', () => {
   })
 
   test('refuses refining an issue past To Do', () => {
-    const r = checkLaunch('refine', 42, ctx({ issue: issue({ status: 'In Review' }, [planPr('OPEN')]) }))
+    const r = checkLaunch('refine', 42, ctx({ issue: issue({ status: 'In Review' }, true) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is past refining (plan_review)' })
   })
 
@@ -103,7 +101,7 @@ describe('checkReady', () => {
 
   test('refuses anything not in Backlog', () => {
     expect(checkReady(issue(), 42)).toEqual({ ok: false, reason: '#42 is not in Backlog' })
-    expect(checkReady(issue({ status: null }, [planPr('OPEN')]), 42).ok).toBe(false)
+    expect(checkReady(issue({ status: null }, true), 42).ok).toBe(false)
     expect(checkReady(undefined, 42).ok).toBe(false)
   })
 })

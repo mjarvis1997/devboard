@@ -60,6 +60,6 @@ Out:
 ## Steps
 
 - [✅] [1. Plan store and helpers](./01-plan-store.md)
-- [ ] [2. Stages and server read the local plan](./02-stages-and-server.md)
+- [✅] [2. Stages and server read the local plan](./02-stages-and-server.md)
 - [ ] [3. Plan page and board UI](./03-plan-page.md)
 - [ ] [4. Skills, docs, and release](./04-skills-and-docs.md)

@@ -10,11 +10,6 @@ export function Resolve({ row }: { row: WaitingRow }) {
     if (!pr) return null
     return (
       <span className="flex gap-3">
-        {pr.overviewUrl && (
-          <a href={pr.overviewUrl} target="_blank" rel="noreferrer" className={link}>
-            plan
-          </a>
-        )}
         <a href={pr.url} target="_blank" rel="noreferrer" className={link}>
           PR #{pr.number}
         </a>

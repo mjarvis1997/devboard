@@ -35,16 +35,12 @@ query Pipeline($owner: String!, $name: String!) {
         number
         url
         headRefName
-        headRefOid
         isDraft
         state
         mergedAt
         closedAt
-        body
         reviewDecision
         mergeable
-        comments(last: 30) { nodes { body } }
-        files(first: 30) { nodes { path } }
       }
     }
   }

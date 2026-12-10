@@ -39,11 +39,6 @@ interface RawIssue {
   projectItems: { nodes: { project: { title: string }; fieldValueByName: { name?: string } | null }[] }
 }
 
-interface RawPull extends Omit<GhPull, 'comments' | 'files'> {
-  comments: { nodes: { body: string }[] }
-  files: { nodes: { path: string }[] }
-}
-
 function toIssue(raw: RawIssue): GhIssue {
   const item = raw.projectItems.nodes.find((n) => n.project.title === config().project)
   return {
@@ -67,9 +62,7 @@ export async function fetchPipeline(): Promise<{ issues: GhIssue[]; prs: GhPull[
   if (errors?.length) throw new Error(errors.map((e: { message: string }) => e.message).join('; '))
   const r = data.repository
   const issues = [...(r.open.nodes as RawIssue[]), ...(r.closed.nodes as RawIssue[])].map(toIssue)
-  const prs = (r.pullRequests.nodes as RawPull[])
-    .filter((pr) => pr.headRefName.startsWith(BRANCH_PREFIX))
-    .map((pr) => ({ ...pr, comments: pr.comments.nodes.map((c) => c.body), files: pr.files.nodes.map((f) => f.path) }))
+  const prs = (r.pullRequests.nodes as GhPull[]).filter((pr) => pr.headRefName.startsWith(BRANCH_PREFIX))
   return { issues, prs, rateLimit: data.rateLimit }
 }
 

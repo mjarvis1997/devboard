@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull } from './stage'
-import { APPROACH_MARKER, BRANCH_PREFIX, planBranch, STATUS, stepComment, workBranch } from './traces'
+import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
+import { BRANCH_PREFIX, STATUS, workBranch } from './traces'
 
 function issue(over: Partial<GhIssue> = {}): GhIssue {
   return {
@@ -25,114 +25,78 @@ function pr(headRefName: string, over: Partial<GhPull> = {}): GhPull {
     number,
     url: `https://github.com/o/r/pull/${number}`,
     headRefName,
-    headRefOid: 'abc123',
     isDraft: false,
     state: 'OPEN',
     mergedAt: null,
     closedAt: null,
-    body: '',
     reviewDecision: 'REVIEW_REQUIRED',
     mergeable: 'MERGEABLE',
-    comments: [],
-    files: [],
     ...over,
   }
 }
 
 const merged = (at = '2026-10-01T00:00:00Z') => ({ state: 'MERGED' as const, mergedAt: at })
 
-const closed = (at = '2026-10-02T00:00:00Z') => ({ state: 'CLOSED' as const, closedAt: at })
+// A plan with `done` of `total` steps ticked.
+function plan(done: number, total: number, approachChoice = false): PlanSummary {
+  return { steps: Array.from({ length: total }, (_, i) => ({ title: `Step ${i + 1}`, done: i < done })), approachChoice }
+}
+
+const NONE: LocalState = { plan: null, workSession: false }
+const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ plan: p, workSession })
 
 describe('deriveStage', () => {
-  test('a plan PR closed unmerged sends an In Review issue back to To Do', () => {
-    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42), closed('2026-10-01T00:00:00Z')), pr(planBranch(42), closed())])
-    expect(s.stage).toBe('todo')
-    expect(s.planPr).toBeNull()
-    expect(s.planClosedAt).toBe('2026-10-02T00:00:00Z')
-    // A re-plan running again, or a later open or merged plan PR, wins.
-    expect(deriveStage(issue({ status: STATUS.inProgress }), [pr(planBranch(42), closed())]).stage).toBe('planning')
-    expect(deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42), closed()), pr(planBranch(42))])).toMatchObject({ stage: 'plan_review', planClosedAt: null })
-    expect(deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42), closed()), pr(planBranch(42), merged())]).planClosedAt).toBeNull()
+  test('no PRs and no plan falls back to Status', () => {
+    expect(deriveStage(issue(), [], NONE).stage).toBe('backlog')
+    expect(deriveStage(issue({ status: 'Backlog' }), [], NONE).stage).toBe('backlog')
+    expect(deriveStage(issue({ status: STATUS.todo }), [], NONE).stage).toBe('todo')
+    expect(deriveStage(issue({ status: STATUS.inProgress }), [], NONE).stage).toBe('planning')
   })
 
-  test('no PRs falls back to Status', () => {
-    expect(deriveStage(issue(), []).stage).toBe('backlog')
-    expect(deriveStage(issue({ status: 'Backlog' }), []).stage).toBe('backlog')
-    expect(deriveStage(issue({ status: STATUS.todo }), []).stage).toBe('todo')
-    expect(deriveStage(issue({ status: STATUS.inProgress }), []).stage).toBe('planning')
+  test('a local plan file is plan review, waiting on a human, whatever the Status', () => {
+    for (const status of [null, STATUS.todo, STATUS.inReview]) {
+      const s = deriveStage(issue({ status }), [], withPlan(plan(0, 3)))
+      expect(s).toMatchObject({ stage: 'plan_review', waitingOnHuman: true, hasPlan: true, stepsDone: 0, stepsTotal: 3 })
+    }
   })
 
-  test('open plan PR is plan review, waiting on a human', () => {
-    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42))])
-    expect(s.stage).toBe('plan_review')
-    expect(s.waitingOnHuman).toBe(true)
-    expect(s.planPr?.state).toBe('OPEN')
+  test("In Review with no plan file here (another dev's plan) is still plan review", () => {
+    expect(deriveStage(issue({ status: STATUS.inReview }), [], NONE)).toMatchObject({ stage: 'plan_review', hasPlan: false, stepsDone: null, stepsTotal: null })
   })
 
-  test('plan PR flags: approach choice and changes requested', () => {
-    const s = deriveStage(issue(), [
-      pr(planBranch(42), { body: `- **${APPROACH_MARKER}**: see Decisions`, reviewDecision: 'CHANGES_REQUESTED' }),
-    ])
-    expect(s.needsApproachChoice).toBe(true)
-    expect(s.changesRequested).toBe(true)
+  test('In Progress is working with a ticked step or a live work session, else planning (a re-plan)', () => {
+    const inProgress = issue({ status: STATUS.inProgress })
+    expect(deriveStage(inProgress, [], withPlan(plan(1, 3))).stage).toBe('working')
+    expect(deriveStage(inProgress, [], withPlan(plan(0, 3), true)).stage).toBe('working')
+    expect(deriveStage(inProgress, [], { plan: null, workSession: true }).stage).toBe('working')
+    expect(deriveStage(inProgress, [], withPlan(plan(0, 3))).stage).toBe('planning')
   })
 
-  test('flags are off once the plan PR merged', () => {
-    const s = deriveStage(issue(), [
-      pr(planBranch(42), { ...merged(), body: APPROACH_MARKER, reviewDecision: 'CHANGES_REQUESTED' }),
-    ])
-    expect(s.needsApproachChoice).toBe(false)
-    expect(s.changesRequested).toBe(false)
+  test('the approach marker flags a plan in review only', () => {
+    expect(deriveStage(issue({ status: STATUS.inReview }), [], withPlan(plan(0, 2, true))).needsApproachChoice).toBe(true)
+    expect(deriveStage(issue({ status: STATUS.inProgress }), [], withPlan(plan(1, 2, true))).needsApproachChoice).toBe(false)
   })
 
   test('changes requested on a ready work PR, but not while its draft is reworked', () => {
-    const plan = pr(planBranch(42), merged())
-    const ready = deriveStage(issue(), [plan, pr(workBranch(42, 'x'), { reviewDecision: 'CHANGES_REQUESTED' })])
+    const ready = deriveStage(issue(), [pr(workBranch(42, 'x'), { reviewDecision: 'CHANGES_REQUESTED' })], NONE)
     expect(ready.stage).toBe('work_review')
     expect(ready.changesRequested).toBe(true)
-    const draft = deriveStage(issue(), [plan, pr(workBranch(42, 'x'), { isDraft: true, reviewDecision: 'CHANGES_REQUESTED' })])
+    const draft = deriveStage(issue(), [pr(workBranch(42, 'x'), { isDraft: true, reviewDecision: 'CHANGES_REQUESTED' })], NONE)
     expect(draft.stage).toBe('working')
     expect(draft.changesRequested).toBe(false)
   })
 
-  test('merge conflict on an open plan or work PR, draft or ready', () => {
-    const plan = deriveStage(issue(), [pr(planBranch(42), { mergeable: 'CONFLICTING' })])
-    expect(plan.stage).toBe('plan_review')
-    expect(plan.mergeConflict).toBe(true)
-    const done = pr(planBranch(42), merged())
-    const draft = deriveStage(issue(), [done, pr(workBranch(42, 'x'), { isDraft: true, mergeable: 'CONFLICTING' })])
+  test('merge conflict on an open work PR, draft or ready; not while UNKNOWN or once merged', () => {
+    const draft = deriveStage(issue(), [pr(workBranch(42, 'x'), { isDraft: true, mergeable: 'CONFLICTING' })], NONE)
     expect(draft.stage).toBe('working')
     expect(draft.mergeConflict).toBe(true)
-    const ready = deriveStage(issue(), [done, pr(workBranch(42, 'x'), { mergeable: 'CONFLICTING' })])
-    expect(ready.stage).toBe('work_review')
-    expect(ready.mergeConflict).toBe(true)
+    expect(deriveStage(issue(), [pr(workBranch(42, 'x'), { mergeable: 'CONFLICTING' })], NONE).mergeConflict).toBe(true)
+    expect(deriveStage(issue(), [pr(workBranch(42, 'x'), { mergeable: 'UNKNOWN' })], NONE).mergeConflict).toBe(false)
+    expect(deriveStage(issue(), [pr(workBranch(42, 'x'), { ...merged(), mergeable: 'CONFLICTING' })], NONE).mergeConflict).toBe(false)
   })
 
-  test('no merge conflict while UNKNOWN or once the PR merged', () => {
-    expect(deriveStage(issue(), [pr(planBranch(42), { mergeable: 'UNKNOWN' })]).mergeConflict).toBe(false)
-    const s = deriveStage(issue(), [pr(planBranch(42), { ...merged(), mergeable: 'CONFLICTING' })])
-    expect(s.workPr).toBeNull()
-    expect(s.mergeConflict).toBe(false)
-  })
-
-  test('merged plan, no work PR is ready to work', () => {
-    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42), merged())])
-    expect(s.stage).toBe('ready_to_work')
-    expect(s.waitingOnHuman).toBe(false)
-  })
-
-  test('merged plan and In Progress is working (before the first push)', () => {
-    expect(deriveStage(issue({ status: STATUS.inProgress }), [pr(planBranch(42), merged())]).stage).toBe('working')
-  })
-
-  test('draft work PR is working, with step progress', () => {
-    const s = deriveStage(issue({ status: STATUS.inProgress }), [
-      pr(planBranch(42), merged()),
-      pr(workBranch(42, 'a ticket'), {
-        isDraft: true,
-        comments: [stepComment(1, 3, 'First'), 'looks good', stepComment(2, 3, 'Second', 'Details'), 'nit: rename'],
-      }),
-    ])
+  test('draft work PR is working, with progress from the plan ticks', () => {
+    const s = deriveStage(issue({ status: STATUS.inProgress }), [pr(workBranch(42, 'a ticket'), { isDraft: true })], withPlan(plan(2, 3)))
     expect(s.stage).toBe('working')
     expect(s.stepsDone).toBe(2)
     expect(s.stepsTotal).toBe(3)
@@ -140,80 +104,58 @@ describe('deriveStage', () => {
   })
 
   test('ready work PR is work review, waiting on a human', () => {
-    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(planBranch(42), merged()), pr(workBranch(42, 'a ticket'))])
+    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(workBranch(42, 'a ticket'))], withPlan(plan(3, 3)))
     expect(s.stage).toBe('work_review')
     expect(s.waitingOnHuman).toBe(true)
+    expect(s.needsApproachChoice).toBe(false)
   })
 
-  test('merged work PR is done, completed when it merged', () => {
-    const s = deriveStage(issue(), [pr(planBranch(42), merged()), pr(workBranch(42, 'a ticket'), merged('2026-10-02T00:00:00Z'))])
+  test('merged work PR is done, completed when it merged, and keeps its plan', () => {
+    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket'), merged('2026-10-02T00:00:00Z'))], withPlan(plan(3, 3)))
     expect(s.stage).toBe('done')
     expect(s.completedAt).toBe('2026-10-02T00:00:00Z')
+    expect(s.hasPlan).toBe(true)
   })
 
-  test('closed issue is done, whatever its PRs, completed when it closed', () => {
-    const s = deriveStage(issue({ state: 'CLOSED', closedAt: '2026-10-02T00:00:00Z' }), [pr(planBranch(42))])
+  test('closed issue is done, whatever its PRs and plan, completed when it closed', () => {
+    const s = deriveStage(issue({ state: 'CLOSED', closedAt: '2026-10-02T00:00:00Z' }), [pr(workBranch(42, 'x'))], withPlan(plan(0, 2)))
     expect(s.stage).toBe('done')
     expect(s.waitingOnHuman).toBe(false)
     expect(s.completedAt).toBe('2026-10-02T00:00:00Z')
   })
 
   test('only done issues have a completedAt', () => {
-    expect(deriveStage(issue({ status: STATUS.todo }), []).completedAt).toBeNull()
+    expect(deriveStage(issue({ status: STATUS.todo }), [], NONE).completedAt).toBeNull()
   })
 
   test('keepRecentDone keeps every in-flight issue and the latest done ones', () => {
     const closed = (number: number, day: number) =>
-      deriveStage(issue({ number, state: 'CLOSED', closedAt: `2026-10-0${day}T00:00:00Z` }), [])
-    const todo = deriveStage(issue({ number: 1, status: STATUS.todo }), [])
+      deriveStage(issue({ number, state: 'CLOSED', closedAt: `2026-10-0${day}T00:00:00Z` }), [], NONE)
+    const todo = deriveStage(issue({ number: 1, status: STATUS.todo }), [], NONE)
     const kept = keepRecentDone([closed(10, 1), todo, closed(11, 3), closed(12, 2)], 2)
     expect(kept.map((i) => i.number)).toEqual([1, 11, 12])
   })
 
-  test("other issues' PRs and non-ticket branches are ignored", () => {
+  test("other issues' PRs and non-ticket branches, old plan branches included, are ignored", () => {
     const s = deriveStage(issue({ status: STATUS.todo }), [
-      pr(planBranch(420)),
+      pr(`${BRANCH_PREFIX}plan-42`),
       pr(workBranch(4, 'other')),
       pr(`${BRANCH_PREFIX}issue-skill`),
       pr('feature/42-x'),
-    ])
+    ], NONE)
     expect(s.stage).toBe('todo')
-    expect(s.planPr).toBeNull()
     expect(s.workPr).toBeNull()
   })
 
-  test('re-plan: the open plan PR wins over an earlier merged one', () => {
-    const open = pr(planBranch(42))
-    const s = deriveStage(issue(), [pr(planBranch(42), merged()), open])
-    expect(s.stage).toBe('plan_review')
-    expect(s.planPr?.number).toBe(open.number)
-  })
-
-  test('several merged plan PRs: the latest is used', () => {
-    const latest = pr(planBranch(42), merged('2026-10-02T00:00:00Z'))
-    const s = deriveStage(issue(), [pr(planBranch(42), merged('2026-09-01T00:00:00Z')), latest])
-    expect(s.planPr?.number).toBe(latest.number)
-  })
-
-  test('plan PR links its OVERVIEW.md at the head commit, open or merged', () => {
-    const files = ['plans/todo/2026-10-05-x/01-a.md', 'plans/todo/2026-10-05-x/OVERVIEW.md']
-    const url = 'https://github.com/o/r/blob/abc123/plans/todo/2026-10-05-x/OVERVIEW.md'
-    expect(deriveStage(issue(), [pr(planBranch(42), { files })]).planPr?.overviewUrl).toBe(url)
-    expect(deriveStage(issue(), [pr(planBranch(42), { files, ...merged() })]).planPr?.overviewUrl).toBe(url)
-  })
-
-  test('plan PR without an OVERVIEW.md has no overview link', () => {
-    const s = deriveStage(issue(), [pr(planBranch(42), { files: ['plans/todo/2026-01-01-x.md'] })])
-    expect(s.planPr?.overviewUrl).toBeNull()
-  })
-
-  test('work PR never has an overview link, even when it ticks one', () => {
-    const work = pr(workBranch(42, 'x'), { isDraft: true, files: ['plans/todo/2026-10-05-x/OVERVIEW.md'] })
-    expect(deriveStage(issue(), [pr(planBranch(42), merged()), work]).workPr?.overviewUrl).toBeNull()
+  test('resume: the open work PR wins over an earlier merged one', () => {
+    const open = pr(workBranch(42, 'x'), { isDraft: true })
+    const s = deriveStage(issue(), [pr(workBranch(42, 'x'), merged()), open], NONE)
+    expect(s.stage).toBe('working')
+    expect(s.workPr?.number).toBe(open.number)
   })
 
   test('claimedBy lists assignee logins', () => {
-    const s = deriveStage(issue({ assignees: [{ login: 'alice', avatarUrl: 'a' }] }), [])
+    const s = deriveStage(issue({ assignees: [{ login: 'alice', avatarUrl: 'a' }] }), [], NONE)
     expect(s.claimedBy).toEqual(['alice'])
   })
 })

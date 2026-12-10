@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-10
+* **Pipeline stages**: stages come from the work PR, `Status`, and the local plan file; the plan PR, plan branch, step comments, plan rejection, and the `ready_to_work` stage are gone, `work` is refused without a plan file, and `GET /api/plan/<n>` serves the plan, in [devboard](/devboard.md#pipeline-stages).
 * **Plans**: a plan is one markdown file in a per-user folder keyed by the `origin` repo; `devboard plan dir` and `plan path <issue>` print it, sessions get `--add-dir` on it, and the approach marker reads `Choose an approach when work starts`, in [devboard](/devboard.md#plans).
 
 ## 2026-12-09

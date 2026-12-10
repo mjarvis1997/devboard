@@ -1,6 +1,7 @@
 // The /pets cat room model: which cats exist, where they sit, what they need, and what a click opens.
 // What it all means: docs/devboard.md (Cat room). Keep this file free of Bun/Node imports.
 import { finished } from './finished'
+import { planPath } from './traces'
 import type { BoardIssue, LockEntry, ScoutReport, Session, Snapshot, Stage } from './types'
 import { reviewOwner, sessionOwner } from './waiting'
 
@@ -58,7 +59,6 @@ export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
   todo: 'bed',
   planning: 'map',
   plan_review: 'door',
-  ready_to_work: 'stretch',
   working: 'desk',
   work_review: 'door',
 }
@@ -104,12 +104,12 @@ export function activeVerb(sessions: Session[]): string | null {
   return s ? (s.verb ?? 'claude') : null
 }
 
-export type Target = { kind: 'session' | 'pr' | 'issue'; url: string }
+export type Target = { kind: 'session' | 'pr' | 'plan' | 'issue'; url: string }
 
-// The need's session if it has a Claude app URL, else the stage PR, else the issue.
+// The need's session if it has a Claude app URL, else the plan page or the stage PR, else the issue.
 export function clickTarget(issue: BoardIssue | undefined, need: IssueNeed | null, issueUrl: string | null): Target | null {
   if (need?.session?.remoteUrl) return { kind: 'session', url: need.session.remoteUrl }
-  if (issue?.stage === 'plan_review' && issue.planPr?.state === 'OPEN') return { kind: 'pr', url: issue.planPr.overviewUrl ?? issue.planPr.url }
+  if (issue?.stage === 'plan_review' && issue.hasPlan) return { kind: 'plan', url: planPath(issue.number) }
   if ((issue?.stage === 'working' || issue?.stage === 'work_review') && issue.workPr) return { kind: 'pr', url: issue.workPr.url }
   const url = issue?.url ?? issueUrl
   return url ? { kind: 'issue', url } : null

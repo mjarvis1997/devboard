@@ -32,4 +32,5 @@ The stages come from the work PR, the project Status, and the local plan file. N
 ## Notes
 
 - Depends on step 1 (`plans.ts`).
+- The activity heatmap's `plan` PR kind goes too (it parsed plan branches); merged `claude/plan-*` PRs still in the 30-day window show as `other`. The pipeline query also drops `body` and `comments`, which only the plan PR and step comments read.
 - The page still references removed fields (`planPr`, `overviewUrl`, `ready_to_work`), so `bun run typecheck` fails until it changes. Make only the minimum page edits to compile here (drop `PlanLinks`, the Ready to work lane, and the Work action's old stage), and leave the real UI to step 3.

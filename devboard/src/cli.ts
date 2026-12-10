@@ -16,7 +16,7 @@ import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { tailnetHost } from './tailnet'
-import { APPROACH_MARKER, isStatus, planBranch, STATUS, stepComment, workBranch } from './traces'
+import { APPROACH_MARKER, isStatus, STATUS, workBranch } from './traces'
 import type { LockEntry } from './types'
 import { version as VERSION } from '../package.json'
 
@@ -38,8 +38,6 @@ export const USAGE = `usage: devboard <command>
   link <issue>                  print this repo's devboard URLs with the issue's card highlighted
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
-  step <pr> <k> <n> <title…>    comment "Step k/n done: <title>" on the PR, with the body from stdin when piped
-  branch plan <issue>           print the plan branch name
   branch work <issue> <title…>  print the work branch name
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
   plan dir                      create this repo's per-user plan folder and print it
@@ -316,19 +314,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       deps.out(`#${issue} → ${status}`)
       return 0
     }
-    case 'step': {
-      if (rest.length < 4) break
-      const [pr, k, n] = [positive(rest[0]), positive(rest[1]), positive(rest[2])]
-      if (k > n) throw new UsageError(USAGE)
-      const body = stepComment(k, n, rest.slice(3).join(' '), (await deps.stdin()) ?? undefined)
-      deps.out((await deps.gh(['pr', 'comment', String(pr), '--body', body])).trim())
-      return 0
-    }
     case 'branch':
-      if (rest[0] === 'plan' && rest.length === 2) {
-        deps.out(planBranch(positive(rest[1])))
-        return 0
-      }
       if (rest[0] === 'work' && rest.length >= 3) {
         deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' ')))
         return 0
