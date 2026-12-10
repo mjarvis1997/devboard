@@ -1,6 +1,6 @@
 {
   "name": "@ragtag-dev/devboard",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "A laptop-local dashboard for a GitHub-issue workflow run by Claude Code sessions; the workflow's Claude Code plugin comes with it",
   "license": "Apache-2.0",
   "type": "module",
@@ -50,6 +50,7 @@
     "@types/react-dom": "^19.1.7",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.0.1",
+    "marked": "^18.4.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "tailwindcss": "^4.1.13",

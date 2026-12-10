@@ -12,20 +12,17 @@ The skills (issue, refine, design, plan, work, no-plan, serve, scout) and devboa
 
 # Commit messages
 
-Every commit the `plan` and `work` ticket flows write has the subject `#<issue>: (<area>) <blurb>`.
+Every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`.
 
 Areas:
 
 * `plugin`: `plugin/`.
 * `devboard`: `devboard/`.
-* `dev`: anything else outside `plans/` (`docs/`, `.claude/`, `.claude-plugin/`, `.github/`, root config).
-* `plan`: a commit that only touches `plans/`.
+* `dev`: anything else (`docs/`, `.claude/`, `.claude-plugin/`, `.github/`, root config).
 
-Derive the area from `git diff --cached --name-only`. `plugin/` gives `plugin`, `devboard/` gives `devboard`, and other paths give `dev`. `plans/` counts only when nothing else is staged. Join several areas with `/` in the order listed, so a step that also ticks `OVERVIEW.md` is labelled by its code.
+Derive the area from `git diff --cached --name-only`. `plugin/` gives `plugin`, `devboard/` gives `devboard`, and other paths give `dev`. Join several areas with `/` in the order listed.
 
 Examples:
 
 * `#12: (devboard) Show the served branch on its card`
 * `#12: (plugin/devboard) Hand serve off to a devboard button`
-* `#7: (plan) Serve button`
-* `#7: (plan) mark plan done`

@@ -19,9 +19,8 @@ function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): Bo
     stepsTotal: null,
     completedAt: null,
     claimedBy: [],
-    planPr: null,
     workPr: null,
-    planClosedAt: null,
+    hasPlan: false,
     claimStale: false,
     ...over,
   }
@@ -47,8 +46,8 @@ function lock(issue: number | null, pid = issue ?? 1): LockEntry {
   return { pid, issue, branch: null, since: null, root: null }
 }
 
-function pr(number: number, state: PrRef['state'] = 'OPEN', overviewUrl: string | null = null): PrRef {
-  return { number, url: `https://github.com/o/r/pull/${number}`, state, isDraft: false, overviewUrl }
+function pr(number: number, state: PrRef['state'] = 'OPEN'): PrRef {
+  return { number, url: `https://github.com/o/r/pull/${number}`, state, isDraft: false }
 }
 
 function snapshot(over: Partial<Snapshot> = {}): Snapshot {
@@ -93,7 +92,6 @@ describe('zones', () => {
           issue(3, 'todo'),
           issue(4, 'planning'),
           issue(5, 'plan_review'),
-          issue(6, 'ready_to_work'),
           issue(7, 'working'),
           issue(8, 'work_review'),
         ],
@@ -102,7 +100,6 @@ describe('zones', () => {
     expect(room.zones.bed.map((c) => c.issue)).toEqual([3, 9])
     expect(room.zones.map.map((c) => c.issue)).toEqual([4])
     expect(room.zones.door.map((c) => c.issue)).toEqual([5, 8])
-    expect(room.zones.stretch.map((c) => c.issue)).toEqual([6])
     expect(room.zones.desk.map((c) => c.issue)).toEqual([7])
   })
 
@@ -255,18 +252,16 @@ describe('click targets', () => {
   test('a need without a remote URL falls back to the stage PR or issue', () => {
     const s = [session('work', 2, { state: 'waiting', waitingOn: 'permission', remoteUrl: null })]
     expect(target(issue(2, 'working', { workPr: pr(20) }), s)).toEqual({ kind: 'pr', url: 'https://github.com/o/r/pull/20' })
-    expect(target(issue(2, 'ready_to_work'), s)).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/2' })
+    expect(target(issue(2, 'todo'), s)).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/2' })
   })
 
-  test('the stage PR for each stage, else the issue', () => {
-    expect(target(issue(1, 'plan_review', { planPr: pr(10) }))?.url).toBe('https://github.com/o/r/pull/10')
-    expect(target(issue(1, 'plan_review', { planPr: pr(10, 'CLOSED') }))?.kind).toBe('issue')
-    const overview = 'https://github.com/o/r/blob/abc123/plans/todo/2026-10-05-x/OVERVIEW.md'
-    expect(target(issue(1, 'plan_review', { planPr: pr(10, 'OPEN', overview) }))).toEqual({ kind: 'pr', url: overview })
+  test('the plan page or stage PR for each stage, else the issue', () => {
+    expect(target(issue(1, 'plan_review', { hasPlan: true }))).toEqual({ kind: 'plan', url: '/plan/1' })
+    expect(target(issue(1, 'plan_review'))?.kind).toBe('issue')
     expect(target(issue(1, 'working', { workPr: pr(11) }))?.url).toBe('https://github.com/o/r/pull/11')
-    expect(target(issue(1, 'work_review', { planPr: pr(10, 'MERGED'), workPr: pr(11) }))?.url).toBe('https://github.com/o/r/pull/11')
-    for (const stage of ['todo', 'planning', 'ready_to_work'] as const) {
-      expect(target(issue(1, stage, { planPr: pr(10, 'MERGED') }))).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/1' })
+    expect(target(issue(1, 'work_review', { workPr: pr(11), hasPlan: true }))?.url).toBe('https://github.com/o/r/pull/11')
+    for (const stage of ['todo', 'planning'] as const) {
+      expect(target(issue(1, stage, { hasPlan: true }))).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/1' })
     }
   })
 })

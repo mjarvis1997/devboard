@@ -4,10 +4,12 @@
 import { join } from 'node:path'
 import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
+import { planClash } from './finished'
 import { gh, setStatus } from './github'
+import { ensurePlansDir } from './plans'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
-import { sessionName } from './sessions'
+import { sessionName, type Session } from './sessions'
 import type { PipelineIssue, ScoutReport } from './stage'
 import { STATUS } from './traces'
 
@@ -21,6 +23,8 @@ export interface LaunchContext {
   login: string | null
   issue: PipelineIssue | undefined
   tmuxNames: string[]
+  // The registry's live sessions.
+  sessions: Session[]
   // Whether devboard.json configures the servers station; serve needs it.
   canServe: boolean
   // The issue the dev servers are serving, from servers.lock.
@@ -63,8 +67,11 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
   if (issue.status === STATUS.inProgress && issue.claimedBy.length === 0) {
     return { ok: false, reason: `#${issueNumber} is ${STATUS.inProgress} with no assignee; assign yourself on GitHub to take it over` }
   }
-  if (verb === 'work' && issue.planPr?.state === 'OPEN') {
-    return { ok: false, reason: `the plan PR #${issue.planPr.number} is still open; merge it first` }
+  const clash = planClash(verb, issueNumber, ctx.sessions)
+  if (clash) return { ok: false, reason: `${clash.name} is running on #${issueNumber}'s plan; stop it or let it finish first` }
+  // An open work PR can be resumed or reworked from its review feedback alone.
+  if (verb === 'work' && !issue.hasPlan && issue.workPr?.state !== 'OPEN') {
+    return { ok: false, reason: `no plan for #${issueNumber} on this machine; plan it here first` }
   }
   return { ok: true }
 }
@@ -96,14 +103,15 @@ export async function stop(verb: Verb, issue: number | null) {
 }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment. The Claude
-// args start with the bundled plugin, so every session the board starts has the skills and hooks.
-export function launcherEnv(profile: Profile | null = activeProfile(), plugin: string[] = pluginArgs()): Record<string, string> {
+// args start with the bundled plugin, so every session the board starts has the skills and hooks, then the
+// plan folder, so sessions can edit plans outside the checkout.
+export function launcherEnv(profile: Profile | null = activeProfile(), plugin: string[] = pluginArgs(), plans: string = ensurePlansDir(repoRoot())): Record<string, string> {
   const c = config()
   return {
     DEVBOARD_ROOT: repoRoot(),
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
-    DEVBOARD_CLAUDE_ARGS: JSON.stringify([...plugin, ...c.claudeArgs, ...(profile?.claudeArgs ?? [])]),
+    DEVBOARD_CLAUDE_ARGS: JSON.stringify([...plugin, '--add-dir', plans, ...c.claudeArgs, ...(profile?.claudeArgs ?? [])]),
     // The sessions' hooks post here, so they reach this board and not another repo's.
     DEVBOARD_PORT: String(dashboardPort(c)),
   }

@@ -37,7 +37,7 @@ No style nits, no speculative features. If a candidate's cost is "it would be ni
 Drop anything already covered by:
 
 - an open issue (`gh issue list --state open --limit 200`);
-- a plan in `plans/todo/` on `origin/main`;
+- a plan in the plan folder `devboard plan dir` prints (`issue-*.md` and any ticketless plan);
 - a finding in a closed scout report that wasn't promoted (`gh issue list --label scout --state closed --json number,body,comments`; the promote comment lists what was promoted, everything else was rejected).
 
 ### Run marker

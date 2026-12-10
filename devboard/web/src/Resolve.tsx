@@ -3,22 +3,22 @@ import { appLink } from './appLink'
 
 const link = 'text-sky-400 hover:underline'
 
-// How to resolve a waiting row: answer a session in the Claude app or tmux, or open the review's plan overview and PR.
+// How to resolve a waiting row: answer a session in the Claude app or tmux, read a ready plan on its page, or open the work PR.
 export function Resolve({ row }: { row: WaitingRow }) {
   if (row.kind === 'review') {
+    if (row.plan) {
+      return (
+        <a href={row.plan} target="_blank" rel="noreferrer" className={link}>
+          plan
+        </a>
+      )
+    }
     const pr = row.pr
     if (!pr) return null
     return (
-      <span className="flex gap-3">
-        {pr.overviewUrl && (
-          <a href={pr.overviewUrl} target="_blank" rel="noreferrer" className={link}>
-            plan
-          </a>
-        )}
-        <a href={pr.url} target="_blank" rel="noreferrer" className={link}>
-          PR #{pr.number}
-        </a>
-      </span>
+      <a href={pr.url} target="_blank" rel="noreferrer" className={link}>
+        PR #{pr.number}
+      </a>
     )
   }
   const s = row.session

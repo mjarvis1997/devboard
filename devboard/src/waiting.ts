@@ -1,4 +1,5 @@
 // What is waiting on you, for the board's strip and the cat room's whiteboard. Keep this file free of Bun/Node imports.
+import { planPath } from './traces'
 import type { BoardIssue, PrRef, Session, Snapshot } from './types'
 
 interface Row {
@@ -10,7 +11,8 @@ interface Row {
   why: string
 }
 
-export type WaitingRow = (Row & { kind: 'session'; session: Session }) | (Row & { kind: 'review'; pr: PrRef | null })
+// A plan review links the plan page when this machine has the plan; a work review its PR.
+export type WaitingRow = (Row & { kind: 'session'; session: Session }) | (Row & { kind: 'review'; pr: PrRef | null; plan: string | null })
 
 // Your devboard ran the session, so it is yours; the issue's first assignee stands in when your login is unknown.
 export function sessionOwner(board: Snapshot, issue: BoardIssue | undefined): string | null {
@@ -32,12 +34,13 @@ export function waitingRows(board: Snapshot): WaitingRow[] {
   }
   for (const i of board.issues) {
     if (!i.waitingOnHuman) continue
-    const pr = i.stage === 'plan_review' ? i.planPr : i.workPr
-    let why = i.stage === 'plan_review' ? 'plan review' : 'work review'
+    const pr = i.stage === 'work_review' ? i.workPr : null
+    const plan = i.stage === 'plan_review' && i.hasPlan ? planPath(i.number) : null
+    let why = i.stage === 'plan_review' ? 'plan ready' : 'work review'
     if (i.needsApproachChoice) why += ': choose an approach'
-    if (i.changesRequested) why += i.stage === 'plan_review' ? ': changes requested, re-plan' : ': changes requested, re-work'
+    if (i.changesRequested) why += ': changes requested, re-work'
     if (i.mergeConflict) why += ': merge conflict'
-    rows.push({ kind: 'review', key: `issue-${i.number}`, issue: i.number, title: i.title, owner: reviewOwner(i), why, pr })
+    rows.push({ kind: 'review', key: `issue-${i.number}`, issue: i.number, title: i.title, owner: reviewOwner(i), why, pr, plan })
   }
   return rows
 }

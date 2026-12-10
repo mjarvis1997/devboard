@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, apply the repo's GitHub settings (main ruleset, scout label), remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write `devboard.json`, the dev-stack and worktree scripts, an OKF docs bundle, the `## Ticket workflow` section and supporting sections of `CLAUDE.md`, and the `plans/` folders, all grounded in the repo's real commands. Shows the diff before committing and ends with `devboard doctor` and the manual steps left. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
+description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, apply the repo's GitHub settings (main ruleset, scout label), remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write `devboard.json`, the dev-stack and worktree scripts, an OKF docs bundle, and the `## Ticket workflow` section and supporting sections of `CLAUDE.md`, all grounded in the repo's real commands. Shows the diff before committing and ends with `devboard doctor` and the manual steps left. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
 ---
 
 # Set up a repo for the workflow
@@ -63,15 +63,15 @@ Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the `sco
 6. **Docs**: follow [docs.md](./docs.md). It covers the OKF bundle or its migration, the check test, and the workflow docs from `templates/docs/`.
 7. **`CLAUDE.md`** (create it if missing). Keep each section short and link to docs rather than repeating them:
    * `## Ticket workflow`: one line linking repo-setup.md, then one bullet per key from its table. Fill each key from what the repo actually has, and leave a key out rather than guess. **Docs** is `docs/index.md` when the repo has the bundle.
-   * `## Planning sessions`: plans live in `plans/todo/`, one subfolder per plan with one file per step plus an `OVERVIEW.md`. Tick each step ✅ as it finishes, and move the folder to `plans/done/` in the change that finishes the last step. Review of the branch or PR is the approval. Use `/p` for the layout and rules.
    * `## Keeping documentation current`: update a doc in the same change that makes it stale. Docs are an OKF bundle ([okf.md](${CLAUDE_PLUGIN_ROOT}/docs/okf.md)): every page keeps valid frontmatter (`type`, `title`, `description`), a new page is listed in its folder's `index.md`, and each change adds a bullet under today's date at the top of `docs/log.md`. `test/docs.test.ts` checks it.
    * `## Links in replies`: write URLs as bare URLs or markdown links, never inside backticks. Make every PR or issue mention a link whose text is `PR #<n>` or `Issue #<n>`.
    * `## Commits and PRs`, only if sessions commit as a bot or as the user: no Co-Authored-By or Claude-Session trailers, and no "Generated with Claude Code" footer or session link in PR bodies.
 
    Skip any section the file already covers, and merge instead of duplicating.
-8. **Commit areas**: if the repo has several packages or top-level areas, fill in the "Commit messages" section of `docs/dev/claude-ticket-workflow.md`. It covers the area list, how to derive the area from `git diff --cached --name-only`, `plan` for commits that touch only `plans/`, and joining several areas with `/` ([Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages)). Point **Commit areas** at it. A single-area repo leaves the key out.
+8. **Commit areas**: if the repo has several packages or top-level areas, fill in the "Commit messages" section of `docs/dev/claude-ticket-workflow.md`. It covers the area list, how to derive the area from `git diff --cached --name-only`, and joining several areas with `/` ([Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages)). Point **Commit areas** at it. A single-area repo leaves the key out.
 9. **Testing skill**: if verifying takes more than a command or two, write `.claude/skills/testing/SKILL.md` listing the test, typecheck, and lint commands per area and when to run them, and point **Verify** at it.
-10. **Plans**: create `plans/todo/.gitkeep` and `plans/done/.gitkeep` if the folders don't exist.
+
+Plans are not kept in the repo: they live in each developer's per-user plan folder (`devboard plan dir`), so setup creates no `plans/` folders.
 
 If step 3 found an issue from this repo on the board, run `devboard status <n>`: it must print a Status name. Run the repo's test command once, so the docs check is known to pass.
 

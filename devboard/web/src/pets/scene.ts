@@ -101,17 +101,6 @@ export function layout(room: Room): Placed[] {
     put(`cat-${c.issue}`, c, ACTIVITY.door, PLACE.door, pos, TO_CAMERA)
   })
 
-  // Along the mat, side-on to the camera so the stretch reads.
-  const along = v(Math.SQRT1_2, 0, -Math.SQRT1_2)
-  const across = v(Math.SQRT1_2, 0, Math.SQRT1_2)
-  room.zones.stretch.forEach((c, i) => {
-    const pos = AT.mat
-      .clone()
-      .addScaledVector(along, [0, -0.9, 0.9][i % 3])
-      .addScaledVector(across, Math.floor(i / 3) * 0.9)
-    put(`cat-${c.issue}`, c, ACTIVITY.stretch, PLACE.stretch, pos, Math.atan2(along.x, along.z))
-  })
-
   room.zones.desk.forEach((c, i) => {
     const pos = i < DESK_SEATS.length ? v(DESK_SEATS[i], DESK_Y, -4.6) : v(-2.2 + ((i - 3) % 4) * 0.9, 0, -3.2 + Math.floor((i - 3) / 4) * 0.9)
     put(`cat-${c.issue}`, c, ACTIVITY.desk, PLACE.desk, pos, 0)

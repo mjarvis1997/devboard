@@ -1,13 +1,12 @@
-// Derives each issue's pipeline stage from its claude/* PRs and project Status, read through traces.ts.
+// Derives each issue's pipeline stage from its claude/* work PR, project Status, and local plan file, read through traces.ts.
 // The rules are the stage table in docs/devboard.md.
-import { hasApproachMarker, parsePlanBranch, parseStepComment, parseWorkBranch, STATUS } from './traces'
+import { parseWorkBranch, STATUS } from './traces'
 
 export type Stage =
   | 'backlog'
   | 'todo'
   | 'planning'
   | 'plan_review'
-  | 'ready_to_work'
   | 'working'
   | 'work_review'
   | 'done'
@@ -30,16 +29,12 @@ export interface GhPull {
   number: number
   url: string
   headRefName: string
-  headRefOid: string
   isDraft: boolean
   state: 'OPEN' | 'MERGED' | 'CLOSED'
   mergedAt: string | null
   closedAt: string | null
-  body: string
   reviewDecision: string | null
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
-  comments: string[]
-  files: string[]
 }
 
 export interface PrRef {
@@ -47,8 +42,25 @@ export interface PrRef {
   url: string
   state: GhPull['state']
   isDraft: boolean
-  // The plan's rendered OVERVIEW.md at the PR's head commit; null for work PRs and plans without one.
-  overviewUrl: string | null
+}
+
+export interface PlanStep {
+  title: string
+  done: boolean
+}
+
+// What a local plan file's checklist says (plans.ts parses it).
+export interface PlanSummary {
+  steps: PlanStep[]
+  approachChoice: boolean
+}
+
+// What this machine knows about an issue beyond GitHub.
+export interface LocalState {
+  plan: PlanSummary | null
+  workSession: boolean
+  // Whether the checkout has the issue's work worktree, which a work session started outside devboard leaves too.
+  workTree: boolean
 }
 
 export interface PipelineIssue {
@@ -68,10 +80,9 @@ export interface PipelineIssue {
   // When a done issue was closed or its work PR merged; null for every other stage.
   completedAt: string | null
   claimedBy: string[]
-  planPr: PrRef | null
   workPr: PrRef | null
-  // When the issue's latest plan PR was closed without merging, with no open or merged one; else null.
-  planClosedAt: string | null
+  // Whether this machine has the issue's plan file.
+  hasPlan: boolean
 }
 
 // An open `scout` report issue (docs/dev/scout.md); never a pipeline card.
@@ -85,9 +96,7 @@ export interface ScoutReport {
 
 export const SCOUT_LABEL = 'scout'
 
-const OVERVIEW_FILE = /^plans\/todo\/[^/]+\/OVERVIEW\.md$/
-
-// An open PR wins (a re-plan or resume in flight); otherwise the latest merged one.
+// An open PR wins (a resume in flight); otherwise the latest merged one.
 function pick(prs: GhPull[]): GhPull | null {
   const open = prs.find((pr) => pr.state === 'OPEN')
   if (open) return open
@@ -96,60 +105,29 @@ function pick(prs: GhPull[]): GhPull | null {
   return merged[0] ?? null
 }
 
-export function prsForIssue(issue: number, prs: GhPull[]): { plan: GhPull | null; work: GhPull | null } {
-  return {
-    plan: pick(prs.filter((pr) => parsePlanBranch(pr.headRefName) === issue)),
-    work: pick(prs.filter((pr) => parseWorkBranch(pr.headRefName)?.issue === issue)),
-  }
+export function workPrFor(issue: number, prs: GhPull[]): GhPull | null {
+  return pick(prs.filter((pr) => parseWorkBranch(pr.headRefName)?.issue === issue))
 }
 
-// The latest plan PR closed without merging, when no plan PR is open or merged.
-export function closedPlan(issue: number, prs: GhPull[]): GhPull | null {
-  const plans = prs.filter((pr) => parsePlanBranch(pr.headRefName) === issue)
-  if (plans.some((pr) => pr.state !== 'CLOSED')) return null
-  return plans.sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))[0] ?? null
-}
-
-// The latest "Step k/n done" comment on a work PR.
-export function stepProgress(pr: GhPull): { done: number; total: number } | null {
-  for (let i = pr.comments.length - 1; i >= 0; i--) {
-    const step = parseStepComment(pr.comments[i])
-    if (step) return { done: step.done, total: step.total }
-  }
-  return null
-}
-
-function stageOf(issue: GhIssue, plan: GhPull | null, work: GhPull | null, planClosed: boolean): Stage {
+function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage {
   if (issue.state === 'CLOSED') return 'done'
   if (work?.state === 'MERGED') return 'done'
   if (work?.state === 'OPEN') return work.isDraft ? 'working' : 'work_review'
-  if (plan?.state === 'OPEN') return 'plan_review'
-  // In Progress after the plan merged means /work is running before its first push.
-  if (plan?.state === 'MERGED') return issue.status === STATUS.inProgress ? 'working' : 'ready_to_work'
-  if (issue.status === STATUS.inProgress) return 'planning'
-  // A rejected plan leaves In Review behind until devboard releases the claim.
-  if (planClosed && issue.status === STATUS.inReview) return 'todo'
+  // In Progress is a plan or a work session; a live work session, its worktree, or a ticked step says which.
+  if (issue.status === STATUS.inProgress) return local.workSession || local.workTree || local.plan?.steps.some((s) => s.done) ? 'working' : 'planning'
+  if (issue.status === STATUS.inReview || local.plan) return 'plan_review'
   if (issue.status === STATUS.todo) return 'todo'
   return 'backlog'
 }
 
-export function overviewUrl(pr: GhPull): string | null {
-  const path = pr.files.find((f) => OVERVIEW_FILE.test(f))
-  return path ? `${pr.url.replace(/\/pull\/\d+$/, '')}/blob/${pr.headRefOid}/${path}` : null
+function ref(pr: GhPull | null): PrRef | null {
+  return pr && { number: pr.number, url: pr.url, state: pr.state, isDraft: pr.isDraft }
 }
 
-function ref(pr: GhPull | null, withOverview: boolean): PrRef | null {
-  return pr && { number: pr.number, url: pr.url, state: pr.state, isDraft: pr.isDraft, overviewUrl: withOverview ? overviewUrl(pr) : null }
-}
-
-export function deriveStage(issue: GhIssue, prs: GhPull[]): PipelineIssue {
-  const { plan, work } = prsForIssue(issue.number, prs)
-  const rejected = closedPlan(issue.number, prs)
-  const stage = stageOf(issue, plan, work, rejected !== null)
-  const planOpen = plan?.state === 'OPEN'
-  // The PR waiting on review; a Working card's draft is already being reworked.
-  const reviewed = stage === 'plan_review' ? plan : stage === 'work_review' ? work : null
-  const steps = work ? stepProgress(work) : null
+export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState): PipelineIssue {
+  const work = workPrFor(issue.number, prs)
+  const stage = stageOf(issue, work, local)
+  const steps = local.plan?.steps
   return {
     number: issue.number,
     title: issue.title,
@@ -159,16 +137,16 @@ export function deriveStage(issue: GhIssue, prs: GhPull[]): PipelineIssue {
     status: issue.status,
     stage,
     waitingOnHuman: stage === 'plan_review' || stage === 'work_review',
-    needsApproachChoice: planOpen && hasApproachMarker(plan.body),
-    changesRequested: reviewed?.reviewDecision === 'CHANGES_REQUESTED',
-    mergeConflict: [plan, work].some((pr) => pr?.state === 'OPEN' && pr.mergeable === 'CONFLICTING'),
-    stepsDone: steps?.done ?? null,
-    stepsTotal: steps?.total ?? null,
+    needsApproachChoice: stage === 'plan_review' && !!local.plan?.approachChoice,
+    // A Working card's draft is already being reworked.
+    changesRequested: stage === 'work_review' && work?.reviewDecision === 'CHANGES_REQUESTED',
+    mergeConflict: work?.state === 'OPEN' && work.mergeable === 'CONFLICTING',
+    stepsDone: steps ? steps.filter((s) => s.done).length : null,
+    stepsTotal: steps ? steps.length : null,
     completedAt: stage === 'done' ? (issue.closedAt ?? work?.mergedAt ?? null) : null,
     claimedBy: issue.assignees.map((a) => a.login),
-    planPr: ref(plan, true),
-    workPr: ref(work, false),
-    planClosedAt: rejected?.closedAt ?? null,
+    workPr: ref(work),
+    hasPlan: local.plan !== null,
   }
 }
 

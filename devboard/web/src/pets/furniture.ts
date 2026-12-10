@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { GEO, canvasTexture, dotMaterial, glow, glyphMaterial, own, part, rng, toon, toonMap, type V3 } from './kit'
 import { codeTexture, drawSky, floorTexture, mapTexture, posterTexture, ropeTexture, rugTexture, weaveTexture } from './textures'
 
-export type Spot = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'stretch' | 'desk' | 'post' | 'tree' | 'basket' | 'record' | 'whiteboard'
+export type Spot = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'desk' | 'post' | 'tree' | 'basket' | 'record' | 'whiteboard'
 
 export type Tick = (t: number, dt: number) => void
 
@@ -601,8 +601,9 @@ export function mirror({ scene }: Build, at: THREE.Vector3, rotY: number): void 
   scene.add(g)
 }
 
+// A rug with a ball of yarn: decoration, no stage's spot.
 export function mat({ scene, tick }: Build, at: THREE.Vector3): void {
-  const m = group([at.x, 0, at.z], 'stretch')
+  const m = group([at.x, 0, at.z])
   m.rotation.y = Math.PI / 4
   m.add(part(GEO.box, toon('#8fbf9f'), [2.4, 0.03, 0.8], [0, 0.03, 0]))
   m.add(part(GEO.cyl, toon('#7aa98a'), [0.1, 0.8, 0.1], [1.25, 0.1, 0], [Math.PI / 2, 0, 0]))

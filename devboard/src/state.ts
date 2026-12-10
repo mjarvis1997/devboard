@@ -1,16 +1,17 @@
 // The dashboard snapshot: GitHub polled every minute (backing off after an error), sessions and locks every few seconds and
 // on every hook. Served by /api/state and pushed to /api/events subscribers on change.
+import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { boardsDir, readBoards } from './boards'
 import { config, dashboardPort, repoRoot, stateDir } from './config'
 import { fetchMerged, fetchPipeline, fetchRateLimit } from './github'
-import { release, stop, tmuxSessions } from './launch'
+import { tmuxSessions } from './launch'
 import { readStations } from './locks'
+import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
-import { closedPlanActions } from './finished'
-import { deriveStage, keepRecentDone, splitScoutReports, type PipelineIssue, type ScoutReport } from './stage'
-import { STATUS } from './traces'
+import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
+import { STATUS, workWorktree } from './traces'
 import type { BoardRef, RateLimit, Snapshot, Stations } from './types'
 
 // Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
@@ -27,14 +28,15 @@ const RECENT_DONE = 10
 export const LOGIN = process.env.GITHUB_USERNAME || null
 
 export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
-let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: PipelineIssue[]; scoutReports: ScoutReport[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], scoutReports: [] }
+// This repo's per-user plan folder (docs/devboard.md#plans).
+export const PLANS_DIR = plansDir(repoRoot())
+// The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
+let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: GhIssue[]; prs: GhPull[]; scoutReports: ScoutReport[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [], scoutReports: [] }
 let stations: Stations = readStations()
 let activity: { prs: MergedPr[]; error?: string } = { prs: [] }
 let boards: BoardRef[] = []
 // No GitHub calls before this time (ms), set after a failure.
 let githubPausedUntil = 0
-// Plan closures already acted on, as `<issue>@<closedAt>`, so a failed release is not retried every poll.
-const handledClosures = new Set<string>()
 let snapshot: Snapshot = build()
 // Change detection ignores fetchedAt, which moves on every poll.
 let lastKey = ''
@@ -50,22 +52,16 @@ export function isClaimStale(issue: PipelineIssue, login: string | null, live: S
   )
 }
 
-async function handleClosedPlans() {
-  let released = false
-  for (const issue of pipeline.issues) {
-    const key = `${issue.number}@${issue.planClosedAt}`
-    if (!issue.planClosedAt || handledClosures.has(key)) continue
-    handledClosures.add(key)
-    const { stopPlan, release: rel } = closedPlanActions(issue, LOGIN, registry.live())
-    try {
-      if (stopPlan) await stop('plan', issue.number)
-      if (rel && LOGIN) await release(issue.number, LOGIN)
-      released ||= rel
-    } catch (e) {
-      console.error(`closed plan PR for #${issue.number}: ${e instanceof Error ? e.message : e}`)
-    }
-  }
-  if (released) void pollGithub()
+// Each issue's stage, from the last poll plus this machine's plan files and live work sessions.
+function pipelineIssues(live: Session[]): PipelineIssue[] {
+  const issues = pipeline.issues.map((i) =>
+    deriveStage(i, pipeline.prs, {
+      plan: readPlan(PLANS_DIR, i.number)?.summary ?? null,
+      workSession: live.some((s) => s.verb === 'work' && s.issue === i.number),
+      workTree: existsSync(join(repoRoot(), workWorktree(i.number))),
+    }),
+  )
+  return keepRecentDone(issues, RECENT_DONE)
 }
 
 function build(): Snapshot {
@@ -76,7 +72,7 @@ function build(): Snapshot {
     fetchedAt: pipeline.fetchedAt,
     rateLimit: pipeline.rateLimit,
     login: LOGIN,
-    issues: pipeline.issues.map((i) => ({ ...i, claimStale: isClaimStale(i, LOGIN, live) })),
+    issues: pipelineIssues(live).map((i) => ({ ...i, claimStale: isClaimStale(i, LOGIN, live) })),
     scoutReports: pipeline.scoutReports,
     sessions: registry.list(),
     sessionPrefix: config().sessionPrefix,
@@ -125,8 +121,7 @@ export async function pollGithub() {
     const { issues: all, prs, rateLimit } = await fetchPipeline()
     console.log(`GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
     const { issues, scoutReports } = splitScoutReports(all)
-    pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues: keepRecentDone(issues.map((i) => deriveStage(i, prs)), RECENT_DONE), scoutReports }
-    await handleClosedPlans()
+    pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues, prs, scoutReports }
   } catch (e) {
     // Keep the last good issues so a GitHub hiccup does not blank the board.
     pipeline = { ...pipeline, error: await pauseGithub(e) }

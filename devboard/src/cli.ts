@@ -11,11 +11,12 @@ import { getStatus, gh, setStatus, type Gh } from './github'
 import { readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
+import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { tailnetHost } from './tailnet'
-import { APPROACH_MARKER, isStatus, planBranch, STATUS, stepComment, workBranch } from './traces'
+import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import type { LockEntry } from './types'
 import { version as VERSION } from '../package.json'
 
@@ -34,13 +35,13 @@ export const USAGE = `usage: devboard <command>
   shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
   doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
   serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
-  link <issue>                  print this repo's devboard URLs with the issue's card highlighted
+  link [--plan] <issue>         print this repo's devboard URLs with the issue's card highlighted, or its plan page with --plan
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
-  step <pr> <k> <n> <title…>    comment "Step k/n done: <title>" on the PR, with the body from stdin when piped
-  branch plan <issue>           print the plan branch name
   branch work <issue> <title…>  print the work branch name
-  approach-marker               print the line a plan PR body carries when the reviewer must pick an approach
+  approach-marker               print the line a plan's Decisions carries when the pick is given at work time
+  plan dir                      create this repo's per-user plan folder and print it
+  plan path <issue>             print the issue's plan file in that folder
   plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
   version                       print the installed devboard version (also --version, -v)`
 
@@ -58,6 +59,8 @@ export interface Deps {
   doctor: () => DoctorDeps
   stop: (c: Config) => Promise<{ line: string; code: number }>
   pluginDir: () => string | null
+  // This repo's plan folder, created.
+  plansDir: () => string
 }
 
 const realDeps: Deps = {
@@ -89,6 +92,7 @@ const realDeps: Deps = {
   },
   stop: stopBoard,
   pluginDir,
+  plansDir: () => ensurePlansDir(repoRoot()),
 }
 
 // The profile doctor checks, with its env file's text; a missing or invalid profiles file is a result, not a crash.
@@ -140,9 +144,10 @@ export function servingLine(holder: LockEntry, appPort: number, host: string | n
   return fields.join(' ')
 }
 
-// The page highlights the card named by the hash; tailnet= only with a tailnet host.
-export function linkLine(issue: number, port: number, host: string | null): string {
-  return [`local=http://localhost:${port}/#${issue}`, ...(host ? [`tailnet=http://${host}:${port}/#${issue}`] : [])].join(' ')
+// The page highlights the card named by the hash, or with `plan` the issue's plan page; tailnet= only with a tailnet host.
+export function linkLine(issue: number, port: number, host: string | null, plan = false): string {
+  const path = plan ? planPath(issue) : `/#${issue}`
+  return [`local=http://localhost:${port}${path}`, ...(host ? [`tailnet=http://${host}:${port}${path}`] : [])].join(' ')
 }
 
 // Newest mtime under dir, skipping skip.
@@ -283,8 +288,10 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return 0
     }
     case 'link': {
-      if (rest.length !== 1) break
-      deps.out(linkLine(positive(rest[0]), dashboardPort(deps.config()), await deps.tailnet()))
+      const plan = rest[0] === '--plan'
+      const args = plan ? rest.slice(1) : rest
+      if (args.length !== 1) break
+      deps.out(linkLine(positive(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
       return 0
     }
     case 'board-options': {
@@ -310,19 +317,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       deps.out(`#${issue} → ${status}`)
       return 0
     }
-    case 'step': {
-      if (rest.length < 4) break
-      const [pr, k, n] = [positive(rest[0]), positive(rest[1]), positive(rest[2])]
-      if (k > n) throw new UsageError(USAGE)
-      const body = stepComment(k, n, rest.slice(3).join(' '), (await deps.stdin()) ?? undefined)
-      deps.out((await deps.gh(['pr', 'comment', String(pr), '--body', body])).trim())
-      return 0
-    }
     case 'branch':
-      if (rest[0] === 'plan' && rest.length === 2) {
-        deps.out(planBranch(positive(rest[1])))
-        return 0
-      }
       if (rest[0] === 'work' && rest.length >= 3) {
         deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' ')))
         return 0
@@ -332,6 +327,16 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (rest.length) break
       deps.out(APPROACH_MARKER)
       return 0
+    case 'plan':
+      if (rest[0] === 'dir' && rest.length === 1) {
+        deps.out(deps.plansDir())
+        return 0
+      }
+      if (rest[0] === 'path' && rest.length === 2) {
+        deps.out(planFile(deps.plansDir(), positive(rest[1])))
+        return 0
+      }
+      break
     case 'plugin-dir': {
       if (rest.length) break
       const dir = deps.pluginDir()

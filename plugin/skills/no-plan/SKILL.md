@@ -7,7 +7,7 @@ description: Make a truly small, fully specified edit with no GitHub issue and n
 
 `/devboard:no-plan <description>`
 
-For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan folder, and the board status. Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan, and the board status. Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
 
 ## 1. Gate
 

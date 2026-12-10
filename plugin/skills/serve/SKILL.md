@@ -22,7 +22,7 @@ If `devboard` is not on `PATH`, stop and point at [repo-setup.md](${CLAUDE_PLUGI
 
 ## Start
 
-1. Resolve the branch. Given a branch name, use it. Given an issue number, use the open work PR from `/devboard:work` for that issue: `gh pr list --search "(#<issue>) in:title" --state open --json headRefName,number,url` (work PRs are titled `<issue title> (#<issue>)` and their branch is `claude/<issue>-<slug>`). Stop and report if there is no open work PR; a plan PR (`devboard branch plan <issue>`) has nothing to serve.
+1. Resolve the branch. Given a branch name, use it. Given an issue number, use the open work PR from `/devboard:work` for that issue: `gh pr list --search "(#<issue>) in:title" --state open --json headRefName,number,url` (work PRs are titled `<issue title> (#<issue>)` and their branch is `claude/<issue>-<slug>`). Stop and report if there is no open work PR; a plan alone has nothing to serve.
 2. Enter a worktree with the `EnterWorktree` tool, named `serve-<issue>` (or `serve-<branch slug>`), then check out the branch inside it:
    ```bash
    git fetch origin <branch>

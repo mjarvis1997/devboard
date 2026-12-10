@@ -1,6 +1,7 @@
 // The board's issue card, shared by the board page and the cat room. What it shows: docs/devboard.md (Pipeline).
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import type { BoardIssue, PrRef, ScoutReport, Session } from '../../src/types'
+import type { BoardIssue, ScoutReport, Session } from '../../src/types'
+import { planPath } from '../../src/traces'
 import { Actions, JoinButton, cardActions, sessionLabel, sessionTone } from './actions'
 
 export function ago(iso: string | null): string {
@@ -17,16 +18,6 @@ export function Link({ href, children }: { href: string; children: React.ReactNo
     <a href={href} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">
       {children}
     </a>
-  )
-}
-
-// `plan` opens the rendered OVERVIEW.md, `PR #n` the plan PR for approving or commenting.
-function PlanLinks({ pr }: { pr: PrRef }) {
-  return (
-    <>
-      {pr.overviewUrl && <Link href={pr.overviewUrl}>plan</Link>}
-      <Link href={pr.url}>PR #{pr.number}</Link>
-    </>
   )
 }
 
@@ -114,9 +105,9 @@ export function Card({
         {issue.claimStale && <Badge tone="red">stale claim</Badge>}
       </div>
       {bar && <StepBar done={issue.stepsDone ?? 0} total={issue.stepsTotal ?? 0} active={live.some((s) => s.state === 'running')} />}
-      {(issue.planPr || issue.workPr || issue.completedAt) && (
+      {(issue.hasPlan || issue.workPr || issue.completedAt) && (
         <div className="mt-1 flex gap-3 text-xs">
-          {issue.planPr && <PlanLinks pr={issue.planPr} />}
+          {issue.hasPlan && <Link href={planPath(issue.number)}>plan</Link>}
           {issue.workPr && <Link href={issue.workPr.url}>work #{issue.workPr.number}</Link>}
           {issue.completedAt && <span className="ml-auto text-zinc-500">completed {ago(issue.completedAt)}</span>}
         </div>

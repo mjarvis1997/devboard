@@ -5,7 +5,7 @@ import type { PipelineIssue, ScoutReport } from './stage'
 
 export type { MergedPr } from './activity'
 export type { Session, SessionState } from './sessions'
-export type { PipelineIssue, PrRef, ScoutReport, Stage } from './stage'
+export type { PipelineIssue, PlanStep, PrRef, ScoutReport, Stage } from './stage'
 
 export interface LockEntry {
   pid: number

@@ -8,7 +8,7 @@ This folder is an [OKF](okf.md) v0.2 bundle, checked by `devboard/src/okf.test.t
 
 # Workflow
 
-* [Claude ticket workflow](workflow.md) - How Claude takes a GitHub issue from filed to a reviewed PR through the plan and work stages, and the guardrails around it.
+* [Claude ticket workflow](workflow.md) - How Claude takes a GitHub issue from filed to a reviewed PR through a local plan and a work PR, and the guardrails around it.
 * [Scout](scout.md) - How /devboard:scout audits the repo for evidence-backed new work and how its findings are promoted into Backlog issues.
 
 # Setting up a repo

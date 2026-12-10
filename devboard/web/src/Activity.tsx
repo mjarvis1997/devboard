@@ -6,7 +6,6 @@ import type { Snapshot } from '../../src/types'
 
 const LEVELS = ['bg-zinc-800', 'bg-emerald-900', 'bg-emerald-700', 'bg-emerald-500', 'bg-emerald-300']
 const KIND_TONES: Record<PrKind, string> = {
-  plan: 'bg-violet-900 text-violet-200',
   work: 'bg-sky-900 text-sky-200',
   other: 'bg-zinc-800 text-zinc-300',
 }

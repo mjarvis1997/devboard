@@ -12,10 +12,6 @@ Repo settings for the `devboard` plugin's skills ([repo-setup.md](./plugin/docs/
 - **Try it**: for a devboard change, `bun run --cwd <worktree>/devboard preview --root <target checkout>`, then open http://localhost:4310 ([Previewing a branch](./devboard/docs/devboard.md#previewing-a-branch)).
 - **Docs**: [docs/index.md](./docs/index.md), [plugin/docs/index.md](./plugin/docs/index.md), and [devboard/docs/index.md](./devboard/docs/index.md).
 
-## Planning sessions
-
-Plans live in `plans/todo/`, one subfolder per plan with one file per step plus an `OVERVIEW.md`. Tick each step ✅ as it finishes, and move the folder to `plans/done/` in the change that finishes the last step. Review of the branch or PR is the approval. Use `/p` for the layout and rules.
-
 ## Keeping documentation current
 
 - When a change affects something a doc describes, update that doc in the same change.
@@ -42,7 +38,7 @@ Whenever a reply mentions a PR or an issue, make the whole mention a link with `
 
 ## Versioning devboard
 
-A PR that changes what the devboard package ships bumps `version` in `devboard/package.json` as its own commit, `(devboard) Bump version to <version>`. What ships is the `files` list in that `package.json` (`src` without tests, `bin`, `web/dist` built from `devboard/web`, `plugin` copied from `plugin/` when packing, `docs`, `devboard.example.json`, `LICENSE`) plus its `dependencies`. A PR that only touches tests, `plans/`, or docs doesn't bump it; an edit to `devboard/docs/` alone waits for the next release.
+A PR that changes what the devboard package ships bumps `version` in `devboard/package.json` as its own commit, `(devboard) Bump version to <version>`. What ships is the `files` list in that `package.json` (`src` without tests, `bin`, `web/dist` built from `devboard/web`, `plugin` copied from `plugin/` when packing, `docs`, `devboard.example.json`, `LICENSE`) plus its `dependencies`. A PR that only touches tests or docs doesn't bump it; an edit to `devboard/docs/` alone waits for the next release.
 
 While the version is 0.x, bump the minor for new or changed behaviour and the patch for a fix that changes nothing else. Bump once per PR, from the version on `main`; if `main` has moved past it by the time the PR is rebased, bump again from there. Merging the bump is the release ([Releasing](./devboard/docs/devboard.md#releasing)).
 
