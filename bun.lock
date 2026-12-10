@@ -7,7 +7,7 @@
     },
     "devboard": {
       "name": "@ragtag-dev/devboard",
-      "version": "0.14.0",
+      "version": "0.14.1",
       "bin": {
         "devboard": "src/cli.ts",
         "devboard-hook": "bin/devboard-hook.sh",
