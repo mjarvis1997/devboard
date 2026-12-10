@@ -61,7 +61,7 @@ So `_rc` works from any workspace. In a checkout with no `devboard.json`, or out
 
 ### Profiles
 
-A profile is a token and Claude args of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.config/devboard/profiles.json` (`$XDG_CONFIG_HOME/devboard/profiles.json` when that is set):
+A profile is a token and Claude args of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.devboard/profiles.json`. `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): it holds the profiles, their env files, and your [plans](#plans), and `DEVBOARD_HOME` names another folder for all of them. Versions before 0.16 kept profiles in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`; devboard no longer reads either, and [`devboard doctor`](#doctor) and `devboard rc` print the command that moves them:
 
 ```jsonc
 {
@@ -166,7 +166,7 @@ A classic token of your own doesn't fit: its `repo` scope is read and write on e
 
 `devboard doctor` checks, read-only, that this laptop and repo are set up for the workflow, printing ✓, ✗ with the fix, or – when a check is skipped ([`src/doctor.ts`](../src/doctor.ts)). It exits 1 when any check fails. It covers:
 
-- tools on `PATH` (`op` only when the profile has `secrets: "op"`), `GITHUB_USERNAME`, Claude Code login, and the board port;
+- tools on `PATH` (`op` only when the profile has `secrets: "op"`), `GITHUB_USERNAME`, Claude Code login, the board port, and no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](#profiles));
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, an [OKF](../../plugin/docs/okf.md) docs bundle, `.claude/worktrees/` ignored, and the servers station's scripts present;
 - as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, the `scout` label, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
@@ -359,7 +359,7 @@ The server runs as its [profile](#profiles): its `gh` uses the `GH_TOKEN` from t
 
 ## Plans
 
-A plan is one markdown file in a per-user folder outside the checkout ([`src/plans.ts`](../src/plans.ts)): `${XDG_DATA_HOME:-~/.local/share}/devboard/plans/<owner>/<repo>/`. `<owner>/<repo>` comes from the checkout's `origin` remote (the https and ssh GitHub forms), so every clone and worktree of a repo shares one folder and finding it needs no network; with no GitHub `origin` the key is `local/<checkout directory name>`. It is data, not config, so it is not under `~/.config/devboard/`.
+A plan is one markdown file in a per-user folder outside the checkout ([`src/plans.ts`](../src/plans.ts)): `~/.devboard/plans/<owner>/<repo>/`, under `DEVBOARD_HOME` when that is set. `<owner>/<repo>` comes from the checkout's `origin` remote (the https and ssh GitHub forms), so every clone and worktree of a repo shares one folder and finding it needs no network; with no GitHub `origin` the key is `local/<checkout directory name>`.
 
 A ticket's plan is `issue-<n>.md`; a ticketless plan is `YYYY-MM-DD-<slug>.md` in the same folder, and the board reads only `issue-*.md`. A re-plan rewrites the same file. The file holds a title and summary, `## Context` (the issue link first), `## Scope`, `## Decisions`, `## Steps` (the checklist, each entry linking `#step-<n>`), then one `## Step <n>: <title>` section per step with `### Goal`, `### Tasks`, `### Verification`, and `### Notes`. A step is ticked `- [✅]` (`[x]` also counts); devboard reads the checklist under `## Steps` only, and the plan's offering approaches from the [approach marker](#traces) anywhere in it.
 
