@@ -31,7 +31,7 @@ const GH: Record<string, string> = {
 
 const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
 
-function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null } = {}): DoctorDeps {
+function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old'] } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }
   const user = { ...USER_FILES, ...over.user }
   const gh = { ...GH, ...over.gh }
@@ -43,6 +43,7 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     read: (p) => files[p] ?? null,
     readUser: (p) => user[p] ?? null,
     listening: async () => false,
+    home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
     run: async (cmd) => {
       if (cmd[0] === 'git') return { code: 0, stdout: '' }
@@ -87,6 +88,12 @@ describe('doctor', () => {
     expect(await failing(deps({ gh: { 'api user': 'someone\n' } }))).toEqual(['env file: committer identity'])
     const mine = ENV.replace(/GIT_COMMITTER_EMAIL=.*\n/, '')
     expect(await failing(deps({ gh: { 'api user': 'someone\n' }, profile: { profile: PROFILE, text: mine } }))).toEqual([])
+  })
+
+  test('files left in the pre-0.16 folders fail with the command that moves them', async () => {
+    const results = await doctor(c, deps({ old: { config: '/h/.config/devboard', plans: null } }))
+    expect(results.find((r) => r.name === 'devboard home')).toEqual({ name: 'devboard home', status: 'fail', detail: 'files still in /h/.config/devboard', fix: 'mkdir -p /h/.devboard/plans && mv -n /h/.config/devboard/* /h/.devboard/' })
+    expect(await failing(deps({ old: { config: null, plans: '/h/.local/share/devboard/plans' } }))).toEqual(['devboard home'])
   })
 
   test('a profile without an env file runs as you: its checks are skipped', async () => {

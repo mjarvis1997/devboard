@@ -7,10 +7,11 @@ import { parseBoardOptions, planStatusOptions } from './board'
 import { config, ConfigError, dashboardPort, repoRoot, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
+import { devboardHome, leftBehind } from './home'
 import { getStatus, gh, setStatus, type Gh } from './github'
 import { readStations } from './locks'
 import { openFlag } from './open'
-import { activeProfile, loadProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
+import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
@@ -87,6 +88,7 @@ const realDeps: Deps = {
         return existsSync(file) ? readFileSync(file, 'utf8') : null
       },
       listening: serving,
+      home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
     }
   },
@@ -253,6 +255,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const name = profile ?? (process.env.DEVBOARD_PROFILE || undefined)
       if (isSetUp()) return rc(deps.config(), repoRoot(), requireProfile(profiles, name), args)
       if (profiles) return rcProfile(pickProfile(profiles, name), args)
+      const moved = movedProfiles()
+      if (moved) throw new ConfigError(moved)
       if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/devboard.md#profiles`)
       return offerSetup()
     }

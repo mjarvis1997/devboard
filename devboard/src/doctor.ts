@@ -3,6 +3,7 @@
 import { planStatusOptions, type BoardOption } from './board'
 import { dashboardPort, type Config } from './config'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
+import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
 
@@ -24,6 +25,8 @@ export interface DoctorDeps {
   // The profile sessions here run as, with its env file's text (null when it has none or it is missing).
   profile: { profile: Profile; text: string | null } | { error: string }
   listening: (port: number) => Promise<boolean>
+  // The per-user devboard folder, and the pre-0.16 folders still on disk.
+  home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
   pluginDir: string | null
 }
@@ -65,9 +68,16 @@ async function board(c: Config, d: DoctorDeps): Promise<Result> {
   return ok('devboard port', `${port} (${(await d.listening(port)) ? 'a devboard is serving' : 'free'}); keep it unique per repo`)
 }
 
+function home(d: DoctorDeps): Result {
+  const { dir, old } = d.home
+  const move = moveCommand(dir, old)
+  if (!move) return ok('devboard home', dir)
+  return fail('devboard home', `files still in ${[old.config, old.plans].filter(Boolean).join(' and ')}`, move)
+}
+
 // The profile's env: a token, and git over HTTPS with only gh as the credential helper.
 function profileEnv(d: DoctorDeps): Result[] {
-  if ('error' in d.profile) return [fail('profile', d.profile.error, 'add a profile to ~/.devboard/profiles.json (docs/devboard.md#profiles)')]
+  if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/devboard.md#profiles)')]
   const { profile, text } = d.profile
   const out: Result[] = [ok('profile', profile.name)]
   if (!profile.envFile) return [...out, skip('profile env file', 'the profile has no envFile; sessions run as you')]
@@ -203,6 +213,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
     ...tools(d),
     ...(await laptop(d)),
     await board(c, d),
+    home(d),
     ...profileEnv(d),
     ...plugin(d),
     ...repoFiles(d),
