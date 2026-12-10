@@ -55,6 +55,10 @@ const PLAN = `# A plan
 `
 
 describe('parsePlan', () => {
+  test('CRLF line endings read the same', () => {
+    expect(parsePlan(PLAN.replace(/\n/g, '\r\n'))).toEqual(parsePlan(PLAN))
+  })
+
   test('reads the checklist under ## Steps only, with link text and no number as the title', () => {
     expect(parsePlan(PLAN)).toEqual({
       steps: [

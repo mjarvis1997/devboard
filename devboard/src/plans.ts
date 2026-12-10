@@ -38,7 +38,7 @@ const ENTRY = /^\s*[-*]\s+\[( |x|X|✅)\]\s+(.*)$/
 export function parsePlan(markdown: string): PlanSummary {
   const steps: PlanStep[] = []
   let inSteps = false
-  for (const line of markdown.split('\n')) {
+  for (const line of markdown.split(/\r?\n/)) {
     if (/^##\s/.test(line)) {
       inSteps = /^##\s+Steps\s*$/.test(line)
       continue
