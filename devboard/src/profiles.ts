@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { ConfigError } from './config'
-import { devboardHome } from './home'
+import { devboardHome, leftBehind, moveCommand } from './home'
 
 export interface Profile {
   name: string
@@ -79,8 +79,16 @@ export function pickProfile(p: Profiles, name?: string): Profile {
   return p.profiles[chosen]
 }
 
+// What to say when profiles are still where 0.15 kept them, else null.
+export function movedProfiles(env: Env = process.env, home: string = homedir(), exists?: (path: string) => boolean): string | null {
+  const old = leftBehind(env, home, exists)
+  if (!old.config) return null
+  return `profiles are still in ${old.config}; devboard reads ${devboardHome(env, home)} now, so move them: ${moveCommand(devboardHome(env, home), old)}`
+}
+
 // The profile a set-up repo's session and board run as; there is no fallback to the user's own gh login.
-export function requireProfile(p: Profiles | null, name?: string, file: string = profilesFile()): Profile {
+export function requireProfile(p: Profiles | null, name?: string, file: string = profilesFile(), moved: string | null = movedProfiles()): Profile {
+  if (!p && moved) throw new ConfigError(moved)
   if (!p) throw new ConfigError(`no profiles file at ${file}: sessions and the board take their GitHub token from a profile, so create one first (docs/devboard.md#profiles)`)
   return pickProfile(p, name)
 }

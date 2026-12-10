@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { parseProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag } from './profiles'
+import { movedProfiles, parseProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag } from './profiles'
 
 const FILE = '/h/.devboard/profiles.json'
 
@@ -51,7 +51,8 @@ describe('pickProfile', () => {
 describe('requireProfile', () => {
   test('picks like pickProfile; no profiles file is an error that says to create one', () => {
     expect(requireProfile(parseProfiles({ profiles: { a: {}, b: {} } }, FILE), 'b', FILE).name).toBe('b')
-    expect(() => requireProfile(null, undefined, FILE)).toThrow(`no profiles file at ${FILE}: sessions and the board take their GitHub token from a profile`)
+    expect(() => requireProfile(null, undefined, FILE, null)).toThrow(`no profiles file at ${FILE}: sessions and the board take their GitHub token from a profile`)
+    expect(() => requireProfile(null, undefined, FILE, 'profiles are still in /old')).toThrow('profiles are still in /old')
   })
 })
 
@@ -65,5 +66,12 @@ describe('takeProfileFlag', () => {
   test('a missing name is an error', () => {
     expect(() => takeProfileFlag(['--profile'])).toThrow('--profile needs a profile name')
     expect(() => takeProfileFlag(['--profile', '--model'])).toThrow('--profile needs a profile name')
+  })
+})
+
+describe('movedProfiles', () => {
+  test('names the old folder and the move when profiles are still there, else null', () => {
+    expect(movedProfiles({}, '/h', () => false)).toBeNull()
+    expect(movedProfiles({}, '/h', (p) => p === '/h/.config/devboard/profiles.json')).toBe('profiles are still in /h/.config/devboard; devboard reads /h/.devboard now, so move them: mkdir -p /h/.devboard/plans && mv -n /h/.config/devboard/* /h/.devboard/')
   })
 })
