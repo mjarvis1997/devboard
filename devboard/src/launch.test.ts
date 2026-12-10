@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import type { Session } from './sessions'
 import { checkLaunch, checkReady, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
 import { deriveStage, type GhIssue } from './stage'
@@ -10,7 +11,7 @@ function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
-  return { login: 'me', issue: issue(), tmuxNames: [], canServe: true, servingIssue: null, scoutReports: [], ...over }
+  return { login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, scoutReports: [], ...over }
 }
 
 const me = { login: 'me', avatarUrl: '' }
@@ -47,6 +48,15 @@ describe('checkLaunch', () => {
     const r = checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }) }))
     expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; click Plan first' })
     expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }, true) })).ok).toBe(true)
+  })
+
+  test('refuses a re-plan beside a live work session, and work beside a plan session that is not idle', () => {
+    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: 42, state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
+    const ready = issue({ assignees: [me], status: 'In Review' }, true)
+    expect(checkLaunch('plan', 42, ctx({ issue: ready, sessions: [session('work', 'starting')] }))).toMatchObject({ ok: false, reason: "af-work-42 is running on #42's plan; stop it or let it finish first" })
+    expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)
+    expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'idle')] })).ok).toBe(true)
+    expect(checkLaunch('plan', 42, ctx({ issue: ready, sessions: [session('work', 'ended')] })).ok).toBe(true)
   })
 
   test('refuses plan/work without GITHUB_USERNAME', () => {

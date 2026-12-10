@@ -4,11 +4,12 @@
 import { join } from 'node:path'
 import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
+import { planClash } from './finished'
 import { gh, setStatus } from './github'
 import { ensurePlansDir } from './plans'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
-import { sessionName } from './sessions'
+import { sessionName, type Session } from './sessions'
 import type { PipelineIssue, ScoutReport } from './stage'
 import { STATUS } from './traces'
 
@@ -22,6 +23,8 @@ export interface LaunchContext {
   login: string | null
   issue: PipelineIssue | undefined
   tmuxNames: string[]
+  // The registry's live sessions.
+  sessions: Session[]
   // Whether devboard.json configures the servers station; serve needs it.
   canServe: boolean
   // The issue the dev servers are serving, from servers.lock.
@@ -64,6 +67,8 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
   if (issue.status === STATUS.inProgress && issue.claimedBy.length === 0) {
     return { ok: false, reason: `#${issueNumber} is ${STATUS.inProgress} with no assignee; assign yourself on GitHub to take it over` }
   }
+  const clash = planClash(verb, issueNumber, ctx.sessions)
+  if (clash) return { ok: false, reason: `${clash.name} is running on #${issueNumber}'s plan; stop it or let it finish first` }
   if (verb === 'work' && !issue.hasPlan) {
     return { ok: false, reason: `no plan for #${issueNumber} on this machine; click Plan first` }
   }

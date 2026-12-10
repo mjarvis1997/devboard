@@ -123,6 +123,7 @@ app.post('/api/launch', async (c) => {
     issue,
     // Registry names cover a launch still starting, before tmux lists it.
     tmuxNames: [...(await tmuxSessions()), ...registry.live().map((s) => s.name)],
+    sessions: registry.live(),
     canServe: snap.stations.servers !== null,
     servingIssue: snap.stations.servers?.holder?.issue ?? null,
     scoutReports: snap.scoutReports,

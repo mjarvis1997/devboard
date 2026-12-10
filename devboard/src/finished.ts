@@ -5,6 +5,15 @@ import type { BoardIssue, ScoutReport, Session, Stage } from './types'
 export const PLAN_DONE: Stage[] = ['plan_review', 'working', 'work_review', 'done']
 export const WORK_DONE: Stage[] = ['work_review', 'done']
 
+// The live session that launching `verb` on the issue would clash with: a plan and a work session both edit the plan
+// file. An idle plan session has written its plan, so work can start beside it.
+export function planClash(verb: string, issue: number, live: Session[]): Session | undefined {
+  const on = live.filter((s) => s.issue === issue && s.state !== 'ended')
+  if (verb === 'plan') return on.find((s) => s.verb === 'work')
+  if (verb === 'work') return on.find((s) => s.verb === 'plan' && s.state !== 'idle')
+  return undefined
+}
+
 // `issue` is the session's issue on the board; `reports` the open scout reports (Snapshot.scoutReports).
 export function finished(s: Session, issue: BoardIssue | undefined, reports: ScoutReport[]): boolean {
   if (s.state !== 'idle') return false

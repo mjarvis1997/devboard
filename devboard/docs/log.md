@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-10
+* **Launching**: `plan` is refused beside a live `work` session on the issue and `work` beside a plan session that is not idle, and the card hides the button, in [devboard](/devboard.md#launching-claims-and-release).
 * **Upgrade note**: finish or re-plan in-flight tickets before upgrading; committed `plans/` folders are no longer read. `devboard link --plan <issue>` prints the plan page's URLs, in [devboard](/devboard.md#doctor).
 * **Page**: a plan page at `/plan/<n>` renders the local plan read-only and live; the lanes are To Do, Planning, Plan ready, Working, and Work review, Plan ready offers **Work** and **Re-plan**, cards and waiting rows link `plan`, and the cat room's mat is no longer a stage spot, in [devboard](/devboard.md#the-page).
 * **Pipeline stages**: stages come from the work PR, `Status`, and the local plan file; the plan PR, plan branch, step comments, plan rejection, and the `ready_to_work` stage are gone, `work` is refused without a plan file, and `GET /api/plan/<n>` serves the plan, in [devboard](/devboard.md#pipeline-stages).

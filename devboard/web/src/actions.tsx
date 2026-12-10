@@ -1,7 +1,7 @@
 // The board's action buttons, shared by the main page and the cat room: launch, stop, close, serve, and Join.
 // What each action does: docs/devboard.md.
 import { useState } from 'react'
-import { finished } from '../../src/finished'
+import { finished, planClash } from '../../src/finished'
 import type { BoardIssue, ScoutReport, Session } from '../../src/types'
 import { appLink } from './appLink'
 import { post } from './useBoard'
@@ -69,8 +69,8 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
   if ((issue.stage === 'backlog' || issue.stage === 'todo') && !running('refine')) {
     actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
   }
-  if (issue.stage === 'plan_review' && issue.hasPlan && !running('work')) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
-  if (issue.stage === 'plan_review' && !running('plan')) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that asks what to change in the plan'))
+  if (issue.stage === 'plan_review' && issue.hasPlan && !running('work') && !planClash('work', n, live)) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
+  if (issue.stage === 'plan_review' && !running('plan') && !planClash('plan', n, live)) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that asks what to change in the plan'))
   if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
   if (issue.stage === 'working' && live.length === 0) actions.push(launch('Resume', 'work', 'Start a Claude session that picks the work PR up from its first unfinished step'))
   const serving = canServe && (servingIssue === n || running('serve'))
