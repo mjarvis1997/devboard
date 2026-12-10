@@ -347,7 +347,7 @@ Branch names, the approach marker, and `Status` values are the [traces](#traces)
 | issue closed, or work PR `claude/<n>-*` merged | `done` |
 | work PR open, draft | `working` |
 | work PR open, ready | `work_review` (waiting on you) |
-| `Status` `In Progress`, and the plan file has a ticked step or a live `work` session is on the issue | `working` (`/devboard:work` running before its first push) |
+| `Status` `In Progress`, and the plan file has a ticked step, a live `work` session is on the issue, or the checkout has its work worktree | `working` (`/devboard:work` running before its first push, started from the board or from your own session) |
 | `Status` `In Progress` | `planning` (a plan or re-plan running) |
 | `Status` `In Review`, or a plan file exists | `plan_review` (plan ready, waiting on you) |
 | `Status` `To Do` | `todo` |
@@ -367,12 +367,13 @@ The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue'
 
 ## Traces
 
-devboard reads the workflow's state from what the skills leave on GitHub and in the [plan file](#plans). Each trace has one formatter and one parser in [`src/traces.ts`](../src/traces.ts), tested against each other, and a `devboard` helper that writes it, and the `devboard` plugin's skills write every trace through the helpers, never by hand:
+devboard reads the workflow's state from what the skills leave on GitHub and on the laptop (the [plan file](#plans) and the work worktree). Each trace has one formatter and one parser in [`src/traces.ts`](../src/traces.ts), tested against each other, and a `devboard` helper that writes it, and the `devboard` plugin's skills write every trace through the helpers, never by hand:
 
 | Trace | Format | Helper |
 | --- | --- | --- |
 | work branch | `claude/<n>-<slug>`, the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>` |
 | approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
+| work worktree | `.claude/worktrees/work-<n>` in the checkout | none: `/devboard:work` enters it with `EnterWorktree`, named `work-<n>` |
 | project `Status` | `To Do`, `In Progress`, `In Review` (and `Backlog`, which refine and scout promote file into) | `devboard status <n> [<status>]` (prints it, or adds the issue to the project and sets it) |
 
 The helpers run `gh` in the repo root with whatever token it has, and read the project from `devboard.json`.

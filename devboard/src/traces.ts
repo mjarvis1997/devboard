@@ -36,6 +36,11 @@ export function parseWorkBranch(ref: string): { issue: number; slug: string } | 
   return m ? { issue: Number(m[1]), slug: m[2] } : null
 }
 
+// The worktree a work session enters, under the checkout; its presence says work has started on this machine.
+export function workWorktree(issue: number): string {
+  return `.claude/worktrees/work-${issue}`
+}
+
 // The board's page for an issue's local plan.
 export function planPath(issue: number): string {
   return `/plan/${issue}`

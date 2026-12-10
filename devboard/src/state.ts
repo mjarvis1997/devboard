@@ -1,5 +1,6 @@
 // The dashboard snapshot: GitHub polled every minute (backing off after an error), sessions and locks every few seconds and
 // on every hook. Served by /api/state and pushed to /api/events subscribers on change.
+import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { boardsDir, readBoards } from './boards'
@@ -10,7 +11,7 @@ import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
 import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
-import { STATUS } from './traces'
+import { STATUS, workWorktree } from './traces'
 import type { BoardRef, RateLimit, Snapshot, Stations } from './types'
 
 // Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
@@ -57,6 +58,7 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
     deriveStage(i, pipeline.prs, {
       plan: readPlan(PLANS_DIR, i.number)?.summary ?? null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === i.number),
+      workTree: existsSync(join(repoRoot(), workWorktree(i.number))),
     }),
   )
   return keepRecentDone(issues, RECENT_DONE)

@@ -35,7 +35,7 @@ If it fails (for example the token lacks the `project` scope), say so in one lin
 
 ## 2. Worktree and environment
 
-Enter a worktree with the `EnterWorktree` tool, named `work-<issue>`. It lives under `.claude/worktrees/` (gitignored), branches from `origin/main`, and leaves the user's checkout, branch, and uncommitted changes alone. All later steps run inside it; the plan file stays at `<plan>`, outside it.
+Enter a worktree with the `EnterWorktree` tool, named `work-<issue>` exactly: devboard reads its presence as work under way. It lives under `.claude/worktrees/` (gitignored), branches from `origin/main`, and leaves the user's checkout, branch, and uncommitted changes alone. All later steps run inside it; the plan file stays at `<plan>`, outside it.
 
 From the worktree root, run the repo's **Worktree setup** commands. If they fail, stop and report; do not work around them (for example by rendering secrets yourself).
 

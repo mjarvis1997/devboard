@@ -5,7 +5,7 @@ import type { BoardIssue, ScoutReport, Session } from './types'
 
 function issue(over: Partial<GhIssue> = {}): BoardIssue {
   const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: null, ...over }
-  return { ...deriveStage(base, [], { plan: null, workSession: false }), claimStale: false }
+  return { ...deriveStage(base, [], { plan: null, workSession: false, workTree: false }), claimStale: false }
 }
 
 function session(verb: string, issue: number | null, over: Partial<Session> = {}): Session {

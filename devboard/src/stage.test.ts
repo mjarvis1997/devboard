@@ -42,8 +42,8 @@ function plan(done: number, total: number, approachChoice = false): PlanSummary 
   return { steps: Array.from({ length: total }, (_, i) => ({ title: `Step ${i + 1}`, done: i < done })), approachChoice }
 }
 
-const NONE: LocalState = { plan: null, workSession: false }
-const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ plan: p, workSession })
+const NONE: LocalState = { plan: null, workSession: false, workTree: false }
+const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ plan: p, workSession, workTree: false })
 
 describe('deriveStage', () => {
   test('no PRs and no plan falls back to Status', () => {
@@ -64,11 +64,12 @@ describe('deriveStage', () => {
     expect(deriveStage(issue({ status: STATUS.inReview }), [], NONE)).toMatchObject({ stage: 'plan_review', hasPlan: false, stepsDone: null, stepsTotal: null })
   })
 
-  test('In Progress is working with a ticked step or a live work session, else planning (a re-plan)', () => {
+  test('In Progress is working with a ticked step, a live work session, or the work worktree, else planning (a re-plan)', () => {
     const inProgress = issue({ status: STATUS.inProgress })
     expect(deriveStage(inProgress, [], withPlan(plan(1, 3))).stage).toBe('working')
     expect(deriveStage(inProgress, [], withPlan(plan(0, 3), true)).stage).toBe('working')
-    expect(deriveStage(inProgress, [], { plan: null, workSession: true }).stage).toBe('working')
+    expect(deriveStage(inProgress, [], { ...NONE, workSession: true }).stage).toBe('working')
+    expect(deriveStage(inProgress, [], { ...NONE, workTree: true }).stage).toBe('working')
     expect(deriveStage(inProgress, [], withPlan(plan(0, 3))).stage).toBe('planning')
   })
 

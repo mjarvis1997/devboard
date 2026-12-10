@@ -59,6 +59,8 @@ export interface PlanSummary {
 export interface LocalState {
   plan: PlanSummary | null
   workSession: boolean
+  // Whether the checkout has the issue's work worktree, which a work session started outside devboard leaves too.
+  workTree: boolean
 }
 
 export interface PipelineIssue {
@@ -111,8 +113,8 @@ function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage 
   if (issue.state === 'CLOSED') return 'done'
   if (work?.state === 'MERGED') return 'done'
   if (work?.state === 'OPEN') return work.isDraft ? 'working' : 'work_review'
-  // In Progress is a plan or a work session; a ticked step or a live work session says which.
-  if (issue.status === STATUS.inProgress) return local.workSession || local.plan?.steps.some((s) => s.done) ? 'working' : 'planning'
+  // In Progress is a plan or a work session; a live work session, its worktree, or a ticked step says which.
+  if (issue.status === STATUS.inProgress) return local.workSession || local.workTree || local.plan?.steps.some((s) => s.done) ? 'working' : 'planning'
   if (issue.status === STATUS.inReview || local.plan) return 'plan_review'
   if (issue.status === STATUS.todo) return 'todo'
   return 'backlog'

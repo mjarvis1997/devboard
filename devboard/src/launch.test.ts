@@ -7,7 +7,7 @@ import { deriveStage, type GhIssue } from './stage'
 // `hasPlan`: this machine has the issue's plan file.
 function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
   const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: 'To Do', ...over }
-  return deriveStage(base, [], { plan: hasPlan ? { steps: [], approachChoice: false } : null, workSession: false })
+  return deriveStage(base, [], { plan: hasPlan ? { steps: [], approachChoice: false } : null, workSession: false, workTree: false })
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
