@@ -30,7 +30,7 @@ The package carries the `devboard` plugin, which holds the skills and registers 
 
 ### Releasing
 
-Bump `version` in `devboard/package.json` in a PR and merge it. The merge is the release: the [release workflow](../../.github/workflows/release.yml) tests, typechecks, builds the page, publishes `@ragtag-dev/devboard` to npm with provenance, pushes the tag `v<version>`, and creates a GitHub Release with generated notes. Publishing needs the repository secret `NPM_TOKEN`, a granular npm token that can publish the package.
+Bump `version` in `devboard/package.json` in a PR and merge it. The merge is the release: the [release workflow](../../.github/workflows/release.yml) tests, typechecks, builds the page, publishes `@ragtag-dev/devboard` to npm with provenance, pushes the tag `v<version>`, and creates a GitHub Release with generated notes. Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers), so the repository holds no npm token: the package's settings on npmjs.com name this repository and `release.yml` as its trusted publisher, and renaming either means updating that entry.
 
 A merge that touches `devboard/package.json` without a new version does nothing, because the tag already exists.
 

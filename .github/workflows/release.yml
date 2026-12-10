@@ -1,4 +1,4 @@
-# Publishes @ragtag-dev/devboard to npm when a version bump merges to main, then tags and releases it. Needs the NPM_TOKEN secret.
+# Publishes @ragtag-dev/devboard to npm when a version bump merges to main, then tags and releases it. Authenticates to npm by trusted publishing, with no token.
 # See devboard/docs/devboard.md#releasing.
 name: release
 
@@ -9,7 +9,7 @@ on:
 
 permissions:
   contents: write
-  # for npm provenance
+  # for npm trusted publishing
   id-token: write
 
 concurrency: release
@@ -54,9 +54,10 @@ jobs:
         with:
           bun-version: 1.3.11
 
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 carries.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - run: bun install --frozen-lockfile
@@ -81,10 +82,8 @@ jobs:
           if [ "$(npm view "@ragtag-dev/devboard@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
             echo "$VERSION is already published"
           else
-            npm publish --provenance --access public
+            npm publish --access public
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Tag the release
         run: git tag "v$VERSION" && git push origin "v$VERSION"

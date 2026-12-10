@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-09
+* **Releasing**: the release workflow publishes by npm trusted publishing instead of the `NPM_TOKEN` secret, in [devboard](/devboard.md#releasing).
 * **Install**: devboard is `@ragtag-dev/devboard` on public npm under Apache 2.0, installed with one command and no token; the release workflow publishes there with the `NPM_TOKEN` secret, in [devboard](/devboard.md#install).
 * **Open source**: the config example is neutral, links into a private repo are gone, `doctor` no longer checks access to the plugin's repo, and 1Password and Tailscale are described as optional, in [devboard](/devboard.md#profiles).
 * **Name**: the project has one name, devboard; the dashboard is "the board" where the parts are told apart, and `doctor` fails while the old install is enabled, in [devboard](/devboard.md#doctor).
