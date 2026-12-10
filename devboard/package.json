@@ -1,6 +1,6 @@
 {
   "name": "@ragtag-dev/devboard",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "A laptop-local dashboard for a GitHub-issue workflow run by Claude Code sessions; the workflow's Claude Code plugin comes with it",
   "license": "Apache-2.0",
   "type": "module",
