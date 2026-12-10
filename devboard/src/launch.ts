@@ -6,7 +6,6 @@ import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { gh, setStatus } from './github'
-import { ensurePlansDir } from './plans'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
@@ -103,15 +102,14 @@ export async function stop(verb: Verb, issue: number | null) {
 }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment. The Claude
-// args start with the bundled plugin, so every session the board starts has the skills and hooks, then the
-// plan folder, so sessions can edit plans outside the checkout.
-export function launcherEnv(profile: Profile | null = activeProfile(), plugin: string[] = pluginArgs(), plans: string = ensurePlansDir(repoRoot())): Record<string, string> {
+// args start with the bundled plugin, so every session the board starts has the skills and hooks.
+export function launcherEnv(profile: Profile | null = activeProfile(), plugin: string[] = pluginArgs()): Record<string, string> {
   const c = config()
   return {
     DEVBOARD_ROOT: repoRoot(),
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
-    DEVBOARD_CLAUDE_ARGS: JSON.stringify([...plugin, '--add-dir', plans, ...c.claudeArgs, ...(profile?.claudeArgs ?? [])]),
+    DEVBOARD_CLAUDE_ARGS: JSON.stringify([...plugin, ...c.claudeArgs, ...(profile?.claudeArgs ?? [])]),
     // The sessions' hooks post here, so they reach this board and not another repo's.
     DEVBOARD_PORT: String(dashboardPort(c)),
   }

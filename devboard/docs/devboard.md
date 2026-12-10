@@ -363,7 +363,7 @@ A plan is one markdown file in a per-user folder outside the checkout ([`src/pla
 
 A ticket's plan is `issue-<n>.md`; a ticketless plan is `YYYY-MM-DD-<slug>.md` in the same folder, and the board reads only `issue-*.md`. A re-plan rewrites the same file. The file holds a title and summary, `## Context` (the issue link first), `## Scope`, `## Decisions`, `## Steps` (the checklist, each entry linking `#step-<n>`), then one `## Step <n>: <title>` section per step with `### Goal`, `### Tasks`, `### Verification`, and `### Notes`. A step is ticked `- [✅]` (`[x]` also counts); devboard reads the checklist under `## Steps` only, and the plan's offering approaches from the [approach marker](#traces) anywhere in it.
 
-The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue's file. Sessions that `rc` or the board starts get `--add-dir <plan folder>`, so they can edit plans outside the checkout.
+The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue's file. Sessions that `rc` or the board starts run in auto mode, which lets them edit plans outside the checkout without a prompt. They are not started with `--add-dir <plan folder>`: Claude Code asks to trust a folder added that way on every start, and a board-launched session cannot answer.
 
 ## Traces
 
