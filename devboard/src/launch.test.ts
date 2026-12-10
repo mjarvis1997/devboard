@@ -120,9 +120,9 @@ describe('serveWorktree', () => {
 })
 
 describe('launcherEnv', () => {
-  test("the board's profile gives the env file and adds its Claude args after the plugin; no profile, neither", () => {
-    const env = launcherEnv({ name: 'work', envFile: '/h/work.env', secrets: 'op', claudeArgs: ['--effort', 'low'] }, ['--plugin-dir', '/pkg/plugin'])
-    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env', DEVBOARD_CLAUDE_ARGS: '["--plugin-dir","/pkg/plugin","--effort","low"]' })
-    expect(launcherEnv(null, [])).toMatchObject({ DEVBOARD_ENV_FILE: '', DEVBOARD_CLAUDE_ARGS: '[]' })
+  test("the board's profile gives the env file and adds its Claude args after the plugin and the plan folder; no profile, neither", () => {
+    const env = launcherEnv({ name: 'work', envFile: '/h/work.env', secrets: 'op', claudeArgs: ['--effort', 'low'] }, ['--plugin-dir', '/pkg/plugin'], '/plans')
+    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env', DEVBOARD_CLAUDE_ARGS: '["--plugin-dir","/pkg/plugin","--add-dir","/plans","--effort","low"]' })
+    expect(launcherEnv(null, [], '/plans')).toMatchObject({ DEVBOARD_ENV_FILE: '', DEVBOARD_CLAUDE_ARGS: '["--add-dir","/plans"]' })
   })
 })

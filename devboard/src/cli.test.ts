@@ -52,6 +52,7 @@ function stub(
     doctor: () => { throw new Error('not in this test') },
     stop: async () => { throw new Error('not in this test') },
     pluginDir: () => '/pkg/plugin',
+    plansDir: () => '/data/devboard/plans/o/r',
   }
   return { deps, calls, out, err }
 }
@@ -65,7 +66,7 @@ describe('linkLine', () => {
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3'], ['step', '1', '4', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '0'], ['approach-marker', 'x'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['--version', 'x'], ['plugin-dir', 'x']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3'], ['step', '1', '4', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '0'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['--version', 'x'], ['plugin-dir', 'x']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])
@@ -141,7 +142,14 @@ describe('cli helpers', () => {
     await cli(['branch', 'plan', '252'], s.deps)
     await cli(['branch', 'work', '252', 'Extract', 'devboard'], s.deps)
     await cli(['approach-marker'], s.deps)
-    expect(s.out).toEqual(['claude/plan-252', 'claude/252-extract-devboard', 'Choose an approach before merging'])
+    expect(s.out).toEqual(['claude/plan-252', 'claude/252-extract-devboard', 'Choose an approach when work starts'])
+  })
+
+  test('plan dir and plan path print the plan folder and an issue file in it', async () => {
+    const s = stub()
+    expect(await cli(['plan', 'dir'], s.deps)).toBe(0)
+    expect(await cli(['plan', 'path', '5'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['/data/devboard/plans/o/r', '/data/devboard/plans/o/r/issue-5.md'])
   })
 
   test('Backlog is a status that can be set', async () => {

@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-10
+* **Plans**: a plan is one markdown file in a per-user folder keyed by the `origin` repo; `devboard plan dir` and `plan path <issue>` print it, sessions get `--add-dir` on it, and the approach marker reads `Choose an approach when work starts`, in [devboard](/devboard.md#plans).
+
 ## 2026-12-09
 * **Releasing**: the release workflow publishes by npm trusted publishing instead of the `NPM_TOKEN` secret, in [devboard](/devboard.md#releasing).
 * **Install**: devboard is `@ragtag-dev/devboard` on public npm under Apache 2.0, installed with one command and no token; the release workflow publishes there with the `NPM_TOKEN` secret, in [devboard](/devboard.md#install).

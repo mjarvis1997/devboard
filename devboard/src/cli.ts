@@ -11,6 +11,7 @@ import { getStatus, gh, setStatus, type Gh } from './github'
 import { readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
+import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
@@ -40,7 +41,9 @@ export const USAGE = `usage: devboard <command>
   step <pr> <k> <n> <title…>    comment "Step k/n done: <title>" on the PR, with the body from stdin when piped
   branch plan <issue>           print the plan branch name
   branch work <issue> <title…>  print the work branch name
-  approach-marker               print the line a plan PR body carries when the reviewer must pick an approach
+  approach-marker               print the line a plan's Decisions carries when the pick is given at work time
+  plan dir                      create this repo's per-user plan folder and print it
+  plan path <issue>             print the issue's plan file in that folder
   plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
   version                       print the installed devboard version (also --version, -v)`
 
@@ -58,6 +61,8 @@ export interface Deps {
   doctor: () => DoctorDeps
   stop: (c: Config) => Promise<{ line: string; code: number }>
   pluginDir: () => string | null
+  // This repo's plan folder, created.
+  plansDir: () => string
 }
 
 const realDeps: Deps = {
@@ -89,6 +94,7 @@ const realDeps: Deps = {
   },
   stop: stopBoard,
   pluginDir,
+  plansDir: () => ensurePlansDir(repoRoot()),
 }
 
 // The profile doctor checks, with its env file's text; a missing or invalid profiles file is a result, not a crash.
@@ -332,6 +338,16 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (rest.length) break
       deps.out(APPROACH_MARKER)
       return 0
+    case 'plan':
+      if (rest[0] === 'dir' && rest.length === 1) {
+        deps.out(deps.plansDir())
+        return 0
+      }
+      if (rest[0] === 'path' && rest.length === 2) {
+        deps.out(planFile(deps.plansDir(), positive(rest[1])))
+        return 0
+      }
+      break
     case 'plugin-dir': {
       if (rest.length) break
       const dir = deps.pluginDir()

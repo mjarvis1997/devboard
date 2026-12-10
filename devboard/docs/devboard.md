@@ -179,6 +179,8 @@ The GitHub checks need `gh` authenticated as the profile's account, so outside `
 
 `devboard link <issue>` prints this repo's dashboard URLs for one issue, as one line: `local=http://localhost:<port>/#<issue> tailnet=http://<host>:<port>/#<issue>` (no `tailnet=` without Tailscale), with the port as `devboard start` picks it. The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)).
 
+`devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand.
+
 `devboard board-options` reads a board's Status options as JSON on stdin (`[{ id, name, color, description }]`) and prints the plan for matching them to the [Project board](#project-board) names: `changes`, a `rows` table (keep, rename, or add), and the full `options` list for `updateProjectV2Field`, with each existing option's `id` kept ([`src/board.ts`](../src/board.ts)). The `/devboard:setup` skill sends that list unchanged.
 
 For UI work: `bun run dev:server` (API on 4300) and `bun run dev` (Vite on 4301, proxying `/api` and `/hooks`) in `devboard/`, both started from the target repo's checkout so the config is found. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
@@ -357,6 +359,14 @@ When an issue has several plan or work PRs (a re-plan), the open one wins, else 
 
 The server runs as its [profile](#profiles): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs the `project` scope to read `Status`. GraphQL is limited to 5000 points an hour per token, not requests, and every devboard, preview, and session using the same token shares its budget. The pipeline query costs about 5 points, so a devboard spends about 300 an hour on it plus 60 or more on the heatmap (1 point a page); at the old 20 s cadence two devboards and their sessions ran the budget out. The pipeline query also asks for its `rateLimit` (`cost`, `limit`, `remaining`, `resetAt`): the server logs it on every poll, and the page header shows it after the last poll's time as a small bar that fills as the budget is used (amber past four fifths), with the reset time. A failed poll keeps the last reading.
 
+## Plans
+
+A plan is one markdown file in a per-user folder outside the checkout ([`src/plans.ts`](../src/plans.ts)): `${XDG_DATA_HOME:-~/.local/share}/devboard/plans/<owner>/<repo>/`. `<owner>/<repo>` comes from the checkout's `origin` remote (the https and ssh GitHub forms), so every clone and worktree of a repo shares one folder and finding it needs no network; with no GitHub `origin` the key is `local/<checkout directory name>`. It is data, not config, so it is not under `~/.config/devboard/`.
+
+A ticket's plan is `issue-<n>.md`; a ticketless plan is `YYYY-MM-DD-<slug>.md` in the same folder, and the board reads only `issue-*.md`. A re-plan rewrites the same file. The file holds a title and summary, `## Context` (the issue link first), `## Scope`, `## Decisions`, `## Steps` (the checklist, each entry linking `#step-<n>`), then one `## Step <n>: <title>` section per step with `### Goal`, `### Tasks`, `### Verification`, and `### Notes`. A step is ticked `- [✅]` (`[x]` also counts); devboard reads the checklist under `## Steps` only, and the plan's offering approaches from the [approach marker](#traces) anywhere in it.
+
+The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue's file. Sessions that `rc` or the board starts get `--add-dir <plan folder>`, so they can edit plans outside the checkout.
+
 ## Traces
 
 devboard reads the workflow's state from what the skills leave on GitHub. Each trace has one formatter and one parser in [`src/traces.ts`](../src/traces.ts), tested against each other, and a `devboard` helper that writes it, and the `devboard` plugin's skills write every trace through the helpers, never by hand:
@@ -366,7 +376,7 @@ devboard reads the workflow's state from what the skills leave on GitHub. Each t
 | plan branch | `claude/plan-<n>` | `devboard branch plan <n>` |
 | work branch | `claude/<n>-<slug>`, the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>` |
 | step comment on the work PR | first line `Step k/n done: <title>`, then any body | `devboard step <pr> <k> <n> <title…>` (body from stdin) |
-| approach marker in a plan PR body | `Choose an approach before merging` | `devboard approach-marker` |
+| approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
 | project `Status` | `To Do`, `In Progress`, `In Review` (and `Backlog`, which refine and scout promote file into) | `devboard status <n> [<status>]` (prints it, or adds the issue to the project and sets it) |
 
 The helpers run `gh` in the repo root with whatever token it has, and read the project from `devboard.json`.

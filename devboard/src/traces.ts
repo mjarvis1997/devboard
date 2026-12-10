@@ -60,8 +60,8 @@ export function parseStepComment(text: string): { done: number; total: number; t
   return m ? { done: Number(m[1]), total: Number(m[2]), title: m[3]?.trim() || null } : null
 }
 
-// In a plan PR's body: the plan offers approaches and the reviewer must pick one before merging.
-export const APPROACH_MARKER = 'Choose an approach before merging'
+// In a plan file's Decisions: the plan offers approaches, and the pick is given when work starts.
+export const APPROACH_MARKER = 'Choose an approach when work starts'
 
 export function hasApproachMarker(body: string): boolean {
   return body.includes(APPROACH_MARKER)
