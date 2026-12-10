@@ -38,3 +38,5 @@
 ## Notes
 
 - Depends on step 2 (`hasPlan`, `/api/plan/:issue`, the stage list).
+- The rendering lives in `web/src/planMarkdown.ts` with its own test; `web/tsconfig.json` excludes `*.test.ts`, since the page's types have no `bun:test`. marked only knows `[x]`, so `[✅]` is turned into `[x]` before parsing, and links other than http(s), mailto, anchors, and relative paths lose their href.
+- The cat room's mat stays as a rug with no spot; the `stretch` zone, activity, and pose are gone.

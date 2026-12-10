@@ -191,7 +191,7 @@ export class Cat3D {
     }
 
     const sleepy = !walking && SLEEPY.includes(this.activity)
-    const pose = walking ? 'sit' : poseFor(this.activity, t + this.phase)
+    const pose = walking ? 'sit' : poseFor(this.activity)
     blend(this.cur, POSES[pose], 1 - Math.exp(-dt * 6))
     const c = this.cur
     const breath = 1 + 0.025 * Math.sin((t + this.phase) * (sleepy ? 1.3 : 2))
@@ -289,14 +289,12 @@ export class Cat3D {
   }
 }
 
-function poseFor(activity: Activity, t: number): PoseName {
+function poseFor(activity: Activity): PoseName {
   switch (activity) {
     case 'nap':
     case 'sleep':
     case 'perch':
       return 'loaf'
-    case 'stretch':
-      return t % 7 < 3 ? 'bow' : 'sit'
     case 'scratch':
       return 'rear'
     default:

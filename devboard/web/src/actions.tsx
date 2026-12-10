@@ -64,13 +64,13 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
   const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
   const running = (verb: string) => live.some((s) => s.verb === verb)
   const actions: Action[] = []
-  if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan and opens a plan PR for review'))
+  if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan to this machine for you to read on the board'))
   if (issue.stage === 'backlog') actions.push({ label: 'Ready', path: '/api/ready', body: { issue: n }, hint: 'Mark this issue ready to plan: set its Status to To Do' })
   if ((issue.stage === 'backlog' || issue.stage === 'todo') && !running('refine')) {
     actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
   }
-  if (issue.stage === 'plan_review' && !running('plan')) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that revises the plan from the PR review comments'))
-  if (issue.stage === 'plan_review' && issue.hasPlan && !running('work')) actions.push(launch('Work', 'work', 'Start a Claude session that implements the merged plan on a work PR'))
+  if (issue.stage === 'plan_review' && issue.hasPlan && !running('work')) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
+  if (issue.stage === 'plan_review' && !running('plan')) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that asks what to change in the plan'))
   if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
   if (issue.stage === 'working' && live.length === 0) actions.push(launch('Resume', 'work', 'Start a Claude session that picks the work PR up from its first unfinished step'))
   const serving = canServe && (servingIssue === n || running('serve'))

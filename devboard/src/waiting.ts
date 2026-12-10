@@ -36,7 +36,7 @@ export function waitingRows(board: Snapshot): WaitingRow[] {
     if (!i.waitingOnHuman) continue
     const pr = i.stage === 'work_review' ? i.workPr : null
     const plan = i.stage === 'plan_review' && i.hasPlan ? planPath(i.number) : null
-    let why = i.stage === 'plan_review' ? 'plan review' : 'work review'
+    let why = i.stage === 'plan_review' ? 'plan ready' : 'work review'
     if (i.needsApproachChoice) why += ': choose an approach'
     if (i.changesRequested) why += ': changes requested, re-work'
     if (i.mergeConflict) why += ': merge conflict'

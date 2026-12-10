@@ -21,9 +21,9 @@ test('waiting sessions come first, then reviews, with their titles and reasons',
   )
   expect(rows.map((r) => [r.issue, r.title, r.owner, r.why])).toEqual([
     [2, 'Ticket 2', 'me', 'question'],
-    [1, 'Ticket 1', null, 'plan review: choose an approach'],
+    [1, 'Ticket 1', null, 'plan ready: choose an approach'],
     [4, 'Ticket 4', null, 'work review: changes requested, re-work'],
-    [5, 'Ticket 5', null, 'plan review'],
+    [5, 'Ticket 5', null, 'plan ready'],
   ])
   // A plan review links the plan page when the plan is on this machine; a work review its PR.
   expect(rows.slice(1).map((r) => r.kind === 'review' && [r.plan, r.pr])).toEqual([

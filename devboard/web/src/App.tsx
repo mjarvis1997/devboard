@@ -17,7 +17,7 @@ import { WaitingGroups } from './Waiting'
 const LANES: { label: string; stages: Stage[] }[] = [
   { label: 'To Do', stages: ['todo', 'backlog'] },
   { label: 'Planning', stages: ['planning'] },
-  { label: 'Plan review', stages: ['plan_review'] },
+  { label: 'Plan ready', stages: ['plan_review'] },
   { label: 'Working', stages: ['working'] },
   { label: 'Work review', stages: ['work_review'] },
 ]

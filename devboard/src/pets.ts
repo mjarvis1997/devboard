@@ -52,7 +52,7 @@ export function catLook(issue: number): Look {
   return { coat: COATS[(h & 0xffff) % COATS.length], name: NAMES[(h >>> 16) % NAMES.length] }
 }
 
-export type Zone = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'stretch' | 'desk'
+export type Zone = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'desk'
 
 export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
   backlog: 'backlog',
@@ -63,7 +63,7 @@ export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
   work_review: 'door',
 }
 
-export const ZONES: Zone[] = ['backlog', 'bed', 'mirror', 'map', 'door', 'stretch', 'desk']
+export const ZONES: Zone[] = ['backlog', 'bed', 'mirror', 'map', 'door', 'desk']
 
 export type Need = 'food' | 'water' | 'hungry' | 'play' | 'pets'
 
@@ -193,7 +193,7 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
   const holder = station(testdb?.holder ?? null)
   const queue = (testdb?.waiters ?? []).map(station).filter((c): c is StationCat => c !== null)
 
-  const zones: Record<Zone, Cat[]> = { backlog: [], bed: [], mirror: [], map: [], door: [], stretch: [], desk: [] }
+  const zones: Record<Zone, Cat[]> = { backlog: [], bed: [], mirror: [], map: [], door: [], desk: [] }
   const grooming = refining(board.sessions)
   const sorted = [...board.issues].sort((a, b) => a.number - b.number)
   for (const i of sorted) {
