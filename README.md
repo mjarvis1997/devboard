@@ -26,7 +26,7 @@ devboard runs on Bun, so install it with `bun`, not `npm`.
    eval "$(devboard shell)"
    ```
 
-3. Write a [profile](./devboard/docs/devboard.md#profiles) in `~/.config/devboard/`: the GitHub token your sessions and boards run with. `devboard rc` and `devboard start` refuse to start without one.
+3. Write a [profile](./devboard/docs/devboard.md#profiles) in `~/.devboard/`: the GitHub token your sessions and boards run with. `devboard rc` and `devboard start` refuse to start without one.
 
 `devboard --version` confirms the install. More in [devboard's Install section](./devboard/docs/devboard.md#install).
 

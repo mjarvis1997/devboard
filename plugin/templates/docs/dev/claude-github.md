@@ -7,7 +7,7 @@ tags: [dev, claude, github]
 
 # Claude + GitHub
 
-Claude Code sessions started with `_rc` (`devboard rc`) or from devboard act on GitHub as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles), kept in `~/.config/devboard/` on your laptop. The repo names no account: each developer chooses their own, and nothing about it is committed here.
+Claude Code sessions started with `_rc` (`devboard rc`) or from devboard act on GitHub as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles), kept in `~/.devboard/` on your laptop. The repo names no account: each developer chooses their own, and nothing about it is committed here.
 
 # What the account needs
 
