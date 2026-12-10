@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-10
+* **Local plans**: `/p` writes one plan file to the per-user plan folder (`devboard plan path <issue>`) with no branch, PR, or issue comment; the board's plan page is where it is read, **Work** approves it, **Re-plan** asks in the session what to change, and the work session ticks the file instead of commenting on the PR, whose body is a short summary. Plan PRs, `claude/plan-<n>`, committed `plans/` folders, plan rejection, and the `(plan)` commit area are gone, in the [workflow](/workflow.md).
+
 ## 2026-12-09
 * **Open source**: examples are neutral, sessions need no access to this repo, the token can be a plain env file with 1Password as the option, and Tailscale is stated as optional, in [repo-setup](/repo-setup.md#4-give-your-sessions-an-account) and the [workflow](/workflow.md).
 * **Name**: the plugin is `devboard` and its skills are `/devboard:*`; a repo set up under the old name re-runs `/devboard:setup` once, in [repo-setup](/repo-setup.md).

@@ -23,9 +23,9 @@ devboard is the third layer. It relies on a harness and a client that already ex
 
 # Principles
 
-- **Opinionated process.** devboard ships one method, not parts to build your own: refine a vague issue, write the plan and publish it as a PR, work the plan one commit per step, try the branch, review. The stages are fixed in code ([workflow.md](../plugin/docs/workflow.md)). A repo supplies its specifics, such as how to test and run it; it does not redefine the stages.
-- **Stateless.** The issue tracker and code host are the record. Every issue's stage is derived from what the skills leave there: branch names, PR state, status, and comments. devboard keeps no workflow state of its own, so a board can be stopped, restarted, or run by a second developer and show the same thing. What the board does keep locally (the last known state of live sessions) is a disposable cache. Today the tracker and code host are both GitHub.
-- **Merge is the approval.** A person gates each stage by merging a PR: the plan PR approves the plan, the work PR approves the work. There is no other sign-off. Sessions never merge and never push `main`.
+- **Opinionated process.** devboard ships one method, not parts to build your own: refine a vague issue, write the plan, approve it by starting work, work the plan one commit per step, try the branch, review. The stages are fixed in code ([workflow.md](../plugin/docs/workflow.md)). A repo supplies its specifics, such as how to test and run it; it does not redefine the stages.
+- **Stateless.** The issue tracker and code host are the record. Every issue's stage is derived from what the skills leave there: branch names, PR state, status, and comments. devboard keeps no workflow state of its own, so a board can be stopped, restarted, or run by a second developer and show the same thing. What the board does keep locally (the last known state of live sessions) is a disposable cache. The exception is plans: unworked and finished plans live on the planner's machine, in a per-user folder, so a second developer's board does not see them (it shows a ready plan only by its status), and a wiped laptop loses them. Today the tracker and code host are both GitHub.
+- **Merge is the approval.** A person approves the work by merging its PR. The plan is approved by clicking **Work**, which starts the work session and records nothing else. There is no other sign-off. Sessions never merge and never push `main`.
 
 # Bounds
 

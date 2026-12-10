@@ -12,20 +12,17 @@ The skills (issue, refine, plan, work, no-plan, serve, scout) and devboard's hoo
 
 # Commit messages
 
-Every commit the `plan` and `work` ticket flows write has the subject `#<issue>: (<area>) <blurb>`.
+Every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`.
 
 Areas:
 
 * `<package>`: one per `packages/` folder (`backend`, `frontend`, `shared`).
 * `deploy`: `.github/`, `Dockerfile`, and production config.
-* `dev`: anything else outside `plans/` (`docs/`, `bin/dev/`, `.claude/`, root config).
-* `plan`: a commit that only touches `plans/`.
+* `dev`: anything else (`docs/`, `bin/dev/`, `.claude/`, root config).
 
-Derive the area from `git diff --cached --name-only`. `packages/<name>/` gives `<name>`, and the paths above give `deploy` or `dev`. `plans/` counts only when nothing else is staged. Join several areas with `/` in the order listed, so a step that also ticks `OVERVIEW.md` is labelled by its code.
+Derive the area from `git diff --cached --name-only`. `packages/<name>/` gives `<name>`, and the paths above give `deploy` or `dev`. Join several areas with `/` in the order listed.
 
 Examples:
 
 * `#12: (backend) Add the orders table`
 * `#12: (backend/frontend) Show orders on the account page`
-* `#7: (plan) Order history`
-* `#7: (plan) mark plan done`

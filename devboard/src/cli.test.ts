@@ -62,11 +62,14 @@ describe('linkLine', () => {
     expect(linkLine(7, 4300, 'mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 tailnet=http://mac.tail.ts.net:4300/#7')
     expect(linkLine(7, 4301, null)).toBe('local=http://localhost:4301/#7')
   })
+  test('with plan, the plan page', () => {
+    expect(linkLine(7, 4300, 'mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 tailnet=http://mac.tail.ts.net:4300/plan/7')
+  })
 })
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['--version', 'x'], ['plugin-dir', 'x']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])

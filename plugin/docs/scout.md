@@ -26,7 +26,7 @@ The default scope is the code merged since the last full run. Each report's body
 
 ## The finding bar
 
-At most five per report, and zero is a valid report. Each finding is ticket-sized (or flagged `needs /refine` when bigger), has evidence and a cost (who is affected and how, or the ongoing time it costs), and is checked against open issues, `plans/todo/`, and closed scout reports first. No style nits, no speculative features. How hard to bias toward small comes from the repo's **Scale** ([repo-setup.md](./repo-setup.md)).
+At most five per report, and zero is a valid report. Each finding is ticket-sized (or flagged `needs /refine` when bigger), has evidence and a cost (who is affected and how, or the ongoing time it costs), and is checked against open issues, the local plan folder, and closed scout reports first. No style nits, no speculative features. How hard to bias toward small comes from the repo's **Scale** ([repo-setup.md](./repo-setup.md)).
 
 ## Kill criterion
 

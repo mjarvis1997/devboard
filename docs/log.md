@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-10
+* **Plans**: plans are local per-user files, the Work click approves the plan, and "Stateless" names plans as its exception, in [Purpose](/purpose.md); the `(plan)` commit area is gone, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+
 ## 2026-12-09
 * **Token delivery**: a plain env file first, 1Password as the option, in [Claude + GitHub](/dev/claude-github.md).
 * **Name**: the project is called devboard throughout, in [Purpose](/purpose.md).

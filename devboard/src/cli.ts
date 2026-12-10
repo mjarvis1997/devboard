@@ -16,7 +16,7 @@ import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { tailnetHost } from './tailnet'
-import { APPROACH_MARKER, isStatus, STATUS, workBranch } from './traces'
+import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import type { LockEntry } from './types'
 import { version as VERSION } from '../package.json'
 
@@ -35,7 +35,7 @@ export const USAGE = `usage: devboard <command>
   shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
   doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
   serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
-  link <issue>                  print this repo's devboard URLs with the issue's card highlighted
+  link [--plan] <issue>         print this repo's devboard URLs with the issue's card highlighted, or its plan page with --plan
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
   branch work <issue> <title…>  print the work branch name
@@ -144,9 +144,10 @@ export function servingLine(holder: LockEntry, appPort: number, host: string | n
   return fields.join(' ')
 }
 
-// The page highlights the card named by the hash; tailnet= only with a tailnet host.
-export function linkLine(issue: number, port: number, host: string | null): string {
-  return [`local=http://localhost:${port}/#${issue}`, ...(host ? [`tailnet=http://${host}:${port}/#${issue}`] : [])].join(' ')
+// The page highlights the card named by the hash, or with `plan` the issue's plan page; tailnet= only with a tailnet host.
+export function linkLine(issue: number, port: number, host: string | null, plan = false): string {
+  const path = plan ? planPath(issue) : `/#${issue}`
+  return [`local=http://localhost:${port}${path}`, ...(host ? [`tailnet=http://${host}:${port}${path}`] : [])].join(' ')
 }
 
 // Newest mtime under dir, skipping skip.
@@ -287,8 +288,10 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return 0
     }
     case 'link': {
-      if (rest.length !== 1) break
-      deps.out(linkLine(positive(rest[0]), dashboardPort(deps.config()), await deps.tailnet()))
+      const plan = rest[0] === '--plan'
+      const args = plan ? rest.slice(1) : rest
+      if (args.length !== 1) break
+      deps.out(linkLine(positive(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
       return 0
     }
     case 'board-options': {
