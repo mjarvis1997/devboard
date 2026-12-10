@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-10
+* **Plans**: sessions are no longer started with `--add-dir` on the plan folder, whose trust prompt on every start blocked board launches; auto mode covers plan edits, in [devboard](/devboard.md#plans).
 * **Launching**: `work` without a plan file is refused only when the issue has no open work PR, so **Resume** and **Re-work** run on a laptop that lacks the plan, in [devboard](/devboard.md#launching-claims-and-release).
 * **Pipeline stages**: `In Progress` with the issue's `work-<n>` worktree in the checkout is `working`, so a work session started outside the board is not shown as Planning, in [devboard](/devboard.md#pipeline-stages).
 * **Launching**: `plan` is refused beside a live `work` session on the issue and `work` beside a plan session that is not idle, and the card hides the button, in [devboard](/devboard.md#launching-claims-and-release).

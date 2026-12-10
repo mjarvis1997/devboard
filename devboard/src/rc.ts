@@ -6,7 +6,6 @@ import { accessLines, checkAccess, githubApi, githubRepo } from './access'
 import { CONFIG_FILE, dashboardPort, findRepoRoot, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
-import { ensurePlansDir } from './plans'
 import { pluginArgs } from './plugin'
 import { profilesFile, type Profile } from './profiles'
 import { tailnetHost } from './tailnet'
@@ -35,11 +34,10 @@ type Launch = Pick<Profile, 'envFile' | 'secrets' | 'claudeArgs'>
 type ReadEnv = (path: string) => string
 const readFile: ReadEnv = (p) => readFileSync(p, 'utf8')
 
-// The claude command line, and any env it needs on top of ours. `plugin` loads the bundled plugin, and `plans`
-// lets the session edit the plan folder. The passed args come last so a one-off --model/--effort wins over the claudeArgs pin.
-function launchCommand(l: Launch, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv, plugin: string[], plans: string | null) {
-  const addDir = plans ? ['--add-dir', plans] : []
-  let cmd = ['claude', '--permission-mode', 'auto', '--remote-control', ...plugin, ...addDir, ...l.claudeArgs, ...args]
+// The claude command line, and any env it needs on top of ours. `plugin` loads the bundled plugin.
+// The passed args come last so a one-off --model/--effort wins over the claudeArgs pin.
+function launchCommand(l: Launch, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv, plugin: string[]) {
+  let cmd = ['claude', '--permission-mode', 'auto', '--remote-control', ...plugin, ...l.claudeArgs, ...args]
   // --no-masking keeps stdin a TTY, otherwise Claude Code falls into --print mode.
   if (l.secrets === 'op') cmd = ['op', 'run', `--env-file=${l.envFile}`, '--no-masking', '--', ...cmd]
   // -i blocks idle sleep, -s system sleep on AC; neither survives a closed lid without an external display.
@@ -50,15 +48,15 @@ function launchCommand(l: Launch, args: string[], has: (cmd: string) => boolean,
 
 // A set-up repo's session: the repo's Claude args then the profile's, DEVBOARD_PORT so the session's hooks
 // reach its board, and DEVBOARD_PROFILE so a devboard started from the session runs as the same profile.
-export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs(), plans: string | null = null) {
-  const { cmd, env } = launchCommand({ ...p, claudeArgs: [...c.claudeArgs, ...p.claudeArgs] }, args, has, readEnv, plugin, plans)
+export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs()) {
+  const { cmd, env } = launchCommand({ ...p, claudeArgs: [...c.claudeArgs, ...p.claudeArgs] }, args, has, readEnv, plugin)
   const withBoard: Record<string, string> = { DEVBOARD_PORT: String(dashboardPort(c)), DEVBOARD_PROFILE: p.name, ...env }
   return { cmd, env: withBoard }
 }
 
 // A profile's session where there is no devboard.json: no board, so no DEVBOARD_PORT either.
-export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs(), plans: string | null = null) {
-  return launchCommand(p, args, has, readEnv, plugin, plans)
+export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs()) {
+  return launchCommand(p, args, has, readEnv, plugin)
 }
 
 // The board runs in its own tmux session, outside <prefix>-*, so the board doesn't adopt it as a ticket session.
@@ -182,22 +180,20 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   console.log()
   await reportAccess(p, root)
   if (!noBoard) await ensureBoard(c, root, dashboardPort(c), p)
-  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null, undefined, undefined, ensurePlansDir(root))
+  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null)
   return runClaude(cmd, env, root)
 }
 
 // A session from a user profile, with no board: at the repo root, or where you are outside a checkout.
 export async function rcProfile(p: Profile, argv: string[], cwd: string = process.cwd()): Promise<number> {
   let root = cwd
-  let plans: string | null = null
   try {
     root = findRepoRoot(cwd)
-    plans = ensurePlansDir(root)
   } catch {}
   console.log(`Claude Code with profile "${p.name}", no devboard, in ${root}`)
   console.log()
   await reportAccess(p, root)
-  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null, undefined, undefined, plans)
+  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null)
   return runClaude(cmd, env, root)
 }
 
