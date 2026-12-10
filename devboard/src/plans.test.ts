@@ -26,10 +26,10 @@ describe('repoKey', () => {
 
 describe('plansDir', () => {
   const origin = () => 'git@github.com:o/r.git'
-  test('under XDG_DATA_HOME when set, else ~/.local/share', () => {
-    expect(plansDir('/x/c', { XDG_DATA_HOME: '/data' }, '/home/me', origin)).toBe('/data/devboard/plans/o/r')
-    expect(plansDir('/x/c', {}, '/home/me', origin)).toBe('/home/me/.local/share/devboard/plans/o/r')
-    expect(plansDir('/x/c', { XDG_DATA_HOME: '' }, '/home/me', () => null)).toBe('/home/me/.local/share/devboard/plans/local/c')
+  test('under DEVBOARD_HOME when set, else ~/.devboard', () => {
+    expect(plansDir('/x/c', { DEVBOARD_HOME: '/data' }, '/home/me', origin)).toBe('/data/plans/o/r')
+    expect(plansDir('/x/c', {}, '/home/me', origin)).toBe('/home/me/.devboard/plans/o/r')
+    expect(plansDir('/x/c', { DEVBOARD_HOME: '' }, '/home/me', () => null)).toBe('/home/me/.devboard/plans/local/c')
   })
   test('planFile names issue-<n>.md', () => {
     expect(planFile('/d', 7)).toBe('/d/issue-7.md')

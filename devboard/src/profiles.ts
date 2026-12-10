@@ -1,9 +1,10 @@
-// Per-user profiles in ~/.config/devboard/profiles.json: the token and Claude args every session and board runs with.
+// Per-user profiles in ~/.devboard/profiles.json: the token and Claude args every session and board runs with.
 // Shape and selection: docs/devboard.md#profiles.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { ConfigError } from './config'
+import { devboardHome } from './home'
 
 export interface Profile {
   name: string
@@ -25,7 +26,7 @@ type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export function profilesFile(env: Env = process.env, home: string = homedir()): string {
-  return join(env.XDG_CONFIG_HOME || join(home, '.config'), 'devboard', 'profiles.json')
+  return join(devboardHome(env, home), 'profiles.json')
 }
 
 // envFile is absolute, under ~/, or relative to the profiles file, so the tokens' env files can sit beside it.

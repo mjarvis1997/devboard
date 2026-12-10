@@ -5,7 +5,7 @@ import { boardEnv, boardSession, parseEnvFile, profileCommand, rcCommand, setupA
 const PLUGIN = ['--plugin-dir', '/pkg/plugin']
 
 describe('rcCommand', () => {
-  test("op secrets: caffeinate, op run on the profile's env file, the plugin, the plan folder, the repo's pin, the profile's, then the passed args", () => {
+  test("op secrets: caffeinate, op run on the profile's env file, the plugin, the repo's pin, the profile's, then the passed args", () => {
     const c = parseConfig({ project: 'p', sessionPrefix: 'sf', port: 4301, claudeArgs: ['--model', 'm'] })
     const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: ['--effort', 'low'] }
     expect(rcCommand(c, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
@@ -81,7 +81,7 @@ describe('boardEnv', () => {
   const p = { name: 'work', envFile: null, secrets: 'none' as const, claudeArgs: [] }
 
   test('passes the set variables, the profile, and DEVBOARD_OPEN=1 from a plain shell', () => {
-    expect(boardEnv(p, { PATH: '/bin', HOME: '/h', EDITOR: 'vi' })).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1'])
+    expect(boardEnv(p, { PATH: '/bin', HOME: '/h', DEVBOARD_HOME: '/d', EDITOR: 'vi' })).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_HOME=/d', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1'])
   })
 
   test('DEVBOARD_OPEN=0 over SSH', () => {
@@ -91,9 +91,9 @@ describe('boardEnv', () => {
 
 describe('profileCommand', () => {
   test('op secrets: the profile env file as given, the plugin, the plan folder, the pin, the passed args, and no DEVBOARD_PORT', () => {
-    const p = { name: 'work', envFile: '/h/.config/devboard/work.env', secrets: 'op' as const, claudeArgs: ['--model', 'm'] }
+    const p = { name: 'work', envFile: '/h/.devboard/work.env', secrets: 'op' as const, claudeArgs: ['--model', 'm'] }
     expect(profileCommand(p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
-      cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/.config/devboard/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'high'],
+      cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/.devboard/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'high'],
       env: {},
     })
   })

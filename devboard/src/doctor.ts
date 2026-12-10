@@ -67,7 +67,7 @@ async function board(c: Config, d: DoctorDeps): Promise<Result> {
 
 // The profile's env: a token, and git over HTTPS with only gh as the credential helper.
 function profileEnv(d: DoctorDeps): Result[] {
-  if ('error' in d.profile) return [fail('profile', d.profile.error, 'add a profile to ~/.config/devboard/profiles.json (docs/devboard.md#profiles)')]
+  if ('error' in d.profile) return [fail('profile', d.profile.error, 'add a profile to ~/.devboard/profiles.json (docs/devboard.md#profiles)')]
   const { profile, text } = d.profile
   const out: Result[] = [ok('profile', profile.name)]
   if (!profile.envFile) return [...out, skip('profile env file', 'the profile has no envFile; sessions run as you')]

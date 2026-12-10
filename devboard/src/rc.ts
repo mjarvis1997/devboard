@@ -110,7 +110,7 @@ export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promi
 
 // tmux runs the command in its server's environment, so pass what devboard start needs as -e flags.
 export function boardEnv(profile: Profile, env: Record<string, string | undefined>): string[] {
-  const passed = ['PATH', 'GITHUB_USERNAME', 'TMPDIR', 'HOME', 'XDG_CONFIG_HOME'].flatMap((k) => (env[k] ? ['-e', `${k}=${env[k]}`] : []))
+  const passed = ['PATH', 'GITHUB_USERNAME', 'TMPDIR', 'HOME', 'DEVBOARD_HOME'].flatMap((k) => (env[k] ? ['-e', `${k}=${env[k]}`] : []))
   // The board runs as the session's profile, so both act as the same account.
   return [...passed, '-e', `DEVBOARD_PROFILE=${profile.name}`, '-e', `DEVBOARD_OPEN=${openFlag(env)}`]
 }
