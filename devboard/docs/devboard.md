@@ -412,7 +412,7 @@ A board running a devboard older than 0.12.0 never registers, so it is not liste
 - `refine`: the issue's stage is past `todo`;
 - `plan`/`work`/`refine`: the issue is assigned to someone other than `GITHUB_USERNAME`, or is `In Progress` with no assignee (a session someone started outside devboard; assign yourself on GitHub to take it over). Your own claim does not block, so resume and re-plan work;
 - `plan` while a `work` session is live on the issue, or `work` while a `plan` session on it is not idle: both edit the plan file, and an idle plan session has written its plan (the card hides the button too);
-- `work` when this laptop has no plan file for the issue ("click Plan first");
+- `work` when this laptop has no plan file for the issue and it has no open work PR ("plan it here first"). With an open work PR, **Resume** and **Re-work** launch without the plan and go by the PR's review feedback;
 - `serve` while the dev servers serve a different issue: 409 with `confirm: true`; repeat with `confirm: true` to replace it (serving is last-one-wins).
 
 **The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches `Status`; the skills set that. `serve`, `scout`, and `promote` claim nothing.

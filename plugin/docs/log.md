@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-10
+* **Work without the plan**: `/devboard:work <issue>` resumes or reworks an open work PR on a laptop that lacks the plan file, going by the PR's review feedback, in [workflow](/workflow.md).
 * **Local plans**: `/p` writes one plan file to the per-user plan folder (`devboard plan path <issue>`) with no branch, PR, or issue comment; the board's plan page is where it is read, **Work** approves it, **Re-plan** asks in the session what to change, and the work session ticks the file instead of commenting on the PR, whose body is a short summary. Plan PRs, `claude/plan-<n>`, committed `plans/` folders, plan rejection, and the `(plan)` commit area are gone, in the [workflow](/workflow.md).
 
 ## 2026-12-09

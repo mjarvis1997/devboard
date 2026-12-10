@@ -21,7 +21,8 @@ A session started with `_rc` or from devboard runs as the account in the user's 
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. Read the whole plan.
 
-- **No file at `<plan>`**: stop, and say to click **Plan** on the card (or run `/p <issue>`). Plans live on the laptop that wrote them, so a plan made on another laptop has to be worked there.
+- **No file at `<plan>`, and no open work PR** (`gh pr list --head 'claude/<issue>-' --state open`): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
+- **No file at `<plan>`, but a work PR is open**: resume without the plan, see [Without the plan](#without-the-plan).
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
 - **A work PR already exists** (`gh pr list --head 'claude/<issue>-' --state open`, or the plan already has ✅ steps): this is a resume, see section 6.
 
@@ -116,6 +117,10 @@ gh pr view <pr> --comments
 gh api 'repos/{owner}/{repo}/pulls/<pr>/reviews'
 gh api 'repos/{owner}/{repo}/pulls/<pr>/comments'
 ```
+
+### Without the plan
+
+A work PR opened from a plan on another laptop can still be resumed here. There are no steps to read or tick, so go by the PR alone: recreate the worktree from the remote branch as above and read the PR's body, commits, and review feedback. On a PR that is ready for review, rework it as the next section describes. On a draft, address the feedback there is, then say which work you cannot see is left, since the unfinished steps are in the plan on the laptop that wrote it, and leave the PR draft and the issue `In Progress`. Never write a plan file here to stand in for the missing one.
 
 ### Reworking after review
 

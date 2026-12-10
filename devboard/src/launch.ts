@@ -69,8 +69,9 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
   }
   const clash = planClash(verb, issueNumber, ctx.sessions)
   if (clash) return { ok: false, reason: `${clash.name} is running on #${issueNumber}'s plan; stop it or let it finish first` }
-  if (verb === 'work' && !issue.hasPlan) {
-    return { ok: false, reason: `no plan for #${issueNumber} on this machine; click Plan first` }
+  // An open work PR can be resumed or reworked from its review feedback alone.
+  if (verb === 'work' && !issue.hasPlan && issue.workPr?.state !== 'OPEN') {
+    return { ok: false, reason: `no plan for #${issueNumber} on this machine; plan it here first` }
   }
   return { ok: true }
 }

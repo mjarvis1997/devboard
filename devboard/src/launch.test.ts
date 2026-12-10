@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Session } from './sessions'
 import { checkLaunch, checkReady, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
-import { deriveStage, type GhIssue } from './stage'
+import { deriveStage, type GhIssue, type GhPull } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
 function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
@@ -44,9 +44,14 @@ describe('checkLaunch', () => {
     expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Progress' }, true) })).ok).toBe(false)
   })
 
-  test('refuses work without a plan file on this machine; Work on a plan ready to work is allowed', () => {
+  test('refuses work without a plan file on this machine, unless a work PR is open; Work on a plan ready to work is allowed', () => {
     const r = checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }) }))
-    expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; click Plan first' })
+    expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; plan it here first' })
+    const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: 'In Review' }
+    const pr = (state: GhPull['state']): GhPull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
+    const noPlan = { plan: null, workSession: false, workTree: false }
+    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan) })).ok).toBe(true)
+    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan) })).ok).toBe(false)
     expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }, true) })).ok).toBe(true)
   })
 
