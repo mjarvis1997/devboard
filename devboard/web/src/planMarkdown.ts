@@ -18,9 +18,19 @@ export function headingId(text: string): string {
   return step ? `step-${step[1]}` : slug(text)
 }
 
-// Same-page anchors, relative paths, and http(s)/mailto only, so a plan cannot carry a javascript: link.
-function safeHref(href: string): string | null {
-  return /^(https?:|mailto:|#|\/|\.)/i.test(href) || !/^[a-z][a-z0-9+.-]*:/i.test(href) ? href : null
+// http(s), mailto, and same-site links only, judged as the browser reads the href (it drops leading control
+// characters and spaces, tabs and newlines anywhere, and reads `\\` as `/`), so a plan cannot carry a javascript: link.
+const BASE = 'http://plan.invalid'
+
+function safeHref(href: string): { href: string; external: boolean } | null {
+  let url: URL
+  try {
+    url = new URL(href, BASE)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'mailto:') return null
+  return { href, external: url.origin !== BASE }
 }
 
 const marked = new Marked({
@@ -39,9 +49,8 @@ const marked = new Marked({
       const inner = this.parser.parseInline(tokens)
       const safe = safeHref(href)
       if (safe === null) return inner
-      const external = !safe.startsWith('#') && !safe.startsWith('/')
       const t = title ? ` title="${escapeHtml(title)}"` : ''
-      return `<a href="${escapeHtml(safe)}"${t}${external ? ' target="_blank" rel="noreferrer"' : ''}>${inner}</a>`
+      return `<a href="${escapeHtml(safe.href)}"${t}${safe.external ? ' target="_blank" rel="noreferrer"' : ''}>${inner}</a>`
     },
   },
 })

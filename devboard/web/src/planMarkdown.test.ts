@@ -30,4 +30,17 @@ describe('renderPlan', () => {
     expect(html).not.toContain('javascript:')
     expect(html).toContain('bad')
   })
+
+  test('a scheme hidden behind whitespace or control characters is still refused', () => {
+    for (const href of ['<\tjavascript:alert(1)>', '<java\tscript:alert(1)>', '<\u0001javascript:alert(1)>', 'data:text/html,x', 'vbscript:x']) {
+      const html = renderPlan(`[bad](${href})\n`)
+      expect(html).not.toContain('<a')
+    }
+  })
+
+  test('relative links stay in the tab; a path that leaves the site opens in a new one', () => {
+    expect(renderPlan('[card](/#5) [step](#step-2) [doc](docs/a.md)\n')).not.toContain('target=')
+    expect(renderPlan('[out](/\\evil.com)\n')).toContain('target="_blank" rel="noreferrer"')
+    expect(renderPlan('[out](//evil.com/x)\n')).toContain('target="_blank" rel="noreferrer"')
+  })
 })
