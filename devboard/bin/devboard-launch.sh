@@ -46,7 +46,7 @@ launch() {
   # Pass the profile's env through tmux (the tmux server's own env is not the caller's): GH_TOKEN,
   # every variable the env file sets, plus the devboard tags the hooks report.
   local env_args=(-e "DEVBOARD_ISSUE=$issue" -e "DEVBOARD_VERB=$verb")
-  local vars=(GH_TOKEN DEVBOARD_PORT) var
+  local vars=(GH_TOKEN DEVBOARD_PORT DEVBOARD_HOME) var
   if [[ -n $env_file ]]; then
     vars+=($(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' "$env_file"))
   fi

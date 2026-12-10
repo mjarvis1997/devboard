@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { parseProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag } from './profiles'
 
-const FILE = '/h/.config/devboard/profiles.json'
+const FILE = '/h/.devboard/profiles.json'
 
 describe('profilesFile', () => {
-  test('under ~/.config, or XDG_CONFIG_HOME when set', () => {
+  test('under ~/.devboard, or DEVBOARD_HOME when set', () => {
     expect(profilesFile({}, '/h')).toBe(FILE)
-    expect(profilesFile({ XDG_CONFIG_HOME: '/x' }, '/h')).toBe('/x/devboard/profiles.json')
+    expect(profilesFile({ DEVBOARD_HOME: '/x' }, '/h')).toBe('/x/profiles.json')
   })
 })
 
@@ -18,7 +18,7 @@ describe('parseProfiles', () => {
       '/h',
     )
     expect(p.default).toBe('personal')
-    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.config/devboard/personal.env', secrets: 'op', claudeArgs: ['--model', 'm'] })
+    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.devboard/personal.env', secrets: 'op', claudeArgs: ['--model', 'm'] })
     expect(p.profiles.work).toEqual({ name: 'work', envFile: '/h/w.env', secrets: 'none', claudeArgs: [] })
     expect(p.profiles.abs.envFile).toBe('/a.env')
     expect(p.profiles.bare.envFile).toBeNull()

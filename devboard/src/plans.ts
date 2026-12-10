@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { githubRepo } from './access'
+import { devboardHome } from './home'
 import type { PlanStep, PlanSummary } from './stage'
 import { hasApproachMarker } from './traces'
 
@@ -19,7 +20,7 @@ function originUrl(root: string): string | null {
 }
 
 export function plansDir(root: string, env: Record<string, string | undefined> = process.env, home: string = homedir(), origin: (root: string) => string | null = originUrl): string {
-  return join(env.XDG_DATA_HOME || join(home, '.local/share'), 'devboard', 'plans', repoKey(origin(root), root))
+  return join(devboardHome(env, home), 'plans', repoKey(origin(root), root))
 }
 
 export function ensurePlansDir(root: string): string {

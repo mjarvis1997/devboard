@@ -2,7 +2,7 @@
 // (bash works too). Replaces the per-repo shell.zsh aliases. See docs/devboard.md#shell.
 export const SHELL_INIT = String.raw`# devboard shell helpers (devboard shell); see the devboard docs.
 
-# Claude Code as your ~/.config/devboard profile, steerable from the Claude app; starts this repo's devboard
+# Claude Code as your ~/.devboard profile, steerable from the Claude app; starts this repo's devboard
 # first unless --no-devb. In a repo without a devboard.json, the session alone.
 _rc() { devboard rc "$@"; }
 

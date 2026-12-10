@@ -31,7 +31,7 @@ export const USAGE = `usage: devboard <command>
   preview [--root <path>]       build this devboard and run it on port 4310 for the checkout at <path> (default: here)
   config [--raw] <key>          print one devboard.json value as JSON (a string raw with --raw), e.g. stations.servers.up
   rc [--no-devb] [claude args…]  start this repo's devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile
-  rc [--profile <name>] […]     as that ~/.config/devboard profile, not the default; without a devboard.json, a session with no board
+  rc [--profile <name>] […]     as that ~/.devboard profile, not the default; without a devboard.json, a session with no board
   shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
   doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
   serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
