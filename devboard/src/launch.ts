@@ -8,7 +8,7 @@ import { gh } from './github'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
-import type { BacklogIssue, PipelineIssue, ScoutReport } from './stage'
+import type { BacklogIssue, PipelineIssue } from './stage'
 
 export type Verb = 'plan' | 'work' | 'serve' | 'refine' | 'promote' | 'scout'
 // Verbs whose launch first claims the issue for GITHUB_USERNAME.
@@ -26,7 +26,7 @@ export interface LaunchContext {
   canServe: boolean
   // The issue the dev servers are serving, from servers.lock.
   servingIssue: number | null
-  scoutReports: ScoutReport[]
+  scoutReports: { number: number }[]
 }
 
 export type Check =

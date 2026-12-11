@@ -126,7 +126,7 @@ app.post('/api/launch', async (c) => {
     sessions: registry.live(),
     canServe: snap.stations.servers !== null,
     servingIssue: snap.stations.servers?.holder?.issue ?? null,
-    scoutReports: snap.scoutReports,
+    scoutReports: [],
   }, confirm === true)
   if (!check.ok) return c.json({ error: check.reason, confirm: check.confirm ?? false }, 409)
 

@@ -113,7 +113,6 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
             live={live}
             servingIssue={board.stations.servers?.holder?.issue ?? null}
             canServe={board.stations.servers !== null}
-            reports={board.scoutReports}
             lead={join ? <JoinButton url={join} /> : undefined}
           />
         </div>
@@ -126,7 +125,7 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
 function ServerCard({ session: s, board }: { session: Session; board: Snapshot }) {
   const issue = board.issues.find((i) => i.number === s.issue)
   const t = serverTone(s)
-  const label = s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board.stations.servers?.holder?.issue ?? null, board.scoutReports)
+  const label = s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board.stations.servers?.holder?.issue ?? null)
   return (
     <>
       <p className="font-semibold text-zinc-100">{s.name}</p>
@@ -146,7 +145,7 @@ function ServerCard({ session: s, board }: { session: Session; board: Snapshot }
           · {s.lastEvent ?? 'no events yet'} {ago(s.lastEventAt)}
         </span>
       </p>
-      <Actions key={s.name} actions={sessionActions(s, issue, board.scoutReports)} lead={s.state !== 'ended' ? <JoinButton url={s.remoteUrl} /> : undefined} />
+      <Actions key={s.name} actions={sessionActions(s, issue)} lead={s.state !== 'ended' ? <JoinButton url={s.remoteUrl} /> : undefined} />
     </>
   )
 }
@@ -372,7 +371,7 @@ export function Pets() {
       const s = board?.sessions.find((x) => x.name === p.name)
       if (!s) return { label: p.name, tone: null }
       const issue = board?.issues.find((i) => i.number === s.issue)
-      const label = `${s.name} · ${s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board?.stations.servers?.holder?.issue ?? null, board?.scoutReports ?? [])}`
+      const label = `${s.name} · ${s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board?.stations.servers?.holder?.issue ?? null)}`
       return { label, tone: serverTone(s) }
     }
     const placed = scene.current?.placement(p.key)

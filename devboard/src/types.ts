@@ -1,11 +1,11 @@
 // The /api/state shape, shared with the page (web/). Keep this file free of Bun/Node imports.
 import type { MergedPr } from './activity'
 import type { Session } from './sessions'
-import type { BacklogIssue, PipelineIssue, ScoutReport } from './stage'
+import type { BacklogIssue, PipelineIssue } from './stage'
 
 export type { MergedPr } from './activity'
 export type { Session, SessionState } from './sessions'
-export type { BacklogIssue, PipelineIssue, PlanStep, PrRef, ScoutReport, Stage } from './stage'
+export type { BacklogIssue, PipelineIssue, PlanStep, PrRef, Stage } from './stage'
 
 export interface LockEntry {
   pid: number
@@ -49,8 +49,6 @@ export interface Snapshot {
   rateLimit: RateLimit | null
   login: string | null
   issues: BoardIssue[]
-  // Open scout report issues, newest first; never in `issues`.
-  scoutReports: ScoutReport[]
   // Open unassigned issues, most recently updated first; never in `issues`.
   backlog: BacklogIssue[]
   sessions: Session[]

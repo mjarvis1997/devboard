@@ -1,6 +1,6 @@
 // The board's issue card, shared by the board page and the cat room. What it shows: docs/devboard.md (Pipeline).
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import type { BoardIssue, ScoutReport, Session } from '../../src/types'
+import type { BoardIssue, Session } from '../../src/types'
 import { planPath } from '../../src/traces'
 import { Actions, JoinButton, cardActions, sessionLabel, sessionTone } from './actions'
 
@@ -75,14 +75,12 @@ export function Card({
   live,
   servingIssue,
   canServe,
-  reports,
   lead,
 }: {
   issue: BoardIssue
   live: Session[]
   servingIssue: number | null
   canServe: boolean
-  reports: ScoutReport[]
   lead?: React.ReactNode
 }) {
   const steps = issue.stepsTotal !== null && issue.stage === 'work_review'
@@ -121,10 +119,10 @@ export function Card({
       )}
       {live.map((s) => (
         <div key={s.name} className={`mt-1 text-xs ${sessionTone(s)}`}>
-          ● {s.name} · {sessionLabel(s, issue, servingIssue, reports)}
+          ● {s.name} · {sessionLabel(s, issue, servingIssue)}
         </div>
       ))}
-      <Actions actions={cardActions(issue, live, servingIssue, reports, canServe)} lead={lead ?? (joinUrl ? <JoinButton url={joinUrl} /> : undefined)} />
+      <Actions actions={cardActions(issue, live, servingIssue, canServe)} lead={lead ?? (joinUrl ? <JoinButton url={joinUrl} /> : undefined)} />
     </div>
   )
 }

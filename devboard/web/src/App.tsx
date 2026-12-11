@@ -1,13 +1,10 @@
-// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog, scout reports.
+// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog.
 // What each part means: docs/devboard.md.
-import { finished } from '../../src/finished'
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
-import { sessionName } from '../../src/names'
 import { waitingRows } from '../../src/waiting'
-import { Actions, CLOSE_HINT, JoinButton, STOP_SERVING, sessionActions, sessionLabel, sessionTone, stopAction } from './actions'
+import { Actions, JoinButton, STOP_SERVING, sessionActions, sessionLabel, sessionTone } from './actions'
 import { ActivityButton } from './Activity'
 import { Card, Labels, Link, ago } from './Card'
-import { ScoutButton } from './Scout'
 import { servedAppUrl } from './servedApp'
 import { Switcher } from './Switcher'
 import { useBoard } from './useBoard'
@@ -62,7 +59,7 @@ function Pipeline({ board }: { board: Snapshot }) {
               </h3>
               <div className="space-y-2">
                 {issues.map((i) => (
-                  <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} reports={board.scoutReports} />
+                  <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
                 ))}
               </div>
             </div>
@@ -85,7 +82,7 @@ function Teammates({ board }: { board: Snapshot }) {
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {theirs.map((i) => (
-            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} reports={board.scoutReports} />
+            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
           ))}
         </div>
       )}
@@ -105,7 +102,7 @@ function RecentlyCompleted({ board }: { board: Snapshot }) {
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {done.map((i) => (
-            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} reports={board.scoutReports} />
+            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
           ))}
         </div>
       )}
@@ -146,55 +143,6 @@ function Backlog({ board }: { board: Snapshot }) {
               )
             })}
           </div>
-        </>
-      )}
-    </Collapsible>
-  )
-}
-
-// Open scout report issues (docs/dev/scout.md): comment the findings to keep on GitHub, then Promote files them into Backlog.
-function ScoutReports({ board }: { board: Snapshot }) {
-  const reports = board.scoutReports
-  return (
-    <Collapsible title="Scout reports" count={reports.length} open={reports.length > 0}>
-      {reports.length === 0 ? (
-        <p className="text-sm text-zinc-500">No open scout reports. Start one from the Scout icon at the top right.</p>
-      ) : (
-        <>
-          <p className="mb-2 text-sm text-zinc-400">Comment the numbers of the findings to promote on the report (with any notes) first, then click Promote.</p>
-          <ul className="space-y-2">
-            {reports.map((r) => {
-              const session = board.sessions.find((s) => s.name === sessionName(board.sessionPrefix, 'promote', r.number) && s.state !== 'ended')
-              const stop = session ? stopAction(session) : null
-              const promote = {
-                label: 'Promote',
-                path: '/api/launch',
-                body: { verb: 'promote', issue: r.number },
-                hint: 'Start a Claude session that files the findings you commented into Backlog and closes the report',
-              }
-              const done = session ? finished(session, undefined, reports) : false
-              return (
-                <li key={r.number} className="rounded-md bg-zinc-900 p-2 text-sm ring-1 ring-zinc-800">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <Link href={r.url}>#{r.number}</Link>
-                    <span className="text-zinc-200">{r.title}</span>
-                    <span className="text-xs text-zinc-500">
-                      {ago(r.createdAt)} · {r.commentCount} comment{r.commentCount === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                  {session && (
-                    <div className={`mt-1 text-xs ${sessionTone(session)}`}>
-                      ● {session.name} · {sessionLabel(session, undefined, null, reports)}
-                    </div>
-                  )}
-                  <Actions
-                    actions={session ? (stop ? [done ? { ...stop, label: 'Close promote', hint: CLOSE_HINT, danger: false } : { ...stop, label: 'Stop promote' }] : []) : [promote]}
-                    lead={session?.remoteUrl ? <JoinButton url={session.remoteUrl} /> : undefined}
-                  />
-                </li>
-              )
-            })}
-          </ul>
         </>
       )}
     </Collapsible>
@@ -272,14 +220,14 @@ function Sessions({ board }: { board: Snapshot }) {
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <code className="text-zinc-200">{s.name}</code>
                 <span className={sessionTone(s)}>
-                  {sessionLabel(s, issue, board.stations.servers?.holder?.issue ?? null, board.scoutReports)}
+                  {sessionLabel(s, issue, board.stations.servers?.holder?.issue ?? null)}
                 </span>
                 <span className="text-xs text-zinc-500">
                   {s.lastEvent ?? 'no events yet'} {ago(s.lastEventAt)}
                 </span>
               </div>
               <Actions
-                actions={sessionActions(s, issue, board.scoutReports)}
+                actions={sessionActions(s, issue)}
                 lead={s.state !== 'ended' && s.remoteUrl ? <JoinButton url={s.remoteUrl} /> : undefined}
               />
             </li>
@@ -331,7 +279,6 @@ export function App() {
                 <path d="M11 16 h2 l-1 1.2 Z" fill="#18181b" />
               </svg>
             </a>
-            <ScoutButton board={board} />
             <ActivityButton activity={board.activity} branchPrefix={board.branchPrefix} />
           </span>
         )}
@@ -355,7 +302,6 @@ export function App() {
           <Teammates board={board} />
           <RecentlyCompleted board={board} />
           <Backlog board={board} />
-          <ScoutReports board={board} />
         </>
       )}
     </div>

@@ -2,7 +2,7 @@
 // What it all means: docs/devboard.md (Cat room). Keep this file free of Bun/Node imports.
 import { finished } from './finished'
 import { planPath } from './traces'
-import type { BoardIssue, LockEntry, ScoutReport, Session, Snapshot, Stage } from './types'
+import type { BoardIssue, LockEntry, Session, Snapshot, Stage } from './types'
 import { reviewOwner, sessionOwner } from './waiting'
 
 export interface Coat {
@@ -78,20 +78,20 @@ export interface IssueNeed {
   session: Session | null
 }
 
-function sessionNeed(s: Session, issue: BoardIssue | undefined, reports: ScoutReport[], now: number): Need | null {
+function sessionNeed(s: Session, issue: BoardIssue | undefined, now: number): Need | null {
   if (s.state === 'waiting') return s.waitingOn === 'question' ? 'water' : 'food'
   if (s.state !== 'idle') return null
-  if (finished(s, issue, reports)) return 'pets'
+  if (finished(s, issue)) return 'pets'
   return now - Date.parse(s.lastEventAt) > HUNGRY_AFTER_MS ? 'hungry' : 'play'
 }
 
 // The most urgent need among the issue's live sessions, with the session that produced it. With none, a review
 // waiting on you leaves the cat bored and wanting to play, unless Claude is busy on the issue.
-export function issueNeed(issue: BoardIssue | undefined, sessions: Session[], reports: ScoutReport[] = [], now = Date.now()): IssueNeed | null {
+export function issueNeed(issue: BoardIssue | undefined, sessions: Session[], now = Date.now()): IssueNeed | null {
   let best: IssueNeed | null = null
   for (const s of sessions) {
     if (s.state === 'ended') continue
-    const need = sessionNeed(s, issue, reports, now)
+    const need = sessionNeed(s, issue, now)
     if (need && (!best || NEED_ORDER.indexOf(need) < NEED_ORDER.indexOf(best.need))) best = { need, session: s }
   }
   if (!best && issue?.waitingOnHuman && !activeVerb(sessions)) return { need: 'play', session: null }
@@ -160,7 +160,7 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
   const cat = (n: number): Cat => {
     const issue = byNumber.get(n)
     const sessions = board.sessions.filter((s) => s.issue === n)
-    const need = issueNeed(issue, sessions, board.scoutReports, now)
+    const need = issueNeed(issue, sessions, now)
     const owner = need ? (need.session ? sessionOwner(board, issue) : reviewOwner(issue)) : null
     const teammate = board.login !== null && owner !== null && owner !== board.login
     return {

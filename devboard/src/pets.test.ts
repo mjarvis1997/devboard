@@ -58,7 +58,6 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     rateLimit: null,
     login: null,
     issues: [],
-    scoutReports: [],
     backlog: [],
     sessions: [],
     sessionPrefix: 'af',
@@ -209,9 +208,9 @@ describe('needs', () => {
   test('an idle session waiting for input over five minutes makes its cat hungry', () => {
     const at = Date.parse('2026-01-01T00:00:00Z')
     const idle = [session('work', 1, { state: 'idle', lastEventAt: new Date(at).toISOString() })]
-    expect(issueNeed(issue(1, 'working'), idle, [], at + HUNGRY_AFTER_MS)?.need).toBe('play')
-    expect(issueNeed(issue(1, 'working'), idle, [], at + HUNGRY_AFTER_MS + 1)?.need).toBe('hungry')
-    expect(issueNeed(issue(1, 'plan_review'), [session('plan', 1, { state: 'idle', lastEventAt: idle[0].lastEventAt })], [], at + HUNGRY_AFTER_MS + 1)?.need).toBe('pets')
+    expect(issueNeed(issue(1, 'working'), idle, at + HUNGRY_AFTER_MS)?.need).toBe('play')
+    expect(issueNeed(issue(1, 'working'), idle, at + HUNGRY_AFTER_MS + 1)?.need).toBe('hungry')
+    expect(issueNeed(issue(1, 'plan_review'), [session('plan', 1, { state: 'idle', lastEventAt: idle[0].lastEventAt })], at + HUNGRY_AFTER_MS + 1)?.need).toBe('pets')
   })
 })
 
