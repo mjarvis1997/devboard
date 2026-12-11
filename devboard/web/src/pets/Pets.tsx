@@ -26,7 +26,7 @@ import { NEED_TEXT } from './words'
 import './pets.css'
 
 const SPOT_LABEL: Record<Spot, string> = {
-  backlog: 'Bed: backlog',
+  backlog: 'Bed: teammates',
   bed: 'Bed: to do',
   mirror: 'Mirror: refining',
   map: 'Map: planning',
@@ -53,16 +53,15 @@ const BASKET = 'basket'
 // A server's card is keyed by its session's name after this prefix.
 const SERVER = 'server:'
 
-type Tone = 'waiting' | 'active' | 'stale'
+type Tone = 'waiting' | 'active'
 
-// The same tones as the board's sessions: yellow when the cat waits on you, green while Claude is busy on it; red, like the card's badge, for a stale claim.
+// The same tones as the board's sessions: yellow when the cat waits on you, green while Claude is busy on it.
 const TONE = {
   waiting: { text: 'text-amber-300', dot: 'bg-amber-400' },
   active: { text: 'text-emerald-300', dot: 'bg-emerald-400' },
-  stale: { text: 'text-red-300', dot: 'bg-red-400' },
 }
 
-const tone = (cat: Cat): Tone | null => (cat.stale ? 'stale' : cat.need ? 'waiting' : cat.active ? 'active' : null)
+const tone = (cat: Cat): Tone | null => (cat.need ? 'waiting' : cat.active ? 'active' : null)
 
 function serverTone(s: Session): Tone | null {
   const pw = power(s)
@@ -77,12 +76,7 @@ function Status({ cat }: { cat: Cat }) {
   return (
     <p className={`mt-1 flex items-center gap-1.5 ${TONE[t].text}`}>
       <Dot tone={t} />
-      {cat.stale ? (
-        <>
-          <span className="text-lg leading-none">😾</span>
-          Mad: stale claim, no session is running
-        </>
-      ) : cat.need ? (
+      {cat.need ? (
         <>
           <span className="text-lg leading-none">{NEED_ICON[cat.need]}</span>
           {NEED_TEXT[cat.need]}

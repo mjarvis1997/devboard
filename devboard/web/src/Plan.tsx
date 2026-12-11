@@ -6,7 +6,6 @@ import { renderPlan } from './planMarkdown'
 import { useBoard } from './useBoard'
 
 const STAGE_LABEL: Record<Stage, string> = {
-  backlog: 'Backlog',
   todo: 'To Do',
   planning: 'Planning',
   plan_review: 'Plan ready',

@@ -102,7 +102,6 @@ export function Card({
         {issue.needsApproachChoice && <Badge tone="amber">choose approach</Badge>}
         {issue.changesRequested && <Badge tone="amber">changes requested</Badge>}
         {issue.mergeConflict && <Badge tone="red">merge conflict</Badge>}
-        {issue.claimStale && <Badge tone="red">stale claim</Badge>}
       </div>
       {bar && <StepBar done={issue.stepsDone ?? 0} total={issue.stepsTotal ?? 0} active={live.some((s) => s.state === 'running')} />}
       {(issue.hasPlan || issue.workPr || issue.completedAt) && (

@@ -101,7 +101,7 @@ export function rng(seed: number): () => number {
 
 const NEED_GLYPH: Record<Need, string> = { food: '🐟', water: '💧', hungry: '🍗', play: '🧶', pets: '💗' }
 // The board's status lights: amber when a session waits on you, emerald while one is running.
-export const LIGHT = { waiting: '#fbbf24', active: '#34d399', stale: '#f87171' }
+export const LIGHT = { waiting: '#fbbf24', active: '#34d399' }
 
 const sprites = new Map<string, THREE.SpriteMaterial>()
 

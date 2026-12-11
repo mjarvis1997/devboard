@@ -4,7 +4,7 @@ import type { Need, Zone } from '../../../src/pets'
 export type Activity = 'nap' | 'read' | 'wait' | 'type' | 'scratch' | 'perch' | 'queue' | 'sleep' | 'groom'
 
 export const PLACE = {
-  backlog: 'Napping in the backlog bed: backlog',
+  backlog: "Napping in the teammates' bed: a teammate's issue",
   bed: 'Napping in bed: to do',
   mirror: 'Grooming at the mirror: refining',
   map: 'Reading the map: planning',
