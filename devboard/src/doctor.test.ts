@@ -30,7 +30,7 @@ const GH: Record<string, string> = {
 
 const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
 
-function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown> } = {}): DoctorDeps {
+function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown>; committed?: boolean; ignored?: boolean } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }
   const user = { ...USER_FILES, ...over.user }
   const gh = { ...GH, ...over.gh }
@@ -44,9 +44,9 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     listening: async () => false,
     home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
-    configFile: { path: '/r/devboard.json', raw: over.raw ?? defaultConfig('Board') },
+    configFile: { path: '/r/devboard.json', raw: over.raw ?? defaultConfig('Board'), committed: over.committed ?? true },
     run: async (cmd) => {
-      if (cmd[0] === 'git') return { code: 0, stdout: '' }
+      if (cmd[0] === 'git') return { code: over.ignored === false ? 1 : 0, stdout: '' }
       if (cmd[0] === 'claude') return { code: 0, stdout: '{ "loggedIn": true }' }
       const reply = gh[cmd.slice(1, 3).join(' ')]
       return reply == null ? { code: 1, stdout: '' } : { code: 0, stdout: reply }
@@ -58,6 +58,27 @@ const c = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', 
 const failing = async (d: DoctorDeps) => (await doctor(c, d)).filter((r) => r.status === 'fail').map((r) => r.name)
 
 describe('doctor', () => {
+  test('the worktrees ignore fix names the file that matches the config', async () => {
+    const fix = async (committed: boolean) => (await doctor(c, deps({ committed, ignored: false }))).find((r) => r.name === '.claude/worktrees/ ignored')?.fix
+    expect(await fix(true)).toBe('add .claude/worktrees/ to .gitignore')
+    expect(await fix(false)).toBe('add .claude/worktrees/ to .git/info/exclude')
+  })
+
+  test('server scripts may be absolute paths outside the checkout', async () => {
+    const abs = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', up: '/h/.devboard/repos/o/r/bin/dev-stack.sh up', down: '/h/.devboard/repos/o/r/bin/dev-stack.sh down' } } })
+    expect((await doctor(abs, deps({ files: { '/h/.devboard/repos/o/r/bin/dev-stack.sh': '#!/bin/sh' } }))).filter((r) => r.status === 'fail')).toEqual([])
+    expect((await doctor(abs, deps())).filter((r) => r.status === 'fail').map((r) => r.name)).toEqual(['servers: /h/.devboard/repos/o/r/bin/dev-stack.sh'])
+  })
+
+  test('a worktree setup script is checked only when the setting starts with a path', async () => {
+    const withSetup = (worktreeSetup: string) => parseConfig({ ...defaultConfig('Board'), workflow: { ...(defaultConfig('Board').workflow as object), worktreeSetup } })
+    const results = async (setup: string, files: Record<string, string> = {}) => (await doctor(withSetup(setup), deps({ files }))).filter((r) => r.name.startsWith('worktree setup'))
+    expect(await results('bin/dev/worktree-setup.sh', { 'bin/dev/worktree-setup.sh': '#!/bin/sh' })).toEqual([{ name: 'worktree setup: bin/dev/worktree-setup.sh', status: 'ok', detail: undefined }])
+    expect(await results('/h/bin/worktree-setup.sh; then bun install', { '/h/bin/worktree-setup.sh': '#!/bin/sh' })).toMatchObject([{ name: 'worktree setup: /h/bin/worktree-setup.sh', status: 'ok' }])
+    expect(await results('/h/bin/worktree-setup.sh')).toMatchObject([{ status: 'fail', detail: 'missing' }])
+    expect(await results("bun install at the worktree's root.")).toEqual([])
+  })
+
   test('a fully set-up repo passes every check', async () => {
     expect(await failing(deps())).toEqual([])
   })
