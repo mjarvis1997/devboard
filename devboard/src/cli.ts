@@ -48,6 +48,7 @@ export const USAGE = `usage: devboard <command>
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
   plan dir                      create this repo's per-user plan folder and print it
   plan path <issue>             print the issue's plan file in that folder
+  install-local [<ref>]         in a clone of the devboard repo, install devboard globally from origin/main or <ref>
   plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
   version                       print the installed devboard version (also --version, -v)`
 
@@ -325,6 +326,27 @@ async function preview(root: string): Promise<number> {
   return proc.exited
 }
 
+// The install script of the devboard clone at root, or null when root is not one.
+export function cloneScript(root: string, exists: (path: string) => boolean = existsSync, read: (path: string) => string = (p) => readFileSync(p, 'utf8')): string | null {
+  const manifest = join(root, 'devboard', 'package.json')
+  const script = join(root, 'scripts', 'install-local.sh')
+  if (!exists(manifest) || !exists(script)) return null
+  try {
+    return JSON.parse(read(manifest)).name === '@ragtag-dev/devboard' ? script : null
+  } catch {
+    return null
+  }
+}
+
+// See docs/devboard.md#installing-from-the-repo.
+async function installLocal(ref: string | undefined): Promise<number> {
+  const top = await run(['git', 'rev-parse', '--show-toplevel'], process.cwd())
+  const script = top.code === 0 ? cloneScript(top.stdout.trim()) : null
+  if (!script) throw new Error('install-local runs in a clone of the devboard repo (github.com/mjarvis1997/devboard)')
+  const proc = Bun.spawn(['bash', script, ...(ref ? [ref] : [])], { stdio: ['inherit', 'inherit', 'inherit'] })
+  return proc.exited
+}
+
 export async function main(args: string[], deps: Deps = realDeps): Promise<number> {
   const [cmd, ...rest] = args
   switch (cmd) {
@@ -342,6 +364,9 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (rest.length === 2 && rest[0] === '--root') return preview(resolve(rest[1]))
       break
     }
+    case 'install-local':
+      if (rest.length > 1) break
+      return installLocal(rest[0])
     case 'rc': {
       const { profile, args } = takeProfileFlag(rest)
       const profiles = loadProfiles()
