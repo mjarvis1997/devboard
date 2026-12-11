@@ -6,7 +6,6 @@ Part of step 4 of [SKILL.md](./SKILL.md): the settings in [repo-setup.md](${CLAU
 
 ```bash
 gh repo view --json owner,name,viewerPermission,deleteBranchOnMerge
-gh label list --search scout --json name
 gh api repos/<owner>/<repo>/rules/branches/main
 gh api repos/<owner>/<repo>/rulesets
 ```
@@ -15,7 +14,6 @@ gh api repos/<owner>/<repo>/rulesets
 
 ## 2. Propose
 
-* **`scout` label**, when missing: `gh label create scout --color 0E8A16 --description "Scout report"`. Write access is enough.
 * **`main` ruleset**, when `rules/branches/main` has no `pull_request` rule with `required_approving_review_count` ≥ 1. Copy `${CLAUDE_PLUGIN_ROOT}/templates/ruleset-main.json` to `<scratch>/ruleset-main.json`. When the repo has CI on pull requests, append `templates/ruleset-required-check.json` to its `rules`, with `context` set to the CI job's name from the workflow file. Then:
   ```bash
   gh api --method POST repos/<owner>/<repo>/rulesets --input <scratch>/ruleset-main.json
@@ -28,6 +26,5 @@ gh api repos/<owner>/<repo>/rulesets
 
 After the yes:
 
-* create the label;
 * with `ADMIN`, run the ruleset and settings commands, and check that `rules/branches/main` now has the `pull_request` rule;
 * without `ADMIN`, don't try them. Put the exact commands in the report for the admin, with the ruleset JSON committed nowhere: it stays in the plugin's templates.

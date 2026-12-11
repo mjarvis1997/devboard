@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, apply the repo's GitHub settings (main ruleset, scout label), remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write the repo's devboard config (per-user by default, or committed) and its `workflow` settings with `devboard init` and `devboard config set`, the dev-stack and worktree scripts, an OKF docs bundle, and the supporting sections of `CLAUDE.md`, all grounded in the repo's real commands. Shows the diff and the config before committing and ends with `devboard doctor` and the manual steps left. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
+description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, apply the repo's GitHub settings (main ruleset, delete-branch-on-merge), remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write the repo's devboard config (per-user by default, or committed) and its `workflow` settings with `devboard init` and `devboard config set`, the dev-stack and worktree scripts, an OKF docs bundle, and the supporting sections of `CLAUDE.md`, all grounded in the repo's real commands. Shows the diff and the config before committing and ends with `devboard doctor` and the manual steps left. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
 ---
 
 # Set up a repo for the workflow
@@ -55,7 +55,7 @@ Follow [board.md](./board.md): find the project board, or create it when allowed
 
 ## 4. Session account and GitHub settings
 
-Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the `scout` label, the rulesets, and delete-branch-on-merge. Both only propose; nothing changes on GitHub before the user says yes.
+Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the rulesets and delete-branch-on-merge. Both only propose; nothing changes on GitHub before the user says yes.
 
 ## 5. Write the files
 

@@ -8,7 +8,7 @@ tags: [devboard]
 
 # devboard
 
-devboard's board is a laptop-local dashboard for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills: `/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`, and [`/devboard:scout`](../../plugin/docs/scout.md). GitHub stays the record; the board is the control plane and the monitor.
+devboard's board is a laptop-local dashboard for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills: `/devboard:refine`, `/devboard:p`, `/devboard:work`, and `/devboard:serve`. GitHub stays the record; the board is the control plane and the monitor.
 
 ## Install
 
@@ -181,7 +181,7 @@ A classic token of your own doesn't fit: its `repo` scope is read and write on e
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, an [OKF](../../plugin/docs/okf.md) docs bundle, `.claude/worktrees/` ignored, and the servers station's scripts present;
 - the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow (read from CLAUDE.md)`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
-- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, the `scout` label, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
+- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
 
 The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`). doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
@@ -285,7 +285,7 @@ The skills never set a project field by name. At each workflow moment they run `
 
 | Moment | Fired by |
 | --- | --- |
-| `filed` | `/devboard:issue` after creating an issue, `/scout promote` per new issue, `/refine` for split children that still need refining |
+| `filed` | `/devboard:issue` after creating an issue, `/refine` for split children that still need refining |
 | `refined` | `/refine` when the issue is ready to plan, and for split children that are ready |
 | `plan-started`, `plan-ready` | `/p` at its claim, and once the plan file is written (a re-plan fires both) |
 | `work-started`, `work-ready` | `/work` at its claim, and after the PR is marked ready |

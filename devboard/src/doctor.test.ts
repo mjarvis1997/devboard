@@ -23,7 +23,6 @@ const OPTIONS = ['Backlog', 'To Do', 'In Progress', 'In Review'].map((name, i) =
 const GH: Record<string, string> = {
   'api user': 'bot\n',
   'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE' }),
-  'label list': JSON.stringify([{ name: 'scout' }]),
   'api repos/o/r/rules/branches/main': JSON.stringify([{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }]),
   'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
   'api graphql': JSON.stringify({ data: { node: { viewerCanUpdate: true, repositories: { nodes: [{ nameWithOwner: 'o/r' }] }, field: { options: OPTIONS } } } }),
@@ -70,7 +69,6 @@ describe('doctor', () => {
     expect(await failing(deps({ profile: { profile: PROFILE, text: template } }))).toEqual(['env file: secret references'])
     expect(await failing(deps({ profile: { profile: PROFILE, text: null } }))).toEqual(['profile env file'])
     expect(await failing(deps({ profile: { error: 'no profiles file at /h/profiles.json' } }))).toEqual(['profile'])
-    expect(await failing(deps({ gh: { 'label list': '[]' } }))).toEqual(['scout label'])
     expect(await failing(deps({ gh: { 'api repos/o/r/rules/branches/main': '[]' } }))).toEqual(['main ruleset'])
     expect(await failing(deps({ files: { 'docs/index.md': '# Docs' } }))).toEqual(['OKF docs bundle'])
     expect(await failing(deps({ gh: { 'project list': JSON.stringify({ projects: [] }) } }))).toEqual(['project board'])
