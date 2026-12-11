@@ -91,7 +91,12 @@ export async function getStatus(issue: number, run: Gh = gh): Promise<string | n
 }
 
 // Set the issue's Status, adding it to the project first if it is not on it yet.
-export async function setStatus(issue: number, status: Status, run: Gh = gh): Promise<void> {
+export function setStatus(issue: number, status: Status, run: Gh = gh): Promise<void> {
+  return setField(issue, 'Status', status, run)
+}
+
+// Set a single-select field of the configured project, adding the issue to the project first if it is not on it yet.
+export async function setField(issue: number, fieldName: string, optionName: string, run: Gh = gh): Promise<void> {
   const project = config().project
   const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
   const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
@@ -100,11 +105,19 @@ export async function setStatus(issue: number, status: Status, run: Gh = gh): Pr
   const { fields } = JSON.parse(await run(['project', 'field-list', String(p.number), '--owner', owner, '--format', 'json'])) as {
     fields: { id: string; name: string; options?: { id: string; name: string }[] }[]
   }
-  const field = fields.find((f) => f.name === 'Status')
-  const option = field?.options?.find((o) => o.name === status)
-  if (!field || !option) throw new Error(`no "${status}" option on the ${project} project's Status field`)
+  const field = fields.find((f) => f.name === fieldName)
+  const option = field?.options?.find((o) => o.name === optionName)
+  if (!field || !option) throw new Error(`no "${optionName}" option on the ${project} project's ${fieldName} field`)
   const url = (await run(['issue', 'view', String(issue), '--json', 'url', '--jq', '.url'])).trim()
   // Returns the existing item when the issue is already on the project.
   const item = JSON.parse(await run(['project', 'item-add', String(p.number), '--owner', owner, '--url', url, '--format', 'json'])) as { id: string }
   await run(['project', 'item-edit', '--id', item.id, '--project-id', p.id, '--field-id', field.id, '--single-select-option-id', option.id])
+}
+
+export async function commentIssue(issue: number, body: string, run: Gh = gh): Promise<void> {
+  await run(['issue', 'comment', String(issue), '--body', body])
+}
+
+export async function assignIssue(issue: number, login: string, run: Gh = gh): Promise<void> {
+  await run(['issue', 'edit', String(issue), '--add-assignee', login])
 }

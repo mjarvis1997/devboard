@@ -2,7 +2,7 @@
 // has one formatter (used by the `devboard` helpers) and one reader (used by stage.ts and plans.ts), so they cannot drift. See docs/devboard.md#traces.
 // Shared with the page, so no Bun/Node imports.
 
-// The project's Status values the skills write through `devboard status`; the board no longer reads them.
+// The Status option names setup renames a board to for the standard tracker mapping; `devboard status` checks against them.
 export const STATUS = { backlog: 'Backlog', todo: 'To Do', inProgress: 'In Progress', inReview: 'In Review' } as const
 export type Status = (typeof STATUS)[keyof typeof STATUS]
 

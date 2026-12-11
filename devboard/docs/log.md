@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Tracker**: a `tracker` key in `devboard.json` maps workflow moments (`filed`, `refined`, `plan-started`, `plan-ready`, `work-started`, `work-ready`) to actions (`move` a project field, `comment`, `assign`), and `devboard track <moment> <issue>` runs them; the skills fire moments instead of setting Status. **Release note**: a repo without a `tracker` key no longer has its board items moved; add the standard mapping to keep them, in [devboard](/devboard.md#tracker).
 * **Page**: a **Backlog** section lists open unassigned issues with **Assign to me**, which assigns you through the new `POST /api/assign` and moves the issue to To Do, in [devboard](/devboard.md#the-page) and [Launching, claims, and release](/devboard.md#launching-claims-and-release).
 * **Pipeline stages**: stages no longer read the project `Status`: they come from the work PR, open/closed, and this laptop's sessions, work worktree, and plan file; a live plan session is Planning until the plan file is written after it started; unassigned open issues are dropped, and the `backlog` stage is gone, in [devboard](/devboard.md#pipeline-stages).
 * **Page**: a **Teammates** section lists open issues assigned only to other devs; the To Do lane is your assigned issues, and **Ready**, **Release claim**, and the `stale claim` badge are gone, in [devboard](/devboard.md#the-page).

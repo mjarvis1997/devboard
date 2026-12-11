@@ -8,7 +8,7 @@ import { config, ConfigError, dashboardPort, repoRoot, type Config } from './con
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { getStatus, gh, setStatus, type Gh } from './github'
+import { assignIssue, commentIssue, getStatus, gh, setField, setStatus, type Gh } from './github'
 import { readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
@@ -18,6 +18,7 @@ import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { tailnetHost } from './tailnet'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
+import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
 import { version as VERSION } from '../package.json'
 
@@ -39,6 +40,7 @@ export const USAGE = `usage: devboard <command>
   link [--plan] <issue>         print this repo's devboard URLs with the issue's card highlighted, or its plan page with --plan
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
+  track <moment> <issue>        run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})
   branch work <issue> <title…>  print the work branch name
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
   plan dir                      create this repo's per-user plan folder and print it
@@ -62,6 +64,8 @@ export interface Deps {
   pluginDir: () => string | null
   // This repo's plan folder, created.
   plansDir: () => string
+  // $GITHUB_USERNAME, the dev's login.
+  username: () => string | undefined
 }
 
 const realDeps: Deps = {
@@ -95,6 +99,7 @@ const realDeps: Deps = {
   stop: stopBoard,
   pluginDir,
   plansDir: () => ensurePlansDir(repoRoot()),
+  username: () => process.env.GITHUB_USERNAME || undefined,
 }
 
 // The profile doctor checks, with its env file's text; a missing or invalid profiles file is a result, not a crash.
@@ -319,6 +324,25 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       }
       await setStatus(issue, status, deps.gh)
       deps.out(`#${issue} → ${status}`)
+      return 0
+    }
+    case 'track': {
+      if (rest.length !== 2) break
+      const moment = rest[0]
+      const issue = positive(rest[1])
+      if (!isMoment(moment)) {
+        deps.err(`unknown moment "${moment}"; one of: ${MOMENTS.join(', ')}`)
+        return 1
+      }
+      const run = deps.gh
+      const results = await runMoment(moment, issue, deps.config().tracker[moment] ?? [], {
+        move: (n, field, option) => setField(n, field, option, run),
+        comment: (n, body) => commentIssue(n, body, run),
+        assign: (n, login) => assignIssue(n, login, run),
+        username: deps.username(),
+      })
+      for (const r of results) (r.ok ? deps.out : deps.err)(r.line)
+      // Action failures are reported, never fatal, so a skill carries on.
       return 0
     }
     case 'branch':

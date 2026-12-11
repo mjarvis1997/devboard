@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { parseTracker, type Tracker } from './tracker'
 
 export interface TestDbStation {
   lockDir: string
@@ -23,6 +24,8 @@ export interface Config {
   // The dashboard's port; DEVBOARD_PORT overrides it. Unique per repo, so two boards can run side by side.
   port: number
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
+  // Moment → actions for `devboard track`; a moment not in it runs nothing.
+  tracker: Tracker
 }
 
 export const CONFIG_FILE = 'devboard.json'
@@ -69,7 +72,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   if (moved.length) {
     throw new ConfigError(`${CONFIG_FILE}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
   }
-  only(raw, '', ['project', 'sessionPrefix', 'claudeArgs', 'port', 'stations'])
+  only(raw, '', ['project', 'sessionPrefix', 'claudeArgs', 'port', 'stations', 'tracker'])
   const project = str(raw, 'project', '')!
   const sessionPrefix = str(raw, 'sessionPrefix', '', 'dev')!
   // Used in tmux session names and a regex, so keep it to plain characters.
@@ -110,7 +113,9 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
     }
   }
 
-  return Object.freeze({ project, sessionPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }) })
+  const tracker = parseTracker(raw.tracker)
+
+  return Object.freeze({ project, sessionPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
