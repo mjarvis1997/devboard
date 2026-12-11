@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import { boardsDir, registerBoard, unregisterBoard } from './boards'
 import { config, dashboardPort, repoRoot } from './config'
 import { streamSSE } from 'hono/streaming'
-import { CLAIMING, checkLaunch, checkReady, claim, launch, markReady, release, stop, stopServing, tmuxSessions, type Verb } from './launch'
+import { CLAIMING, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { sessionName } from './sessions'
@@ -173,34 +173,6 @@ app.post('/api/serve-stop', async (c) => {
   } catch (e) {
     return c.json({ error: message(e) }, 500)
   }
-  return c.json({ ok: true })
-})
-
-app.post('/api/release', async (c) => {
-  const n = issueNumber((await body(c)).issue)
-  const issue = getSnapshot().issues.find((i) => i.number === n)
-  // Only this dashboard's own stale claims; another dev's claim is shown, never touched.
-  if (!issue?.claimStale || !LOGIN) return c.json({ error: `#${n} is not a stale claim of yours` }, 409)
-  try {
-    await release(issue.number, LOGIN)
-  } catch (e) {
-    return c.json({ error: message(e) }, 500)
-  }
-  void pollGithub()
-  return c.json({ ok: true })
-})
-
-app.post('/api/ready', async (c) => {
-  const n = issueNumber((await body(c)).issue)
-  if (n === null) return c.json({ error: 'issue must be an issue number' }, 400)
-  const check = checkReady(getSnapshot().issues.find((i) => i.number === n), n)
-  if (!check.ok) return c.json({ error: check.reason }, 409)
-  try {
-    await markReady(n)
-  } catch (e) {
-    return c.json({ error: message(e) }, 500)
-  }
-  void pollGithub()
   return c.json({ ok: true })
 })
 

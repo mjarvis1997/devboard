@@ -44,5 +44,5 @@ describe('approach marker and status', () => {
 test("stage.test.ts builds its fixtures with the formatters, so a format change fails both", () => {
   const src = readFileSync(new URL('./stage.test.ts', import.meta.url), 'utf8')
   expect(src).not.toMatch(/'claude\/|Choose an approach|'In Progress'|'To Do'|'In Review'/)
-  for (const f of ['workBranch(', 'STATUS.']) expect(src).toContain(f)
+  expect(src).toContain('workBranch(')
 })

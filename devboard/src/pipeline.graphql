@@ -7,17 +7,10 @@ fragment IssueFields on Issue {
   state
   createdAt
   closedAt
+  updatedAt
   comments { totalCount }
   labels(first: 10) { nodes { name color } }
   assignees(first: 5) { nodes { login avatarUrl } }
-  projectItems(first: 5) {
-    nodes {
-      project { title }
-      fieldValueByName(name: "Status") {
-        ... on ProjectV2ItemFieldSingleSelectValue { name }
-      }
-    }
-  }
 }
 
 query Pipeline($owner: String!, $name: String!) {

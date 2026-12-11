@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { finished, PLAN_DONE } from './finished'
-import { deriveStage, type GhIssue } from './stage'
+import { deriveStage, type GhIssue, type LocalState } from './stage'
 import type { BoardIssue, ScoutReport, Session } from './types'
 
-function issue(over: Partial<GhIssue> = {}): BoardIssue {
-  const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: null, ...over }
-  return { ...deriveStage(base, [], { plan: null, workSession: false, workTree: false }), claimStale: false }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+
+function issue(over: Partial<GhIssue> = {}, local: Partial<LocalState> = {}): BoardIssue {
+  const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '2026-10-05T11:00:00Z', commentCount: 0, labels: [], assignees: [], ...over }
+  return { ...deriveStage(base, [], { ...NONE, ...local }), teammate: false }
 }
 
 function session(verb: string, issue: number | null, over: Partial<Session> = {}): Session {
@@ -17,18 +19,20 @@ const report = (number: number, createdAt = '2026-10-05T11:00:00Z'): ScoutReport
 
 describe('finished', () => {
   test('only idle sessions finish', () => {
-    expect(finished(session('refine', 42, { state: 'running' }), issue({ status: 'To Do' }), [])).toBe(false)
+    expect(finished(session('refine', 42, { state: 'running' }), issue({ updatedAt: '2026-10-05T13:00:00Z' }), [])).toBe(false)
   })
 
-  test('refine: once the issue left Backlog', () => {
+  test('refine: once the issue is closed or changed since the session started', () => {
     expect(finished(session('refine', 42), issue(), [])).toBe(false)
-    expect(finished(session('refine', 42), issue({ status: 'To Do' }), [])).toBe(true)
+    expect(finished(session('refine', 42), issue({ updatedAt: '2026-10-05T13:00:00Z' }), [])).toBe(true)
     expect(finished(session('refine', 42), issue({ state: 'CLOSED' }), [])).toBe(true)
   })
 
-  test('plan: once the plan is ready (In Review) or further along', () => {
-    expect(finished(session('plan', 42), issue({ status: 'In Progress' }), [])).toBe(false)
-    expect(finished(session('plan', 42), issue({ status: 'In Review' }), [])).toBe(true)
+  test('plan: once the plan is written (Plan ready) or further along', () => {
+    const plan = { steps: [{ title: 'Step 1', done: false }], approachChoice: false }
+    const planSession = { startedAt: '2026-10-05T12:00:00.000Z' }
+    expect(finished(session('plan', 42), issue({}, { planSession }), [])).toBe(false)
+    expect(finished(session('plan', 42), issue({}, { planSession, plan, planUpdatedAt: '2026-10-05T12:30:00Z' }), [])).toBe(true)
     expect(PLAN_DONE).not.toContain('todo')
   })
 

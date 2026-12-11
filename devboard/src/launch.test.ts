@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import type { Session } from './sessions'
-import { checkLaunch, checkReady, launcherEnv, serveWorktree, type LaunchContext } from './launch'
+import { checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
-import { deriveStage, type GhIssue, type GhPull } from './stage'
+import { deriveStage, type GhIssue, type GhPull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+
 function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
-  const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: 'To Do', ...over }
-  return deriveStage(base, [], { plan: hasPlan ? { steps: [], approachChoice: false } : null, workSession: false, workTree: false })
+  const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
+  return deriveStage(base, [], { ...NONE, plan: hasPlan ? { steps: [], approachChoice: false } : null })
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
@@ -31,33 +33,29 @@ describe('checkLaunch', () => {
   })
 
   test('refuses when another login has claimed it', () => {
-    const r = checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [them], status: 'In Progress' }) }))
+    const r = checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [them] }) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is claimed by them' })
   })
 
   test('allows resuming or re-planning your own claim', () => {
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ assignees: [me], status: 'In Progress' }, true) })).ok).toBe(true)
-    expect(checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [me], status: 'In Review' }, true) })).ok).toBe(true)
-  })
-
-  test('refuses In Progress with no assignee', () => {
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Progress' }, true) })).ok).toBe(false)
+    expect(checkLaunch('work', 42, ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
+    expect(checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
   })
 
   test('refuses work without a plan file on this machine, unless a work PR is open; Work on a plan ready to work is allowed', () => {
-    const r = checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }) }))
+    const r = checkLaunch('work', 42, ctx({ issue: issue({}) }))
     expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; plan it here first' })
-    const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, commentCount: 0, labels: [], assignees: [], status: 'In Review' }
+    const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [] }
     const pr = (state: GhPull['state']): GhPull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
-    const noPlan = { plan: null, workSession: false, workTree: false }
+    const noPlan = NONE
     expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan) })).ok).toBe(true)
     expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan) })).ok).toBe(false)
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ status: 'In Review' }, true) })).ok).toBe(true)
+    expect(checkLaunch('work', 42, ctx({ issue: issue({}, true) })).ok).toBe(true)
   })
 
   test('refuses a re-plan beside a live work session, and work beside a plan session that is not idle', () => {
     const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: 42, state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
-    const ready = issue({ assignees: [me], status: 'In Review' }, true)
+    const ready = issue({ assignees: [me] }, true)
     expect(checkLaunch('plan', 42, ctx({ issue: ready, sessions: [session('work', 'starting')] }))).toMatchObject({ ok: false, reason: "af-work-42 is running on #42's plan; stop it or let it finish first" })
     expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)
     expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'idle')] })).ok).toBe(true)
@@ -69,7 +67,7 @@ describe('checkLaunch', () => {
   })
 
   test('serve needs no claim, and asks to confirm replacing another issue\'s stack', () => {
-    const claimed = issue({ assignees: [them], status: 'In Progress' })
+    const claimed = issue({ assignees: [them] })
     expect(checkLaunch('serve', 42, ctx({ issue: claimed, login: null })).ok).toBe(true)
     expect(checkLaunch('serve', 42, ctx({ servingIssue: 42 })).ok).toBe(true)
     expect(checkLaunch('serve', 42, ctx({ servingIssue: 7 }))).toMatchObject({ ok: false, confirm: true })
@@ -84,15 +82,14 @@ describe('checkLaunch', () => {
 describe('checkLaunch: refine, promote, scout', () => {
   const report = { number: 51, title: 'Scout: code', url: 'u', createdAt: '', commentCount: 1 }
 
-  test('refine a Backlog or To Do issue, claim rules as for plan', () => {
-    expect(checkLaunch('refine', 42, ctx({ issue: issue({ status: null }) })).ok).toBe(true)
+  test('refine a To Do issue, claim rules as for plan', () => {
     expect(checkLaunch('refine', 42, ctx()).ok).toBe(true)
     expect(checkLaunch('refine', 42, ctx({ issue: issue({ assignees: [them] }) }))).toMatchObject({ ok: false, reason: '#42 is claimed by them' })
     expect(checkLaunch('refine', 42, ctx({ login: null })).ok).toBe(false)
   })
 
   test('refuses refining an issue past To Do', () => {
-    const r = checkLaunch('refine', 42, ctx({ issue: issue({ status: 'In Review' }, true) }))
+    const r = checkLaunch('refine', 42, ctx({ issue: issue({}, true) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is past refining (plan_review)' })
   })
 
@@ -106,18 +103,6 @@ describe('checkLaunch: refine, promote, scout', () => {
     expect(checkLaunch('scout', null, ctx({ issue: undefined, login: null })).ok).toBe(true)
     expect(checkLaunch('scout', null, ctx({ tmuxNames: ['af-scout'] }))).toMatchObject({ ok: false, reason: 'af-scout is already running' })
     expect(checkLaunch('plan', null, ctx()).ok).toBe(false)
-  })
-})
-
-describe('checkReady', () => {
-  test('a Backlog issue can be marked ready', () => {
-    expect(checkReady(issue({ status: null }), 42)).toEqual({ ok: true })
-  })
-
-  test('refuses anything not in Backlog', () => {
-    expect(checkReady(issue(), 42)).toEqual({ ok: false, reason: '#42 is not in Backlog' })
-    expect(checkReady(issue({ status: null }, true), 42).ok).toBe(false)
-    expect(checkReady(undefined, 42).ok).toBe(false)
   })
 })
 

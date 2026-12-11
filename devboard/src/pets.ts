@@ -54,8 +54,8 @@ export function catLook(issue: number): Look {
 
 export type Zone = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'desk'
 
+// Teammates' open issues nap in the `backlog` zone whatever their stage (docs/devboard.md, Cat room).
 export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
-  backlog: 'backlog',
   todo: 'bed',
   planning: 'map',
   plan_review: 'door',
@@ -124,8 +124,6 @@ export interface Cat {
   need: Need | null
   // Set when a session is starting or running for the issue; a need still wins in the card.
   active: string | null
-  // Your claim on the issue has no live session left (docs/devboard.md, Launching, claims, and release).
-  stale: boolean
   target: Target | null
   // True when the cat's need belongs to another dev.
   teammate: boolean
@@ -172,7 +170,6 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
       look: catLook(n),
       need: need?.need ?? null,
       active: activeVerb(sessions),
-      stale: issue?.claimStale ?? false,
       target: clickTarget(issue, need, issueUrl(n)),
       teammate,
     }
@@ -197,12 +194,12 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
   const grooming = refining(board.sessions)
   const sorted = [...board.issues].sort((a, b) => a.number - b.number)
   for (const i of sorted) {
-    const zone = (i.stage === 'backlog' || i.stage === 'todo') && grooming.has(i.number) ? 'mirror' : ZONE_FOR_STAGE[i.stage]
+    const zone = i.teammate ? 'backlog' : i.stage === 'todo' && grooming.has(i.number) ? 'mirror' : ZONE_FOR_STAGE[i.stage]
     if (zone && !placed.has(i.number)) zones[zone].push(cat(i.number))
   }
   const basket = board.issues
     .filter((i) => i.stage === 'done' && !placed.has(i.number))
-    .map((i): Cat => ({ issue: i.number, title: i.title, url: i.url, look: catLook(i.number), need: null, active: null, stale: false, target: { kind: 'issue', url: i.url }, teammate: false }))
+    .map((i): Cat => ({ issue: i.number, title: i.title, url: i.url, look: catLook(i.number), need: null, active: null, target: { kind: 'issue', url: i.url }, teammate: false }))
 
   return { zones, post: { holder, queue }, tree, basket }
 }

@@ -22,9 +22,9 @@ export function finished(s: Session, issue: BoardIssue | undefined, reports: Sco
       return !!issue && PLAN_DONE.includes(issue.stage)
     case 'work':
       return !!issue && WORK_DONE.includes(issue.stage)
-    // Refined to To Do, split or closed, or already further along.
+    // Closed (split or not planned), or the issue changed since the session started (body rewritten or questions asked).
     case 'refine':
-      return !!issue && issue.stage !== 'backlog'
+      return !!issue && (issue.stage === 'done' || Date.parse(issue.updatedAt) > Date.parse(s.startedAt))
     // Promote closes its report, which then leaves the open list.
     case 'promote':
       return !reports.some((r) => r.number === s.issue)

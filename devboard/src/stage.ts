@@ -1,9 +1,8 @@
-// Derives each issue's pipeline stage from its claude/* work PR, project Status, and local plan file, read through traces.ts.
-// The rules are the stage table in docs/devboard.md.
-import { parseWorkBranch, STATUS } from './traces'
+// Derives each issue's pipeline stage from its claude/* work PR, open/closed state, and this machine's sessions and plan
+// file, read through traces.ts. The rules are the stage table in docs/devboard.md.
+import { parseWorkBranch } from './traces'
 
 export type Stage =
-  | 'backlog'
   | 'todo'
   | 'planning'
   | 'plan_review'
@@ -21,8 +20,7 @@ export interface GhIssue {
   commentCount: number
   labels: { name: string; color: string }[]
   assignees: { login: string; avatarUrl: string }[]
-  // The configured project's Status, or null when the issue is not on the project.
-  status: string | null
+  updatedAt: string
 }
 
 export interface GhPull {
@@ -61,6 +59,10 @@ export interface LocalState {
   workSession: boolean
   // Whether the checkout has the issue's work worktree, which a work session started outside devboard leaves too.
   workTree: boolean
+  // A live plan session on the issue.
+  planSession: { startedAt: string } | null
+  // The plan file's mtime, null without one.
+  planUpdatedAt: string | null
 }
 
 export interface PipelineIssue {
@@ -69,7 +71,7 @@ export interface PipelineIssue {
   url: string
   labels: GhIssue['labels']
   assignees: GhIssue['assignees']
-  status: string | null
+  updatedAt: string
   stage: Stage
   waitingOnHuman: boolean
   needsApproachChoice: boolean
@@ -113,11 +115,13 @@ function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage 
   if (issue.state === 'CLOSED') return 'done'
   if (work?.state === 'MERGED') return 'done'
   if (work?.state === 'OPEN') return work.isDraft ? 'working' : 'work_review'
-  // In Progress is a plan or a work session; a live work session, its worktree, or a ticked step says which.
-  if (issue.status === STATUS.inProgress) return local.workSession || local.workTree || local.plan?.steps.some((s) => s.done) ? 'working' : 'planning'
-  if (issue.status === STATUS.inReview || local.plan) return 'plan_review'
-  if (issue.status === STATUS.todo) return 'todo'
-  return 'backlog'
+  // Working signals come first, so an idle plan session left open beside a work session doesn't pull the card back.
+  if (local.workSession || local.workTree || local.plan?.steps.some((s) => s.done)) return 'working'
+  // Planning ends once the plan is written, not when its session ends.
+  const plan = local.planSession
+  if (plan && (local.planUpdatedAt === null || Date.parse(local.planUpdatedAt) < Date.parse(plan.startedAt))) return 'planning'
+  if (local.plan) return 'plan_review'
+  return 'todo'
 }
 
 function ref(pr: GhPull | null): PrRef | null {
@@ -134,7 +138,7 @@ export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState): P
     url: issue.url,
     labels: issue.labels,
     assignees: issue.assignees,
-    status: issue.status,
+    updatedAt: issue.updatedAt,
     stage,
     waitingOnHuman: stage === 'plan_review' || stage === 'work_review',
     needsApproachChoice: stage === 'plan_review' && !!local.plan?.approachChoice,
@@ -157,6 +161,11 @@ export function keepRecentDone(issues: PipelineIssue[], limit: number): Pipeline
     .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
     .slice(0, limit)
   return [...issues.filter((i) => i.stage !== 'done'), ...done]
+}
+
+// An issue is on the board once it is closed or assigned to someone.
+export function onBoard(issue: GhIssue): boolean {
+  return issue.state === 'CLOSED' || issue.assignees.length > 0
 }
 
 // Scout reports are kept out of the pipeline: open ones are listed on their own, closed ones dropped.

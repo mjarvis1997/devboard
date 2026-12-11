@@ -10,9 +10,9 @@ import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
-import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
-import { STATUS, workWorktree } from './traces'
-import type { BoardRef, RateLimit, Snapshot, Stations } from './types'
+import { deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
+import { workWorktree } from './traces'
+import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './types'
 
 // Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
 const GITHUB_POLL_MS = 60_000
@@ -42,25 +42,24 @@ let snapshot: Snapshot = build()
 let lastKey = ''
 const listeners = new Set<(s: Snapshot) => void>()
 
-// In Progress, claimed by this dashboard's dev, and no live session of ours on it.
-export function isClaimStale(issue: PipelineIssue, login: string | null, live: Session[]): boolean {
-  return (
-    login !== null &&
-    issue.status === STATUS.inProgress &&
-    issue.claimedBy.includes(login) &&
-    !live.some((s) => s.issue === issue.number)
-  )
+// An open issue none of whose assignees is this dashboard's dev; with the login unknown, every assigned issue is ours.
+export function isTeammate(issue: PipelineIssue, login: string | null): boolean {
+  return login !== null && issue.stage !== 'done' && !issue.claimedBy.includes(login)
 }
 
-// Each issue's stage, from the last poll plus this machine's plan files and live work sessions.
+// Each on-board issue's stage, from the last poll plus this machine's plan files and live sessions.
 function pipelineIssues(live: Session[]): PipelineIssue[] {
-  const issues = pipeline.issues.map((i) =>
-    deriveStage(i, pipeline.prs, {
-      plan: readPlan(PLANS_DIR, i.number)?.summary ?? null,
+  const issues = pipeline.issues.filter(onBoard).map((i) => {
+    const plan = readPlan(PLANS_DIR, i.number)
+    const planSession = live.find((s) => s.verb === 'plan' && s.issue === i.number)
+    return deriveStage(i, pipeline.prs, {
+      plan: plan?.summary ?? null,
+      planUpdatedAt: plan?.updatedAt ?? null,
+      planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === i.number),
       workTree: existsSync(join(repoRoot(), workWorktree(i.number))),
-    }),
-  )
+    })
+  })
   return keepRecentDone(issues, RECENT_DONE)
 }
 
@@ -72,7 +71,7 @@ function build(): Snapshot {
     fetchedAt: pipeline.fetchedAt,
     rateLimit: pipeline.rateLimit,
     login: LOGIN,
-    issues: pipelineIssues(live).map((i) => ({ ...i, claimStale: isClaimStale(i, LOGIN, live) })),
+    issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
     scoutReports: pipeline.scoutReports,
     sessions: registry.list(),
     sessionPrefix: config().sessionPrefix,
