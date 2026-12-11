@@ -15,12 +15,12 @@ Reply with exactly this block and nothing else. Do not call any tools.
 /devboard:serve  <issue|branch|stop>  run a branch on the dev servers (localhost + tailnet)
 /devboard:scout  code [<focus>]       report up to 5 evidence-backed findings in a scout issue
 /devboard:scout  promote <report>     file the findings you picked into Backlog
-/devboard:setup                       set this repo up for the workflow (board, bot, rulesets, docs, CLAUDE.md)
+/devboard:setup                       set this repo up for the workflow (board, config, rulesets, docs)
 
 devboard start                        dashboard: pipeline, sessions, locks; launches the skills
 devboard rc  (_rc)                    Claude Code as your profile with Remote Control; starts the board first
 devboard doctor                       check this laptop and repo are set up, with fixes
 
 flow: issue → refine N → plan N → read plan, click Work → work N → serve N → merge work PR
-docs: the devboard plugin's docs/workflow.md, and this repo's CLAUDE.md "Ticket workflow"
+docs: the devboard plugin's docs/workflow.md, and this repo's settings (devboard config workflow, else CLAUDE.md "Ticket workflow")
 ```

@@ -7,7 +7,7 @@ description: Question the user about an under-specified GitHub issue until its p
 
 `/devboard:refine <issue-number>`
 
-Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md); repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 Needs no worktree, branch, or checkout changes: it reads code and edits GitHub only.
 

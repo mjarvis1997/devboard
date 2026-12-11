@@ -12,7 +12,7 @@ Claude takes a GitHub issue from filed to "PR ready for review" in two stages, p
 
 The skills are invoked as `/devboard:<skill>`, except the planning skill, which is named `p` and typed `/p` (its qualified name is `/devboard:p`); the name `plan` would lose to Claude Code's built-in `/plan` (plan mode). A bare `/<skill>` reaches the plugin unless something else already has the name, such as a repo's own skill, so the docs and skills write the others qualified, and devboard's launcher always sends qualified names.
 
-Everything particular to one repo (worktree setup, how to verify, commit areas, how to run a branch) lives in the **Ticket workflow** section of that repo's `CLAUDE.md`; [repo-setup.md](./repo-setup.md) lists the keys and how to install the plugin, and [`/devboard:setup`](../skills/setup/SKILL.md) does that setup in a new repo.
+Everything particular to one repo (worktree setup, how to verify, commit areas, how to run a branch) lives in the `workflow` object of that repo's `devboard.json`, committed or per-user, which the skills read with `devboard config workflow`; a repo without one keeps it in the **Ticket workflow** section of its `CLAUDE.md`, which the skills read instead. [repo-setup.md](./repo-setup.md#3-the-workflow-settings) lists the keys and how to install the plugin, and [`/devboard:setup`](../skills/setup/SKILL.md) does that setup in a new repo.
 
 `plan` and `work` also run without a ticket: `/p` alone writes a plan file to the same per-user plan folder (`devboard plan dir`), and `/devboard:work <plan file>` works it in the current checkout. Giving them an issue number is what switches on the board, the worktree, the branch, and the PR flow below.
 
@@ -60,7 +60,7 @@ It runs on its own, without asking first, wherever a look-and-feel question is o
 
 ## Commit messages
 
-Every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`, so `git log` shows which part of the repo it touched. The areas and how to derive them from the staged paths are the repo's **Commit areas**; without that key the subject is `#<issue>: <blurb>`. `/devboard:no-plan` uses `(<area>) <blurb>`, with no issue.
+By default every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`, so `git log` shows which part of the repo it touched. The areas and how to derive them from the staged paths are the repo's **Commit areas**; without that key the subject is `#<issue>: <blurb>`. `/devboard:no-plan` uses `(<area>) <blurb>`, with no issue. A repo whose **Commit format** (`workflow.commitFormat`) states another rule uses that rule instead; its default, which `devboard init` writes, is this convention.
 
 Examples:
 

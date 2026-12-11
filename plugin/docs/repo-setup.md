@@ -36,44 +36,60 @@ The ticket flows write their GitHub traces (tracker moments, branch names) throu
 
 Each dev, once per laptop: add `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc`. Then write a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) with the token your sessions run with ([section 4](#4-give-your-sessions-an-account)). That gives `_rc` (a session as your profile, with this repo's board started first), `_devboard`, `_check`, and `_reset` in every repo, so a repo needs no launcher script or aliases of its own. Then run `devboard doctor` in the repo to see what is left.
 
-Add a `devboard.json` at the repo root with at least `project`, the GitHub project the tracker's `move` actions write to ([devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#configuration)). A `tracker` key maps the workflow's moments to actions on the board and issue; without it the skills write nothing to the board. `/devboard:setup` offers the standard mapping, which keeps a Status column in step ([Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)). Give it a `sessionPrefix` and a `port` that no other repo on the laptop uses (for example `app`/4300 and `shop`/4301), so tmux sessions and boards don't collide. It holds nothing about tokens or accounts. The app's own ports, its compose project, and its lock dir must be unique per repo too.
+Give the repo a `devboard.json` with at least `project`, the GitHub project the tracker's `move` actions write to ([devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#configuration)). A `tracker` key maps the workflow's moments to actions on the board and issue; without it the skills write nothing to the board. `/devboard:setup` offers the standard mapping, which keeps a Status column in step ([Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)). Give it a `sessionPrefix` and a `port` that no other repo on the laptop uses (for example `app`/4300 and `shop`/4301), so tmux sessions and boards don't collide. It holds nothing about tokens or accounts.
+
+The file is either committed or per-user ([Configuration](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#configuration)). Use the **per-user** file, `~/.devboard/repos/<owner>/<repo>/devboard.json`, for a repo where only you use devboard: nothing is committed, so the team never sees it, and every clone and worktree of the repo reads it. Use the **committed** file, `devboard.json` at the repo root, when the team shares devboard and should share one config. When both exist the committed one wins. `devboard init --project <board title>` writes the per-user file (`--committed` writes the other) with every key at its default, `devboard config set <key> <value>` changes one key, and `devboard config` prints the file in use and the whole config. `/devboard:setup` uses these commands, and asks which of the two you want.
+
+The app's own ports, its compose project, and its lock dir must be unique per repo too.
 
 `/devboard:serve` also needs a `stations.servers` entry with `up`, `down`, and `appPort`. Without one it replies that the repo has nothing to serve. `up` and `down` are usually `bin/dev/dev-stack.sh up` and `down`, from the plugin's [`templates/dev-stack.sh`](../templates/dev-stack.sh): you edit only its settings block (state dir, ports, processes, shared services), and it writes the `servers.lock` devboard reads. Have the frontend dev server listen on all interfaces and allow `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch can be opened from a phone.
 
 With the standard tracker mapping the board needs its Status names ([Project board](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#project-board)). A human admin creates the board (the owner, for a user-owned repo) and, if someone else runs setup, such as the machine account, adds them to it with at least the **Write** role. `/devboard:setup` then links the repo, renames or adds the Status options without losing any item's Status (only with the standard mapping), and sets `devboard.json`'s `project` to the board's exact title.
 
-## 3. Add a Ticket workflow section to CLAUDE.md
+## 3. The workflow settings
 
-The skills read repo specifics from a `## Ticket workflow` section of the repo's `CLAUDE.md`, one bullet per key. Every key is optional; the list says what the skills do when it is missing.
+The skills read repo specifics from the `workflow` object in the repo's [`devboard.json`](#2-install-devboard). They run `devboard config workflow` once and use its keys. When that exits 1, because the config has no `workflow` object or has `"workflow": null` (or there is no config), they read the older format instead: a `## Ticket workflow` section of the repo's `CLAUDE.md`, one bullet per key, named in the table's first column. A repo set up that way keeps working unchanged.
 
-| Key | What it holds | When missing |
-| --- | --- | --- |
-| **Worktree setup** | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `bin/dev/worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
-| **Verify** | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills follow whatever else `CLAUDE.md` says about testing, and ask once if it says nothing. |
-| **Commit areas** | The `<area>` list for commit subjects and how to derive it from the staged paths. | Subjects drop the area: `#<issue>: <blurb>`. |
-| **Try it** | The commands for running a branch on the laptop, shown in the work PR's final comment. | The **Try it** section names only `/devboard:serve`. |
-| **Docs** | Where the docs map lives, for grounding issues, plans, and scout findings in the docs. Normally the [OKF](./okf.md) bundle's `docs/index.md`. | The skills use `docs/index.md` if it exists, else look for a README and a `docs/` folder. |
-| **Scale** | Team and user size, which sets how hard issue, refine, and scout bias toward small. | Assume a small team and bias toward the smallest change. |
-| **Serve notes** | For `/devboard:serve`: example pages to link, how to find a record id, and warnings to give, such as a schema the servers push to a shared database. | Link the app's root unless the page is obvious from the change. |
+Every key is a string and optional: `""` or a missing key means not set, and the table says what the skills do then. The skills name the keys in bold (**Verify**, **Worktree setup**…), as the table's first column does.
 
-Keep each value to the facts and link the repo's docs rather than repeating them.
+| Key (in `CLAUDE.md`) | `workflow` key | What it holds | When missing |
+| --- | --- | --- | --- |
+| **Worktree setup** | `worktreeSetup` | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `bin/dev/worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
+| **Verify** | `verify` | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills follow whatever else `CLAUDE.md` says about testing, and ask once if it says nothing. |
+| **Commit areas** | `commitAreas` | The `<area>` list for commit subjects and how to derive it from the staged paths. | Subjects drop the area: `#<issue>: <blurb>`. |
+| **Commit format** | `commitFormat` | The rule for a commit subject, in words. | The [Commit messages](./workflow.md#commit-messages) convention, which is also the default `devboard init` writes. |
+| **Try it** | `tryIt` | The commands for running a branch on the laptop, shown in the work PR's final comment. | The **Try it** section names only `/devboard:serve`. |
+| **Docs** | `docs` | Where the docs map lives, for grounding issues, plans, and scout findings in the docs. Normally the [OKF](./okf.md) bundle's `docs/index.md`. | The skills use `docs/index.md` if it exists, else look for a README and a `docs/` folder. |
+| **Scale** | `scale` | Team and user size, which sets how hard issue, refine, and scout bias toward small. | Assume a small team and bias toward the smallest change. |
+| **Serve notes** | `serveNotes` | For `/devboard:serve`: example pages to link, how to find a record id, and warnings to give, such as a schema the servers push to a shared database. | Link the app's root unless the page is obvious from the change. |
+
+Keep each value to the facts and link the repo's docs rather than repeating them. Set one with `devboard config set workflow.<key> "<value>"`.
 
 ### Example
 
-An example section:
+An example `workflow` object:
+
+```json
+"workflow": {
+  "worktreeSetup": "bin/dev/worktree-setup.sh; it fails when the main checkout has no .env, so stop and report then.",
+  "verify": "bun run test and bun run typecheck in the package the change touches. After a schema change, run bun run db:generate, and say in the PR body that the reviewer's backend applies it to the shared dev database on its next start.",
+  "commitAreas": "docs/dev/claude-ticket-workflow.md#commit-messages",
+  "commitFormat": "`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.",
+  "tryIt": "_check claude/<issue>-<slug>, then bun run dev; add bun install after a dependency change.",
+  "docs": "the OKF bundle, docs/index.md",
+  "scale": "about 20 users and 2 developers; bias hard toward the smallest change.",
+  "serveNotes": "pages are under /items and /items/$itemId; for a route that needs an id, use one already known from the conversation, the PR, or the user, else link the list page and say how to reach it; never query the dev database for ids."
+}
+```
+
+The same settings in the older `CLAUDE.md` format, which the skills still read when the config has no `workflow`:
 
 ```markdown
 ## Ticket workflow
 
-Repo settings for the `devboard` plugin's skills ([repo-setup.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/repo-setup.md)).
-
 - **Worktree setup**: `bin/dev/worktree-setup.sh`; it fails when the main checkout has no `.env`, so stop and report then.
-- **Verify**: `bun run test` and `bun run typecheck` in the package the change touches. After a schema change, run `bun run db:generate`, and say in the PR body that the reviewer's backend applies it to the shared dev database on its next start.
+- **Verify**: `bun run test` and `bun run typecheck` in the package the change touches.
 - **Commit areas**: [Commit messages](./docs/dev/claude-ticket-workflow.md#commit-messages).
-- **Try it**: `_check claude/<issue>-<slug>`, then `bun run dev`; add `bun install` after a dependency change.
-- **Docs**: the OKF bundle, [docs/index.md](./docs/index.md).
-- **Scale**: about 20 users and 2 developers; bias hard toward the smallest change.
-- **Serve notes**: pages are under `/items` and `/items/$itemId`; for a route that needs an id, use one already known from the conversation, the PR, or the user, else link the list page and say how to reach it; never query the dev database for ids.
 ```
 
 ## 4. Give your sessions an account

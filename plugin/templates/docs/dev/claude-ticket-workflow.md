@@ -8,11 +8,11 @@ tags: [dev, claude, workflow]
 
 # Claude ticket workflow
 
-The skills (issue, refine, plan, work, no-plan, serve, scout) and devboard's hooks come from the `devboard` plugin, which comes with devboard ([repo-setup.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). Its [workflow.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/workflow.md) covers the lifecycle, board Status, launching, and guardrails. The repo settings the skills read are in the **Ticket workflow** section of [CLAUDE.md](../../CLAUDE.md). Sessions run as the account in each developer's devboard profile ([Claude + GitHub](/dev/claude-github.md)), and serving uses the [background dev stack](/guides/dev-stack.md).
+The skills (issue, refine, plan, work, no-plan, serve, scout) and devboard's hooks come from the `devboard` plugin, which comes with devboard ([repo-setup.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). Its [workflow.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/workflow.md) covers the lifecycle, board Status, launching, and guardrails. The repo settings the skills read are the `workflow` keys of the repo's devboard config: `devboard config workflow` prints them, and `devboard config set workflow.<key> "<value>"` changes one ([repo-setup.md](https://github.com/mjarvis1997/devboard/blob/main/plugin/docs/repo-setup.md#3-the-workflow-settings)). Sessions run as the account in each developer's devboard profile ([Claude + GitHub](/dev/claude-github.md)), and serving uses the [background dev stack](/guides/dev-stack.md).
 
 # Commit messages
 
-Every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`.
+Every commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`, the default `workflow.commitFormat`.
 
 Areas:
 

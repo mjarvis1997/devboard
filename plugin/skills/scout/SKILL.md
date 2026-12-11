@@ -7,7 +7,7 @@ description: Audit the repo for meaningful new work and propose at most five evi
 
 `/devboard:scout code [<category> | "<focus>"] [<area>]` · `/devboard:scout promote <report>`
 
-Scouting proposes grounded findings, not ideas: each one has concrete evidence and a concrete cost, and a human decides what becomes an issue. Background, the finding bar, and the kill criterion are in [scout.md](${CLAUDE_PLUGIN_ROOT}/docs/scout.md). Repo specifics (the docs map, **Scale**) come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+Scouting proposes grounded findings, not ideas: each one has concrete evidence and a concrete cost, and a human decides what becomes an issue. Background, the finding bar, and the kill criterion are in [scout.md](${CLAUDE_PLUGIN_ROOT}/docs/scout.md). Repo specifics (the docs map, **Scale**) come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 Needs no worktree, branch, or checkout changes: it reads `origin/main` and edits GitHub only. Run `git fetch origin main` first.
 
