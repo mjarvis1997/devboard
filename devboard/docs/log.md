@@ -1,7 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
-* **Doctor**: the output is split into **Required** and **Optional** sections, and doctor exits 1 only when a Required check fails (or a configured server script is missing). The OKF bundle (either config location), the `main` ruleset, the servers station, and a new test-DB line are Optional: ✓ or a `·` info line with a `to add:` hint, in [devboard](/devboard.md#doctor).
+* **Doctor**: the output is split into **Required** and **Optional** sections, and doctor exits 1 only when a Required check fails (or a configured server script is missing). The OKF bundle (either config location), the `main` ruleset, the servers station, a new test-DB line, and new bot-branches ruleset and delete-branch-on-merge lines are Optional: ✓ or a `·` info line with a `to add:` hint, in [devboard](/devboard.md#doctor).
 * **Doctor**: with a per-user config and no OKF docs bundle, the bundle check is skipped (`optional with a per-user config`) instead of failing; a committed config still fails without one, in [devboard](/devboard.md#doctor).
 * **Session hooks**: the plugin's `hooks.json` has a second `SessionStart` hook that prints the plugin's session rules into the session's context, in [devboard](/devboard.md#session-hooks).
 * **Scout removed**: the page's Scout control and Scout reports section, `scoutReports` in the snapshot, the `scout` and `promote` launch verbs, and issue-less sessions are gone; `scout`-labelled issues show as ordinary issues, hooks without an issue are ignored, and `doctor` no longer checks the `scout` label, in [devboard](/devboard.md#the-page), [Launching sessions](/devboard.md#launching-sessions), and [doctor](/devboard.md#doctor).

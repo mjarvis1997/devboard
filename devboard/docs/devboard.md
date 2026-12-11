@@ -190,7 +190,9 @@ Optional:
 - `dev servers`: each script of the servers station present (a configured script that is missing fails), or `·` with how to add the station;
 - `test DB`: the test-DB station's `lockDir`, or `·` with the `devboard config set stations.testDb` command;
 - `OKF docs bundle`: an [OKF](../../plugin/docs/okf.md) bundle at `docs/index.md`, for either config location;
-- `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-setup.md](../../plugin/docs/repo-setup.md#5-github-repo-settings)).
+- `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-setup.md](../../plugin/docs/repo-setup.md#5-github-repo-settings));
+- `bot-branches ruleset`: a branch outside the `branchPrefix` (doctor asks GitHub which rules apply to `devboard-doctor-probe`, which needs only Write) has a `creation` or `update` rule, or `·` naming the template. It does not check that the ruleset lets the prefix through;
+- `delete branch on merge`: the repo setting is on, or `·` with the `gh api --method PATCH` command a repo admin runs (also when the setting can't be read).
 
 A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([repo-setup.md](../../plugin/docs/repo-setup.md#what-setup-writes-by-config-location)).
 

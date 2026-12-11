@@ -22,8 +22,9 @@ const USER_FILES: Record<string, string> = {
 const OPTIONS = ['Backlog', 'To Do', 'In Progress', 'In Review'].map((name, i) => ({ id: String(i), name, color: 'GRAY', description: '' }))
 const GH: Record<string, string> = {
   'api user': 'bot\n',
-  'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE' }),
+  'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', deleteBranchOnMerge: true }),
   'api repos/o/r/rules/branches/main': JSON.stringify([{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }]),
+  'api repos/o/r/rules/branches/devboard-doctor-probe': JSON.stringify([{ type: 'update' }]),
   'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
   'api graphql': JSON.stringify({ data: { node: { viewerCanUpdate: true, repositories: { nodes: [{ nameWithOwner: 'o/r' }] }, field: { options: OPTIONS } } } }),
 }
@@ -76,6 +77,21 @@ describe('doctor', () => {
     const d = deps({ gh: { 'api repos/o/r/rules/branches/main': '[]' } })
     expect((await doctor(c, d)).find((r) => r.name === 'main ruleset')).toMatchObject({ status: 'info', group: 'optional' })
     expect(await failing(d)).toEqual([])
+  })
+
+  test('the bot-branches ruleset and delete-branch-on-merge are optional lines', async () => {
+    const line = async (name: string, gh: Record<string, string | null>) => {
+      const d = deps({ gh })
+      expect(await failing(d)).toEqual([])
+      return (await doctor(c, d)).find((r) => r.name === name)
+    }
+    expect(await line('bot-branches ruleset', {})).toMatchObject({ status: 'ok', group: 'optional', detail: 'only claude/* branches writable' })
+    expect(await line('bot-branches ruleset', { 'api repos/o/r/rules/branches/devboard-doctor-probe': '[]' })).toMatchObject({ status: 'info', group: 'optional' })
+    expect(await line('bot-branches ruleset', { 'api repos/o/r/rules/branches/devboard-doctor-probe': null })).toMatchObject({ status: 'info', group: 'optional' })
+    expect(await line('delete branch on merge', {})).toMatchObject({ status: 'ok', group: 'optional' })
+    const repo = (extra: object) => ({ 'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', ...extra }) })
+    expect(await line('delete branch on merge', repo({ deleteBranchOnMerge: false }))).toMatchObject({ status: 'info', detail: 'off', hint: 'gh api --method PATCH repos/o/r -F delete_branch_on_merge=true (a repo admin)' })
+    expect(await line('delete branch on merge', repo({}))).toMatchObject({ status: 'info', detail: 'could not read the setting' })
   })
 
   test('no servers station and no test DB give two info lines and no failure', async () => {
@@ -158,6 +174,7 @@ describe('doctor', () => {
     expect(results.filter((r) => r.status === 'fail')).toEqual([])
     expect(results.filter((r) => r.group === 'required').at(-1)).toMatchObject({ name: 'GitHub checks', status: 'skip' })
     expect(results.filter((r) => r.group === 'optional').map((r) => r.name)).toEqual(['servers: bin/dev/dev-stack.sh', 'test DB', 'OKF docs bundle'])
+    expect((await doctor(c, deps())).filter((r) => r.group === 'optional').map((r) => r.name)).toEqual(['servers: bin/dev/dev-stack.sh', 'test DB', 'OKF docs bundle', 'main ruleset', 'bot-branches ruleset', 'delete branch on merge'])
   })
 
   test('the config line names the file, and the keys it does not state', async () => {
