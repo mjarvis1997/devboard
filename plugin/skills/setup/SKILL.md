@@ -43,7 +43,6 @@ The standard mapping:
   "filed": [{ "move": { "field": "Status", "option": "Backlog" } }],
   "refined": [{ "move": { "field": "Status", "option": "To Do" } }],
   "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
-  "plan-ready": [{ "move": { "field": "Status", "option": "In Review" } }],
   "work-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
   "work-ready": [{ "move": { "field": "Status", "option": "In Review" } }]
 }

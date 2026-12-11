@@ -257,7 +257,7 @@ Each action is an object with one key:
 
 Unknown moments, unknown action keys, and empty strings are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
 
-The standard mapping, which `/devboard:setup` offers and this repo uses, keeps a GitHub board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `plan-ready` and `work-ready` → `In Review`, each a `move` on `Status`.
+The standard mapping, which `/devboard:setup` offers and this repo uses, keeps a GitHub board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `work-ready` → `In Review`, each a `move` on `Status`. `plan-ready` has no action, so the issue stays `In Progress` while its plan waits for approval: `In Review` means finished work that waits for review, as on an agile board.
 
 ### Project board
 
