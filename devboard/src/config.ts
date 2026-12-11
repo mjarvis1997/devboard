@@ -1,8 +1,11 @@
-// The per-repo devboard.json: every repo-specific value devboard uses. Shape and defaults: docs/devboard.md#configuration.
+// The repo's devboard.json, committed or per-user: every repo-specific value devboard uses. Shape and defaults: docs/devboard.md#configuration.
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { parseTracker, type Tracker } from './tracker'
+import { githubRepo } from './access'
+import { devboardHome } from './home'
+import { MOMENTS, parseTracker, type Tracker } from './tracker'
 
 export interface TestDbStation {
   lockDir: string
@@ -17,6 +20,18 @@ export interface ServersStation {
   serveWorktreePrefix: string
 }
 
+// The repo's ticket-workflow settings for the skills; "" is not set. See plugin/docs/repo-setup.md#3-the-workflow-settings.
+export interface Workflow {
+  worktreeSetup: string
+  verify: string
+  commitAreas: string
+  commitFormat: string
+  tryIt: string
+  docs: string
+  scale: string
+  serveNotes: string
+}
+
 export interface Config {
   project: string
   sessionPrefix: string
@@ -26,10 +41,35 @@ export interface Config {
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
   // Moment → actions for `devboard track`; a moment not in it runs nothing.
   tracker: Tracker
+  // null when the file has no workflow object: the skills then read CLAUDE.md's ## Ticket workflow.
+  workflow: Workflow | null
 }
 
 export const CONFIG_FILE = 'devboard.json'
 export const DEFAULT_PORT = 4300
+export const DEFAULT_COMMIT_FORMAT = '`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.'
+
+const WORKFLOW_KEYS = ['worktreeSetup', 'verify', 'commitAreas', 'commitFormat', 'tryIt', 'docs', 'scale', 'serveNotes'] as const
+const SERVERS_KEYS = ['lockDir', 'up', 'down', 'appPort', 'serveWorktreePrefix']
+
+// Every dotted key this version knows, for config set and doctor's not-stated list. A function: tracker.ts imports this module.
+export function configKeys(): string[] {
+  return [
+    'project',
+    'sessionPrefix',
+    'claudeArgs',
+    'port',
+    'stations',
+    'stations.testDb',
+    'stations.testDb.lockDir',
+    'stations.servers',
+    ...SERVERS_KEYS.map((k) => `stations.servers.${k}`),
+    'tracker',
+    ...MOMENTS.map((m) => `tracker.${m}`),
+    'workflow',
+    ...WORKFLOW_KEYS.map((k) => `workflow.${k}`),
+  ]
+}
 
 export class ConfigError extends Error {}
 
@@ -42,80 +82,93 @@ function isObj(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-function only(o: Obj, at: string, keys: string[]) {
-  for (const k of Object.keys(o)) if (!keys.includes(k)) throw new ConfigError(`${CONFIG_FILE}: unknown key ${at}${k}`)
+function only(o: Obj, at: string, keys: readonly string[], label: string) {
+  for (const k of Object.keys(o)) if (!keys.includes(k)) throw new ConfigError(`${label}: unknown key ${at}${k}`)
 }
 
 function isPort(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 65535
 }
 
-function str(o: Obj, key: string, at: string, fallback?: string | null): string | null {
+function str(o: Obj, key: string, at: string, label: string, fallback?: string | null): string | null {
   const v = o[key]
   if (v === undefined && fallback !== undefined) return fallback
-  if (typeof v !== 'string' || v === '') throw new ConfigError(`${CONFIG_FILE}: ${at}${key} must be a non-empty string`)
+  if (typeof v !== 'string' || v === '') throw new ConfigError(`${label}: ${at}${key} must be a non-empty string`)
   return v
 }
 
 // `${VAR}` from the environment; TMPDIR falls back to /tmp, anything else unset is an error.
-export function expand(value: string, env: Record<string, string | undefined>, key: string): string {
+export function expand(value: string, env: Record<string, string | undefined>, key: string, label: string = CONFIG_FILE): string {
   return value.replace(/\$\{(\w+)\}/g, (_, name: string) => {
     const v = env[name] ?? (name === 'TMPDIR' ? '/tmp' : undefined)
-    if (v === undefined) throw new ConfigError(`${CONFIG_FILE}: ${key} uses \${${name}}, which is unset`)
+    if (v === undefined) throw new ConfigError(`${label}: ${key} uses \${${name}}, which is unset`)
     return v.replace(/\/$/, '')
   })
 }
 
-export function parseConfig(raw: unknown, env: Record<string, string | undefined> = process.env): Config {
-  if (!isObj(raw)) throw new ConfigError(`${CONFIG_FILE}: must be a JSON object`)
+export function parseConfig(raw: unknown, env: Record<string, string | undefined> = process.env, label: string = CONFIG_FILE): Config {
+  if (!isObj(raw)) throw new ConfigError(`${label}: must be a JSON object`)
   const moved = MOVED_KEYS.filter((k) => k in raw)
   if (moved.length) {
-    throw new ConfigError(`${CONFIG_FILE}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
+    throw new ConfigError(`${label}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
   }
-  only(raw, '', ['project', 'sessionPrefix', 'claudeArgs', 'port', 'stations', 'tracker'])
-  const project = str(raw, 'project', '')!
-  const sessionPrefix = str(raw, 'sessionPrefix', '', 'dev')!
+  only(raw, '', ['project', 'sessionPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
+  const project = str(raw, 'project', '', label)!
+  const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
   // Used in tmux session names and a regex, so keep it to plain characters.
-  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(sessionPrefix)) throw new ConfigError(`${CONFIG_FILE}: sessionPrefix must be letters, digits, and _`)
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(sessionPrefix)) throw new ConfigError(`${label}: sessionPrefix must be letters, digits, and _`)
   const claudeArgs = raw.claudeArgs ?? []
   if (!Array.isArray(claudeArgs) || !claudeArgs.every((a) => typeof a === 'string')) {
-    throw new ConfigError(`${CONFIG_FILE}: claudeArgs must be an array of strings`)
+    throw new ConfigError(`${label}: claudeArgs must be an array of strings`)
   }
   const port = raw.port ?? DEFAULT_PORT
-  if (!isPort(port)) throw new ConfigError(`${CONFIG_FILE}: port must be a port number`)
+  if (!isPort(port)) throw new ConfigError(`${label}: port must be a port number`)
 
   const stations = raw.stations ?? {}
-  if (!isObj(stations)) throw new ConfigError(`${CONFIG_FILE}: stations must be an object`)
-  only(stations, 'stations.', ['testDb', 'servers'])
+  if (!isObj(stations)) throw new ConfigError(`${label}: stations must be an object`)
+  only(stations, 'stations.', ['testDb', 'servers'], label)
   let testDb: TestDbStation | null = null
-  if (stations.testDb !== undefined) {
+  if (stations.testDb != null) {
     const t = stations.testDb
-    if (!isObj(t)) throw new ConfigError(`${CONFIG_FILE}: stations.testDb must be an object`)
-    only(t, 'stations.testDb.', ['lockDir'])
-    testDb = { lockDir: expand(str(t, 'lockDir', 'stations.testDb.')!, env, 'stations.testDb.lockDir') }
+    if (!isObj(t)) throw new ConfigError(`${label}: stations.testDb must be an object`)
+    only(t, 'stations.testDb.', ['lockDir'], label)
+    testDb = { lockDir: expand(str(t, 'lockDir', 'stations.testDb.', label)!, env, 'stations.testDb.lockDir', label) }
   }
   let servers: ServersStation | null = null
-  if (stations.servers !== undefined) {
+  if (stations.servers != null) {
     const s = stations.servers
     const at = 'stations.servers.'
-    if (!isObj(s)) throw new ConfigError(`${CONFIG_FILE}: stations.servers must be an object`)
-    only(s, at, ['lockDir', 'up', 'down', 'appPort', 'serveWorktreePrefix'])
+    if (!isObj(s)) throw new ConfigError(`${label}: stations.servers must be an object`)
+    only(s, at, SERVERS_KEYS, label)
     const appPort = s.appPort ?? 3000
     if (!isPort(appPort)) {
-      throw new ConfigError(`${CONFIG_FILE}: ${at}appPort must be a port number`)
+      throw new ConfigError(`${label}: ${at}appPort must be a port number`)
     }
     servers = {
-      lockDir: expand(str(s, 'lockDir', at)!, env, `${at}lockDir`),
-      up: str(s, 'up', at, null),
-      down: str(s, 'down', at)!,
+      lockDir: expand(str(s, 'lockDir', at, label)!, env, `${at}lockDir`, label),
+      up: str(s, 'up', at, label, null),
+      down: str(s, 'down', at, label)!,
       appPort,
-      serveWorktreePrefix: str(s, 'serveWorktreePrefix', at, '.claude/worktrees/serve-')!,
+      serveWorktreePrefix: str(s, 'serveWorktreePrefix', at, label, '.claude/worktrees/serve-')!,
     }
   }
 
-  const tracker = parseTracker(raw.tracker)
+  const tracker = parseTracker(raw.tracker, label)
 
-  return Object.freeze({ project, sessionPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker })
+  let workflow: Workflow | null = null
+  if (raw.workflow !== undefined) {
+    const w = raw.workflow
+    if (!isObj(w)) throw new ConfigError(`${label}: workflow must be an object`)
+    only(w, 'workflow.', WORKFLOW_KEYS, label)
+    const read = (k: keyof Workflow, fallback: string) => {
+      const v = w[k] ?? fallback
+      if (typeof v !== 'string') throw new ConfigError(`${label}: workflow.${k} must be a string`)
+      return v
+    }
+    workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
+  }
+
+  return Object.freeze({ project, sessionPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
@@ -125,35 +178,96 @@ export function findRepoRoot(cwd = process.cwd()): string {
   return r.stdout.trim()
 }
 
-export function loadConfig(root: string): Config {
-  let text: string
-  try {
-    text = readFileSync(join(root, CONFIG_FILE), 'utf8')
-  } catch {
-    throw new ConfigError(`no ${CONFIG_FILE} in ${root}; see docs/devboard.md#configuration`)
-  }
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch (e) {
-    throw new ConfigError(`${CONFIG_FILE}: not valid JSON (${e instanceof Error ? e.message : e})`)
-  }
-  return parseConfig(raw)
+type Env = Record<string, string | undefined>
+type Origin = (root: string) => string | null
+
+// <owner>/<repo> from a GitHub origin, so every clone and worktree shares a folder; else local/<checkout name>.
+export function repoKey(remoteUrl: string | null, root: string): string {
+  return (remoteUrl && githubRepo(remoteUrl)) || `local/${basename(root)}`
 }
 
-let loaded: { root: string; config: Config } | null = null
+export function originUrl(root: string): string | null {
+  const r = spawnSync('git', ['-C', root, 'remote', 'get-url', 'origin'], { encoding: 'utf8' })
+  return r.status === 0 ? r.stdout.trim() : null
+}
+
+// The per-user config, outside the checkout so every clone and worktree of the repo reads the same one.
+export function userConfigFile(root: string, env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): string {
+  return join(devboardHome(env, home), 'repos', repoKey(origin(root), root), CONFIG_FILE)
+}
+
+export interface ConfigSource {
+  path: string
+  committed: boolean
+}
+
+// The committed devboard.json wins; the per-user file is read only without one. No merging.
+export function configSource(root: string, env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): ConfigSource | null {
+  const committed = join(root, CONFIG_FILE)
+  if (existsSync(committed)) return { path: committed, committed: true }
+  const user = userConfigFile(root, env, home, origin)
+  return existsSync(user) ? { path: user, committed: false } : null
+}
+
+export interface Loaded {
+  config: Config
+  source: ConfigSource
+  raw: Obj
+}
+
+// The file's JSON, as written; for config set and doctor.
+export function readRaw(path: string): Obj {
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'))
+  } catch (e) {
+    throw new ConfigError(`${path}: not valid JSON (${e instanceof Error ? e.message : e})`)
+  }
+  if (!isObj(raw)) throw new ConfigError(`${path}: must be a JSON object`)
+  return raw
+}
+
+export function readConfig(root: string, env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): Loaded {
+  const source = configSource(root, env, home, origin)
+  if (!source) {
+    throw new ConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}; run devboard init (docs/devboard.md#configuration)`)
+  }
+  const raw = readRaw(source.path)
+  return { config: parseConfig(raw, env, source.path), source, raw }
+}
+
+export function loadConfig(root: string, env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): Config {
+  return readConfig(root, env, home, origin).config
+}
+
+// What devboard init writes: every key at its default, stations off.
+export function defaultConfig(project: string): Obj {
+  return {
+    project,
+    sessionPrefix: 'dev',
+    claudeArgs: [],
+    port: DEFAULT_PORT,
+    stations: { testDb: null, servers: null },
+    tracker: {},
+    workflow: Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : ''])),
+  }
+}
+
+let loaded: ({ root: string } & Loaded) | null = null
 
 // Read once, on first use, from the checkout devboard was started in.
 function current() {
   if (!loaded) {
     const root = findRepoRoot()
-    loaded = { root, config: loadConfig(root) }
+    loaded = { root, ...readConfig(root) }
   }
   return loaded
 }
 
 export const config = (): Config => current().config
 export const repoRoot = (): string => current().root
+export const configFile = (): string => current().source.path
+export const rawConfig = (): Obj => current().raw
 
 // devboard's own files for this repo (sessions registry), apart from any lock dir; a preview keeps its own.
 export function stateDir(env: Record<string, string | undefined> = process.env): string {
@@ -167,6 +281,6 @@ export function dashboardPort(c: Config, env: Record<string, string | undefined>
 }
 
 // Tests only: use this config and root instead of reading the checkout's.
-export function setConfig(c: Config, root: string) {
-  loaded = { root, config: c }
+export function setConfig(c: Config, root: string, raw: Obj = {}) {
+  loaded = { root, config: c, source: { path: join(root, CONFIG_FILE), committed: true }, raw }
 }

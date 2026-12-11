@@ -1,9 +1,8 @@
 // `devboard rc`: a Claude Code session as one of your profiles, steerable from the Claude app, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { accessLines, checkAccess, githubApi, githubRepo } from './access'
-import { CONFIG_FILE, dashboardPort, findRepoRoot, type Config } from './config'
+import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
 import { pluginArgs } from './plugin'
@@ -201,7 +200,7 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
 export const setupCommand = (plugin: string[] = pluginArgs()) => ['claude', ...plugin, '/devboard:setup']
 
 // What to tell someone running rc in a checkout that isn't set up, and whether rc can launch /devboard:setup for them.
-export function setupAdvice(cwd: string, root: string | null, plugin: string[] = pluginArgs()): { lines: string[]; canRun: boolean } {
+export function setupAdvice(cwd: string, root: string | null, plugin: string[] = pluginArgs(), userFile: (root: string) => string = userConfigFile): { lines: string[]; canRun: boolean } {
   if (!root) {
     return {
       lines: [
@@ -211,7 +210,7 @@ export function setupAdvice(cwd: string, root: string | null, plugin: string[] =
       canRun: false,
     }
   }
-  const lines = [`${root} is not set up for the devboard workflow (no ${CONFIG_FILE}).`, '', 'To set it up:', `  ${setupCommand(plugin).join(' ')}`, '  devboard doctor', '  devboard rc']
+  const lines = [`${root} is not set up for the devboard workflow (no ${CONFIG_FILE} in it or at ${userFile(root)}).`, '', 'To set it up:', `  ${setupCommand(plugin).join(' ')}`, '  devboard doctor', '  devboard rc']
   return { lines, canRun: true }
 }
 
@@ -239,10 +238,10 @@ export async function offerSetup(cwd: string = process.cwd()): Promise<number> {
   return proc.exited
 }
 
-// Whether rc can serve this checkout, or must offer setup first. Only a missing devboard.json counts; a broken one is an error.
+// Whether rc can serve this checkout, or must offer setup first. Only a missing config, committed or per-user, counts; a broken one is an error.
 export function isSetUp(cwd: string = process.cwd()): boolean {
   try {
-    return existsSync(join(findRepoRoot(cwd), CONFIG_FILE))
+    return configSource(findRepoRoot(cwd)) !== null
   } catch {
     return false
   }

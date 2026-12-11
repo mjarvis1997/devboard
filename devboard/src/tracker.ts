@@ -17,42 +17,42 @@ function isObj(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-function fail(at: string, what: string): never {
-  throw new ConfigError(`${CONFIG_FILE}: ${at} ${what}`)
+function fail(at: string, what: string, label: string): never {
+  throw new ConfigError(`${label}: ${at} ${what}`)
 }
 
-function nonEmpty(v: unknown, at: string): string {
-  if (typeof v !== 'string' || v === '') fail(at, 'must be a non-empty string')
+function nonEmpty(v: unknown, at: string, label: string): string {
+  if (typeof v !== 'string' || v === '') fail(at, 'must be a non-empty string', label)
   return v
 }
 
-function parseAction(raw: unknown, at: string): TrackerAction {
-  if (!isObj(raw) || Object.keys(raw).length !== 1) fail(at, 'must be an object with one of move, comment, assign')
+function parseAction(raw: unknown, at: string, label: string): TrackerAction {
+  if (!isObj(raw) || Object.keys(raw).length !== 1) fail(at, 'must be an object with one of move, comment, assign', label)
   const [key] = Object.keys(raw)
   const v = raw[key]
   switch (key) {
     case 'move': {
-      if (!isObj(v)) fail(`${at}.move`, 'must be an object with field and option')
-      for (const k of Object.keys(v)) if (k !== 'field' && k !== 'option') fail(`${at}.move`, `has unknown key ${k}`)
-      const field = v.field === undefined ? 'Status' : nonEmpty(v.field, `${at}.move.field`)
-      return { move: { field, option: nonEmpty(v.option, `${at}.move.option`) } }
+      if (!isObj(v)) fail(`${at}.move`, 'must be an object with field and option', label)
+      for (const k of Object.keys(v)) if (k !== 'field' && k !== 'option') fail(`${at}.move`, `has unknown key ${k}`, label)
+      const field = v.field === undefined ? 'Status' : nonEmpty(v.field, `${at}.move.field`, label)
+      return { move: { field, option: nonEmpty(v.option, `${at}.move.option`, label) } }
     }
     case 'comment':
-      return { comment: nonEmpty(v, `${at}.comment`) }
+      return { comment: nonEmpty(v, `${at}.comment`, label) }
     case 'assign':
-      return { assign: nonEmpty(v, `${at}.assign`) }
+      return { assign: nonEmpty(v, `${at}.assign`, label) }
   }
-  fail(at, `has unknown action ${key}; one of move, comment, assign`)
+  fail(at, `has unknown action ${key}; one of move, comment, assign`, label)
 }
 
-export function parseTracker(raw: unknown): Tracker {
+export function parseTracker(raw: unknown, label: string = CONFIG_FILE): Tracker {
   if (raw === undefined) return {}
-  if (!isObj(raw)) fail('tracker', 'must be an object')
+  if (!isObj(raw)) fail('tracker', 'must be an object', label)
   const tracker: Tracker = {}
   for (const [moment, actions] of Object.entries(raw)) {
-    if (!isMoment(moment)) fail('tracker', `has unknown moment ${moment}; one of ${MOMENTS.join(', ')}`)
-    if (!Array.isArray(actions)) fail(`tracker.${moment}`, 'must be an array of actions')
-    tracker[moment] = actions.map((a, i) => parseAction(a, `tracker.${moment}[${i}]`))
+    if (!isMoment(moment)) fail('tracker', `has unknown moment ${moment}; one of ${MOMENTS.join(', ')}`, label)
+    if (!Array.isArray(actions)) fail(`tracker.${moment}`, 'must be an array of actions', label)
+    tracker[moment] = actions.map((a, i) => parseAction(a, `tracker.${moment}[${i}]`, label))
   }
   return tracker
 }

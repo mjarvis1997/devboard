@@ -1,23 +1,12 @@
 // The per-user plan store: where a repo's plans live, an issue's plan file, and what its checklist says.
 // See docs/devboard.md#plans.
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
-import { githubRepo } from './access'
+import { join } from 'node:path'
+import { originUrl, repoKey } from './config'
 import { devboardHome } from './home'
 import type { PlanStep, PlanSummary } from './stage'
 import { hasApproachMarker } from './traces'
-
-// <owner>/<repo> from a GitHub origin, so every clone and worktree shares a folder; else local/<checkout name>.
-export function repoKey(remoteUrl: string | null, root: string): string {
-  return (remoteUrl && githubRepo(remoteUrl)) || `local/${basename(root)}`
-}
-
-function originUrl(root: string): string | null {
-  const r = spawnSync('git', ['-C', root, 'remote', 'get-url', 'origin'], { encoding: 'utf8' })
-  return r.status === 0 ? r.stdout.trim() : null
-}
 
 export function plansDir(root: string, env: Record<string, string | undefined> = process.env, home: string = homedir(), origin: (root: string) => string | null = originUrl): string {
   return join(devboardHome(env, home), 'plans', repoKey(origin(root), root))

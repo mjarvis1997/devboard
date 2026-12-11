@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ConfigError, dashboardPort, expand, loadConfig, parseConfig } from './config'
+import { ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, userConfigFile } from './config'
 
 const env = { TMPDIR: '/var/tmp/' }
 
@@ -15,7 +15,30 @@ describe('parseConfig', () => {
       port: 4300,
       stations: { testDb: null, servers: null },
       tracker: {},
+      workflow: null,
     })
+  })
+
+  test('null stations are the same as omitted', () => {
+    expect(parseConfig({ project: 'p', stations: { testDb: null, servers: null } }, env).stations).toEqual({ testDb: null, servers: null })
+  })
+
+  test('a partial workflow fills the rest with defaults', () => {
+    expect(parseConfig({ project: 'p', workflow: { verify: 'bun test' } }, env).workflow).toEqual({
+      worktreeSetup: '',
+      verify: 'bun test',
+      commitAreas: '',
+      commitFormat: DEFAULT_COMMIT_FORMAT,
+      tryIt: '',
+      docs: '',
+      scale: '',
+      serveNotes: '',
+    })
+  })
+
+  test("defaultConfig parses to every key's default", () => {
+    const c = parseConfig(defaultConfig('p'), env)
+    expect(c).toEqual({ ...parseConfig({ project: 'p' }, env), workflow: parseConfig({ project: 'p', workflow: {} }, env).workflow })
   })
 
   test("a full config, with lock dirs expanded and station defaults filled", () => {
@@ -49,6 +72,9 @@ describe('parseConfig', () => {
       [{ project: 'p', stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],
       [{ project: 'p', stations: { servers: { lockDir: '/x' } } }, 'stations.servers.down must be'],
       [{ project: 'p', stations: { servers: { lockDir: '/x', down: 'd', appPort: '3000' } } }, 'stations.servers.appPort must be'],
+      [{ project: 'p', workflow: 'x' }, 'workflow must be an object'],
+      [{ project: 'p', workflow: { verfy: 'x' } }, 'unknown key workflow.verfy'],
+      [{ project: 'p', workflow: { verify: 1 } }, 'workflow.verify must be a string'],
     ]
     for (const [raw, message] of bad) expect(() => parseConfig(raw, env)).toThrow(message)
   })
@@ -80,13 +106,46 @@ describe('expand', () => {
 })
 
 describe('loadConfig', () => {
-  test('reads devboard.json from the root; missing or invalid is an error', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'devboard-config-'))
-    expect(() => loadConfig(dir)).toThrow('no devboard.json')
-    writeFileSync(join(dir, 'devboard.json'), '{ "project": ')
-    expect(() => loadConfig(dir)).toThrow('not valid JSON')
-    writeFileSync(join(dir, 'devboard.json'), '{ "project": "p" }')
-    expect(loadConfig(dir).project).toBe('p')
+  const origin = () => 'git@github.com:o/r.git'
+
+  function dirs() {
+    const root = mkdtempSync(join(tmpdir(), 'devboard-config-'))
+    const env = { DEVBOARD_HOME: mkdtempSync(join(tmpdir(), 'devboard-home-')) }
+    const user = userConfigFile(root, env, '/h', origin)
+    mkdirSync(join(user, '..'), { recursive: true })
+    return { root, env, user }
+  }
+
+  test('the per-user file is keyed by the origin, like plans', () => {
+    expect(userConfigFile('/x/checkout', { DEVBOARD_HOME: '/d' }, '/h', origin)).toBe('/d/repos/o/r/devboard.json')
+    expect(userConfigFile('/x/checkout', {}, '/h', () => null)).toBe('/h/.devboard/repos/local/checkout/devboard.json')
+  })
+
+  test('neither file is an error naming both paths and devboard init', () => {
+    const { root, env, user } = dirs()
+    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`no devboard.json in ${root} or ${user}; run devboard init`)
+  })
+
+  test('the per-user file when nothing is committed; invalid JSON names the file', () => {
+    const { root, env, user } = dirs()
+    writeFileSync(user, '{ "project": ')
+    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: not valid JSON`)
+    writeFileSync(user, '{ "project": "u", "port": "x" }')
+    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: port must be`)
+    writeFileSync(user, '{ "project": "u" }')
+    const l = readConfig(root, env, '/h', origin)
+    expect(l.config.project).toBe('u')
+    expect(l.source).toEqual({ path: user, committed: false })
+    expect(l.raw).toEqual({ project: 'u' })
+  })
+
+  test('the committed file wins over the per-user one', () => {
+    const { root, env, user } = dirs()
+    writeFileSync(user, '{ "project": "u" }')
+    writeFileSync(join(root, 'devboard.json'), '{ "project": "c" }')
+    const l = readConfig(root, env, '/h', origin)
+    expect(l.config.project).toBe('c')
+    expect(l.source).toEqual({ path: join(root, 'devboard.json'), committed: true })
   })
 })
 
