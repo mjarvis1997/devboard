@@ -8,10 +8,10 @@ function pr(headRefName: string, mergedAt: Date): MergedPr {
 describe('prKind', () => {
   test('work, and everything else', () => {
     const at = new Date()
-    expect(prKind(pr('claude/plan-88', at))).toBe('other')
-    expect(prKind(pr('claude/88-in-app-feedback', at))).toBe('work')
-    expect(prKind(pr('claude/devboard-persist-sessions', at))).toBe('other')
-    expect(prKind(pr('create-devboard', at))).toBe('other')
+    expect(prKind(pr('claude/plan-88', at), 'claude/')).toBe('other')
+    expect(prKind(pr('claude/88-in-app-feedback', at), 'claude/')).toBe('work')
+    expect(prKind(pr('claude/devboard-persist-sessions', at), 'claude/')).toBe('other')
+    expect(prKind(pr('create-devboard', at), 'claude/')).toBe('other')
   })
 })
 

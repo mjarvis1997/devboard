@@ -169,13 +169,13 @@ function CardDialog({ hidden, preview, onClose, children }: { hidden?: boolean; 
 }
 
 // Hung from the top, clear of the basket, so its squares stay put as the day list below them changes length.
-function BasketDialog({ activity, hidden, preview, onClose }: { activity: Snapshot['activity']; hidden?: boolean; preview?: boolean; onClose: () => void }) {
+function BasketDialog({ activity, branchPrefix, hidden, preview, onClose }: { activity: Snapshot['activity']; branchPrefix: string; hidden?: boolean; preview?: boolean; onClose: () => void }) {
   return (
     <div role="dialog" className={`absolute inset-x-3 top-20 z-40 mx-auto w-fit ${hidden ? 'hidden' : ''} ${passThrough(preview)}`}>
       <button onClick={onClose} aria-label="Close" className="absolute top-1.5 right-2.5 z-10 text-lg text-zinc-500 hover:text-zinc-200">
         ×
       </button>
-      <ActivityPanel activity={activity} />
+      <ActivityPanel activity={activity} branchPrefix={branchPrefix} />
     </div>
   )
 }
@@ -523,7 +523,7 @@ export function Pets() {
         </CardDialog>
       )}
       {(open === BASKET || preview === BASKET) && board && (
-        <BasketDialog activity={board.activity} hidden={shown !== BASKET} preview={open !== BASKET} onClose={() => setOpen(null)} />
+        <BasketDialog activity={board.activity} branchPrefix={board.branchPrefix} hidden={shown !== BASKET} preview={open !== BASKET} onClose={() => setOpen(null)} />
       )}
     </div>
   )

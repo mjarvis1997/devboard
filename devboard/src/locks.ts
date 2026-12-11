@@ -6,7 +6,7 @@ import { config, type Config } from './config'
 import { parseWorkBranch } from './traces'
 import type { LockEntry, Stations } from './types'
 
-export function parseLockFile(text: string): LockEntry | null {
+export function parseLockFile(text: string, prefix: string): LockEntry | null {
   const fields = new Map<string, string>()
   for (const line of text.split('\n')) {
     const eq = line.indexOf('=')
@@ -14,9 +14,9 @@ export function parseLockFile(text: string): LockEntry | null {
   }
   const pid = Number(fields.get('pid'))
   if (!Number.isInteger(pid) || pid <= 0) return null
-  // Fall back to a claude/<n>-* branch for runs that did not record issue= (no DEVBOARD_ISSUE, or
+  // Fall back to a work branch under the configured prefix for runs that did not record issue= (no DEVBOARD_ISSUE, or
   // a ticket branch whose own lock scripts predate the field).
-  const issue = Number(fields.get('issue') || parseWorkBranch(fields.get('branch') ?? '')?.issue || NaN)
+  const issue = Number(fields.get('issue') || parseWorkBranch(fields.get('branch') ?? '', prefix)?.issue || NaN)
   return {
     pid,
     issue: Number.isInteger(issue) ? issue : null,
@@ -36,16 +36,16 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-function readEntry(path: string): LockEntry | null {
+function readEntry(path: string, prefix: string): LockEntry | null {
   try {
-    return parseLockFile(readFileSync(path, 'utf8'))
+    return parseLockFile(readFileSync(path, 'utf8'), prefix)
   } catch {
     return null
   }
 }
 
-function readTestDb(dir: string, alive: (pid: number) => boolean): NonNullable<Stations['testdb']> {
-  const holder = readEntry(join(dir, 'testdb.lock', 'holder'))
+function readTestDb(dir: string, alive: (pid: number) => boolean, prefix: string): NonNullable<Stations['testdb']> {
+  const holder = readEntry(join(dir, 'testdb.lock', 'holder'), prefix)
   let waiterFiles: string[] = []
   try {
     waiterFiles = readdirSync(join(dir, 'testdb.waiters'))
@@ -53,7 +53,7 @@ function readTestDb(dir: string, alive: (pid: number) => boolean): NonNullable<S
     // No waiters directory yet.
   }
   const waiters = waiterFiles
-    .map((f) => readEntry(join(dir, 'testdb.waiters', f)))
+    .map((f) => readEntry(join(dir, 'testdb.waiters', f), prefix))
     .filter((w): w is LockEntry => w !== null && alive(w.pid))
     .sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''))
   // A dead holder is a stale lock the next waiter reclaims.
@@ -61,10 +61,10 @@ function readTestDb(dir: string, alive: (pid: number) => boolean): NonNullable<S
 }
 
 // An unconfigured station is null.
-export function readStations(stations: Config['stations'] = config().stations, alive = pidAlive): Stations {
+export function readStations(stations: Config['stations'] = config().stations, alive = pidAlive, prefix = config().branchPrefix): Stations {
   return {
-    testdb: stations.testDb ? readTestDb(stations.testDb.lockDir, alive) : null,
+    testdb: stations.testDb ? readTestDb(stations.testDb.lockDir, alive, prefix) : null,
     // servers.lock's pid is the short-lived command that brought the stack up, so it is not a liveness signal.
-    servers: stations.servers ? { holder: readEntry(join(stations.servers.lockDir, 'servers.lock')) } : null,
+    servers: stations.servers ? { holder: readEntry(join(stations.servers.lockDir, 'servers.lock'), prefix) } : null,
   }
 }

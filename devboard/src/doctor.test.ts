@@ -124,7 +124,7 @@ describe('doctor', () => {
     expect(notStated(noWorkflow)).toEqual(['workflow (read from CLAUDE.md)'])
     expect(notStated({ ...noWorkflow, workflow: null })).toEqual(['workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
-    expect(notStated({ project: 'Board', stations: { servers: null } })).toEqual(['sessionPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
+    expect(notStated({ project: 'Board', stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 

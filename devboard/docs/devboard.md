@@ -225,6 +225,8 @@ The committed file wins when it exists, and the per-user file is then ignored; t
   "project": "my-app",
   // tmux session names: <prefix>-<verb>-<issue>; default "dev"
   "sessionPrefix": "app",
+  // work branches are <branchPrefix><n>-<slug>, the prefix used as written; letters, digits, ., _, -, and /; default "claude/"
+  "branchPrefix": "claude/",
   // passed to every launched claude, before the profile's own; default []
   "claudeArgs": ["--model", "claude-opus-5-5", "--effort", "medium"],
   // the dashboard's port (DEVBOARD_PORT overrides it); unique per repo so boards run side by side; default 4300
@@ -272,6 +274,8 @@ The committed file wins when it exists, and the per-user file is then ignored; t
   }
 }
 ```
+
+`branchPrefix` is how the board tells work PRs from other PRs, so everyone sharing a board must use the same one: commit it (or agree on one value in each per-user file), since a teammate's board can't find work PRs made under a different prefix.
 
 `${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`). The page shows only configured stations and leaves the Stations panel out when there are none; the cat room keeps the scratching post and cat tree as furniture, empty. Below, `<prefix>` is the configured `sessionPrefix`, and paths and commands not under devboard are examples.
 
@@ -404,13 +408,13 @@ These are ordinary interactive sessions: they are listed in the Claude app under
 
 ## Pipeline stages
 
-The server (`devboard start`, or `bun run start` in `devboard/`, port `DEVBOARD_PORT`, else the config's `port`, on `0.0.0.0`) polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only `claude/*` work branches count. Issues labelled `scout` are split out first ([`splitScoutReports`](../src/stage.ts)): open ones become `scoutReports` (`{ number, title, url, createdAt, commentCount }`, newest first) and closed ones are dropped, so they never get a stage. Open issues with no assignee are dropped from the stages next ([`onBoard`](../src/stage.ts)) and listed as `backlog` instead ([`backlogIssues`](../src/stage.ts): `{ number, title, url, labels, createdAt, updatedAt, commentCount }`, most recently updated first): assigning an issue is what puts it in the lanes, and closed issues stay whoever is assigned. Each remaining issue's stage is derived from its work PR, whether it is closed, and this laptop's live sessions, work worktree, and [plan file](#plans) for it ([`stage.ts`](../src/stage.ts)), first match wins; the project `Status` is not read. GitHub is polled every 60 s, but stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds:
+The server (`devboard start`, or `bun run start` in `devboard/`, port `DEVBOARD_PORT`, else the config's `port`, on `0.0.0.0`) polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only branches starting with the config's `branchPrefix` count. Issues labelled `scout` are split out first ([`splitScoutReports`](../src/stage.ts)): open ones become `scoutReports` (`{ number, title, url, createdAt, commentCount }`, newest first) and closed ones are dropped, so they never get a stage. Open issues with no assignee are dropped from the stages next ([`onBoard`](../src/stage.ts)) and listed as `backlog` instead ([`backlogIssues`](../src/stage.ts): `{ number, title, url, labels, createdAt, updatedAt, commentCount }`, most recently updated first): assigning an issue is what puts it in the lanes, and closed issues stay whoever is assigned. Each remaining issue's stage is derived from its work PR, whether it is closed, and this laptop's live sessions, work worktree, and [plan file](#plans) for it ([`stage.ts`](../src/stage.ts)), first match wins; the project `Status` is not read. GitHub is polled every 60 s, but stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds:
 
 Branch names and the approach marker are the [traces](#traces) defined in [`src/traces.ts`](../src/traces.ts).
 
 | Condition | Stage |
 | --- | --- |
-| issue closed, or work PR `claude/<n>-*` merged | `done` |
+| issue closed, or work PR `<branchPrefix><n>-*` merged | `done` |
 | work PR open, draft | `working` |
 | work PR open, ready | `work_review` (waiting on you) |
 | a live `work` session is on the issue, the checkout has its work worktree, or the plan file has a ticked step | `working` (`/devboard:work` running before its first push, started from the board or from your own session) |
@@ -436,7 +440,7 @@ devboard reads the workflow's state from what the skills leave on GitHub and on 
 
 | Trace | Format | Helper |
 | --- | --- | --- |
-| work branch | `claude/<n>-<slug>`, the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>` |
+| work branch | `<branchPrefix><n>-<slug>` (`claude/` by default), the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>`; `devboard branch prefix` prints the prefix, `claude/` in a repo with no config |
 | approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
 | work worktree | `.claude/worktrees/work-<n>` in the checkout | none: `/devboard:work` enters it with `EnterWorktree`, named `work-<n>` |
 | tracker actions (written, not read by the board) | whatever the repo's [`tracker`](#tracker) maps to the moment: project fields, comments, assignees | `devboard track <moment> <n>` |
@@ -460,7 +464,7 @@ Each session's Claude app URL comes from its transcript (the hook payload's `tra
 
 ## Stations
 
-The same 3 s tick reads each configured station's lock files from its `lockDir` (the repo's own scripts write them; the plugin's dev-stack template writes `servers.lock`: [dev-stack.md](../../plugin/templates/docs/guides/dev-stack.md)) into `stations`, `null` for a station that is not configured: `testdb.holder` and `testdb.waiters` (oldest first; dead pids dropped) and `servers.holder`, each `{ pid, issue, branch, since }`. When a lock file has no `issue` (a run without `DEVBOARD_ISSUE`, or a ticket branch whose own `dev-stack.sh` predates the field), it is taken from a `claude/<n>-*` branch name; otherwise it is a run from someone's own terminal.
+The same 3 s tick reads each configured station's lock files from its `lockDir` (the repo's own scripts write them; the plugin's dev-stack template writes `servers.lock`: [dev-stack.md](../../plugin/templates/docs/guides/dev-stack.md)) into `stations`, `null` for a station that is not configured: `testdb.holder` and `testdb.waiters` (oldest first; dead pids dropped) and `servers.holder`, each `{ pid, issue, branch, since }`. When a lock file has no `issue` (a run without `DEVBOARD_ISSUE`, or a ticket branch whose own `dev-stack.sh` predates the field), it is taken from a `<branchPrefix><n>-*` branch name; otherwise it is a run from someone's own terminal.
 
 ## Other boards
 

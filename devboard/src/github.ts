@@ -1,8 +1,8 @@
-// Fetches issues and claude/* PRs with one GraphQL request through `gh`, which runs with
+// Fetches issues and the PRs on the configured branch prefix with one GraphQL request through `gh`, which runs with
 // the profile's GH_TOKEN (devboard start). See docs/devboard.md.
 import { config } from './config'
 import { runOk } from './exec'
-import { BRANCH_PREFIX, type Status } from './traces'
+import type { Status } from './traces'
 import type { MergedPr } from './activity'
 import type { GhIssue, GhPull } from './stage'
 import type { RateLimit } from './types'
@@ -61,7 +61,8 @@ export async function fetchPipeline(): Promise<{ issues: GhIssue[]; prs: GhPull[
   if (errors?.length) throw new Error(errors.map((e: { message: string }) => e.message).join('; '))
   const r = data.repository
   const issues = [...(r.open.nodes as RawIssue[]), ...(r.closed.nodes as RawIssue[])].map(toIssue)
-  const prs = (r.pullRequests.nodes as GhPull[]).filter((pr) => pr.headRefName.startsWith(BRANCH_PREFIX))
+  const prefix = config().branchPrefix
+  const prs = (r.pullRequests.nodes as GhPull[]).filter((pr) => pr.headRefName.startsWith(prefix))
   return { issues, prs, rateLimit: data.rateLimit }
 }
 

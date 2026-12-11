@@ -332,7 +332,7 @@ export function App() {
               </svg>
             </a>
             <ScoutButton board={board} />
-            <ActivityButton activity={board.activity} />
+            <ActivityButton activity={board.activity} branchPrefix={board.branchPrefix} />
           </span>
         )}
       </header>

@@ -1,6 +1,7 @@
 {
   "project": "my-app",
   "sessionPrefix": "app",
+  "branchPrefix": "claude/",
   "claudeArgs": ["--model", "claude-opus-5-5", "--effort", "medium"],
   "port": 4300,
   "stations": {

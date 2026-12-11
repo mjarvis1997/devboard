@@ -62,6 +62,7 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     backlog: [],
     sessions: [],
     sessionPrefix: 'af',
+    branchPrefix: 'claude/',
     stations: { testdb: { holder: null, waiters: [] }, servers: { holder: null } },
     appPort: 3000,
     activity: { prs: [] },

@@ -20,8 +20,8 @@ export interface ActivityDay {
   prs: MergedPr[]
 }
 
-export function prKind(pr: MergedPr): PrKind {
-  if (parseWorkBranch(pr.headRefName)) return 'work'
+export function prKind(pr: MergedPr, prefix: string): PrKind {
+  if (parseWorkBranch(pr.headRefName, prefix)) return 'work'
   return 'other'
 }
 

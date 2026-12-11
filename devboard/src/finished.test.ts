@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { finished, PLAN_DONE } from './finished'
+import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type GhIssue, type LocalState } from './stage'
 import type { BoardIssue, ScoutReport, Session } from './types'
 
@@ -7,7 +8,7 @@ const NONE: LocalState = { plan: null, workSession: false, workTree: false, plan
 
 function issue(over: Partial<GhIssue> = {}, local: Partial<LocalState> = {}): BoardIssue {
   const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '2026-10-05T11:00:00Z', commentCount: 0, labels: [], assignees: [], ...over }
-  return { ...deriveStage(base, [], { ...NONE, ...local }), teammate: false }
+  return { ...deriveStage(base, [], { ...NONE, ...local }, P), teammate: false }
 }
 
 function session(verb: string, issue: number | null, over: Partial<Session> = {}): Session {

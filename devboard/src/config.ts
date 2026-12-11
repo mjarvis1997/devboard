@@ -35,6 +35,8 @@ export interface Workflow {
 export interface Config {
   project: string
   sessionPrefix: string
+  // Work branches are <branchPrefix><n>-<slug>; the board finds work PRs by it.
+  branchPrefix: string
   claudeArgs: string[]
   // The dashboard's port; DEVBOARD_PORT overrides it. Unique per repo, so two boards can run side by side.
   port: number
@@ -47,6 +49,7 @@ export interface Config {
 
 export const CONFIG_FILE = 'devboard.json'
 export const DEFAULT_PORT = 4300
+export const DEFAULT_BRANCH_PREFIX = 'claude/'
 export const DEFAULT_COMMIT_FORMAT = '`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.'
 
 const WORKFLOW_KEYS = ['worktreeSetup', 'verify', 'commitAreas', 'commitFormat', 'tryIt', 'docs', 'scale', 'serveNotes'] as const
@@ -57,6 +60,7 @@ export function configKeys(): string[] {
   return [
     'project',
     'sessionPrefix',
+    'branchPrefix',
     'claudeArgs',
     'port',
     'stations',
@@ -112,11 +116,14 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   if (moved.length) {
     throw new ConfigError(`${label}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
   }
-  only(raw, '', ['project', 'sessionPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
+  only(raw, '', ['project', 'sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
   const project = str(raw, 'project', '', label)!
   const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
   // Used in tmux session names and a regex, so keep it to plain characters.
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(sessionPrefix)) throw new ConfigError(`${label}: sessionPrefix must be letters, digits, and _`)
+  const branchPrefix = str(raw, 'branchPrefix', '', label, DEFAULT_BRANCH_PREFIX)!
+  // Pasted unquoted into the skills' git and gh commands, and into a regex.
+  if (!/^[A-Za-z0-9._][A-Za-z0-9._\/-]*$/.test(branchPrefix)) throw new ConfigError(`${label}: branchPrefix must be non-empty letters, digits, ., _, -, and /`)
   const claudeArgs = raw.claudeArgs ?? []
   if (!Array.isArray(claudeArgs) || !claudeArgs.every((a) => typeof a === 'string')) {
     throw new ConfigError(`${label}: claudeArgs must be an array of strings`)
@@ -168,7 +175,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
     workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
   }
 
-  return Object.freeze({ project, sessionPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
+  return Object.freeze({ project, sessionPrefix, branchPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
@@ -245,6 +252,7 @@ export function defaultConfig(project: string): Obj {
   return {
     project,
     sessionPrefix: 'dev',
+    branchPrefix: DEFAULT_BRANCH_PREFIX,
     claudeArgs: [],
     port: DEFAULT_PORT,
     stations: { testDb: null, servers: null },

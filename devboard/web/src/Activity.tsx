@@ -20,7 +20,7 @@ function plural(n: number): string {
   return `${n} PR${n === 1 ? '' : 's'}`
 }
 
-export function ActivityPanel({ activity }: { activity: Snapshot['activity'] }) {
+export function ActivityPanel({ activity, branchPrefix }: { activity: Snapshot['activity']; branchPrefix: string }) {
   const weeks = activityWeeks(activity.prs, new Date())
   const days = weeks.flat().filter((d): d is ActivityDay => d !== null)
   const total = days.reduce((n, d) => n + d.prs.length, 0)
@@ -79,7 +79,7 @@ export function ActivityPanel({ activity }: { activity: Snapshot['activity'] }) 
           ) : (
             <ul className="max-h-48 space-y-1 overflow-y-auto">
               {day.prs.map((pr) => {
-                const kind = prKind(pr)
+                const kind = prKind(pr, branchPrefix)
                 return (
                   <li key={pr.number} className="flex items-baseline gap-1.5">
                     <span className={`shrink-0 rounded px-1 text-[10px] font-medium ${KIND_TONES[kind]}`}>{kind}</span>
@@ -98,7 +98,7 @@ export function ActivityPanel({ activity }: { activity: Snapshot['activity'] }) 
   )
 }
 
-export function ActivityButton({ activity }: { activity: Snapshot['activity'] }) {
+export function ActivityButton({ activity, branchPrefix }: { activity: Snapshot['activity']; branchPrefix: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
 
@@ -140,7 +140,7 @@ export function ActivityButton({ activity }: { activity: Snapshot['activity'] })
       {open && (
         // pt-1 rather than a margin, so the pointer can cross into the panel without leaving.
         <div className="absolute top-full right-0 z-20 pt-1">
-          <ActivityPanel activity={activity} />
+          <ActivityPanel activity={activity} branchPrefix={branchPrefix} />
         </div>
       )}
     </span>

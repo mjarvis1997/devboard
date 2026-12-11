@@ -10,9 +10,6 @@ export function isStatus(s: string): s is Status {
   return (Object.values(STATUS) as string[]).includes(s)
 }
 
-// Every branch a session pushes starts with this; devboard ignores other PRs.
-export const BRANCH_PREFIX = 'claude/'
-const WORK_BRANCH = /^claude\/(\d+)-(.+)$/
 const SLUG_MAX = 40
 
 // Lower-case words joined by `-`, at most 40 characters.
@@ -25,14 +22,16 @@ export function slugify(title: string): string {
     .replace(/-+$/, '')
 }
 
-export function workBranch(issue: number, title: string): string {
+// Work branches are <prefix><n>-<slug>, the prefix being the config's branchPrefix; devboard ignores PRs without it.
+export function workBranch(issue: number, title: string, prefix: string): string {
   const slug = slugify(title)
   if (!slug) throw new Error('a work branch needs a title with at least one letter or digit')
-  return `${BRANCH_PREFIX}${issue}-${slug}`
+  return `${prefix}${issue}-${slug}`
 }
 
-export function parseWorkBranch(ref: string): { issue: number; slug: string } | null {
-  const m = WORK_BRANCH.exec(ref)
+export function parseWorkBranch(ref: string, prefix: string): { issue: number; slug: string } | null {
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const m = new RegExp(`^${escaped}(\\d+)-(.+)$`).exec(ref)
   return m ? { issue: Number(m[1]), slug: m[2] } : null
 }
 
