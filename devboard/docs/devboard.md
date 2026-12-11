@@ -181,6 +181,8 @@ The GitHub checks need `gh` authenticated as the profile's account, so outside `
 
 `devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand.
 
+`devboard track <moment> <issue>` runs the [tracker](#tracker) actions `devboard.json` maps to a workflow moment; the skills call it wherever they used to set Status.
+
 `devboard board-options` reads a board's Status options as JSON on stdin (`[{ id, name, color, description }]`) and prints the plan for matching them to the [Project board](#project-board) names: `changes`, a `rows` table (keep, rename, or add), and the full `options` list for `updateProjectV2Field`, with each existing option's `id` kept ([`src/board.ts`](../src/board.ts)). The `/devboard:setup` skill sends that list unchanged.
 
 For UI work: `bun run dev:server` (API on 4300) and `bun run dev` (Vite on 4301, proxying `/api` and `/hooks`) in `devboard/`, both started from the target repo's checkout so the config is found. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
@@ -202,7 +204,7 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
 
 ```jsonc
 {
-  // GitHub project the skills set Status on through `devboard status`; the board doesn't read it; required
+  // GitHub project the tracker's move actions set fields on; the board doesn't read it; required
   "project": "my-app",
   // tmux session names: <prefix>-<verb>-<issue>; default "dev"
   "sessionPrefix": "app",
@@ -225,15 +227,41 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
       // Stop serving only removes worktrees under this; default shown
       "serveWorktreePrefix": ".claude/worktrees/serve-"
     }
+  },
+  // what `devboard track` does at each workflow moment; omitted: nothing
+  "tracker": {
+    "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }, { "assign": "me" }],
+    "work-ready": [{ "comment": "Ready for review." }]
   }
 }
 ```
 
 `${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`). The page shows only configured stations and leaves the Stations panel out when there are none; the cat room keeps the scratching post and cat tree as furniture, empty. Below, `<prefix>` is the configured `sessionPrefix`, and paths and commands not under devboard are examples.
 
+### Tracker
+
+The skills never set a project field by name. At each workflow moment they run `devboard track <moment> <issue>`, which runs the actions `tracker` maps to that moment, in order ([`src/tracker.ts`](../src/tracker.ts)). With no `tracker`, or a moment missing from it, nothing is written.
+
+| Moment | Fired by |
+| --- | --- |
+| `filed` | `/devboard:issue` after creating an issue, `/scout promote` per new issue, `/refine` for split children that still need refining |
+| `refined` | `/refine` when the issue is ready to plan, and for split children that are ready |
+| `plan-started`, `plan-ready` | `/p` at its claim, and once the plan file is written (a re-plan fires both) |
+| `work-started`, `work-ready` | `/work` at its claim, and after the PR is marked ready |
+
+Each action is an object with one key:
+
+- `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
+- `comment`: `"<text>"` comments the text on the issue, as is.
+- `assign`: `"<login>"` adds an assignee; `"me"` is `$GITHUB_USERNAME`, the dev, not `gh`'s `@me`, which in a session is often the bot account.
+
+Unknown moments, unknown action keys, and empty strings are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
+
+The standard mapping, which `/devboard:setup` offers and this repo uses, keeps a GitHub board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `plan-ready` and `work-ready` → `In Review`, each a `move` on `Status`.
+
 ### Project board
 
-devboard finds the board by exact title among the repo owner's projects: the title must equal `project`, case included. The skills set its Status field through `devboard status` to the options `Backlog`, `To Do`, `In Progress`, and `In Review` ([`STATUS`](../src/traces.ts)), also matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed. Other options, such as `Done`, are ignored. The board itself never reads Status: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); writing a stage back to a team board whose lanes can't be renamed is [#18](https://github.com/mjarvis1997/devboard/issues/18). `/devboard:setup` makes those changes as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)).
+devboard finds the board by exact title among the repo owner's projects: the title must equal `project`, case included. The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); only the [tracker](#tracker)'s `move` actions write to it. With the standard mapping its Status field needs the options `Backlog`, `To Do`, `In Progress`, and `In Review`, matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed ([`STATUS`](../src/traces.ts)). Other options, such as `Done`, are ignored. `/devboard:setup` makes those changes, when it writes the standard mapping, as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)). `devboard status <n> [<status>]` prints or sets an issue's Status by hand.
 
 ## Happy path
 
@@ -297,7 +325,6 @@ Each dev runs their own devboard on their own laptop; there is no shared server.
 
 - A pixel-art room view of the same `/api/state` (sessions at stations, the test-DB queue, a wave for waiting-on-you), as a third page alongside the main board and the [cat room](#cat-room-pets).
 - HTTPS and push notifications for waiting-on-you, through Tailscale Serve.
-- Writing the derived stage back to a tracker's Status: [#18](https://github.com/mjarvis1997/devboard/issues/18).
 
 ## Session hooks
 
@@ -356,7 +383,7 @@ Branch names and the approach marker are the [traces](#traces) defined in [`src/
 
 Working signals come before planning, so an idle plan session left open beside a work session doesn't pull the card back. Planning ends when the plan is written, not when its session ends, so a finished plan session doesn't hide **Work**; a re-plan that leaves the file untouched stays in Planning until its session is stopped. Another dev's board, which has neither the plan file nor the sessions, shows a planned issue as To Do until its work PR opens. When an issue has several work PRs (a resume), the open one wins, else the latest merged. Each issue also carries `hasPlan` (this laptop has its plan file), `needsApproachChoice` (in `plan_review`, the plan file carries the approach marker), `changesRequested` (the ready work PR's review decision, in `work_review`), `mergeConflict` (the open work PR's `mergeable` is `CONFLICTING`; `UNKNOWN`, which GitHub returns until it has computed it, counts as no conflict), `stepsDone`/`stepsTotal` from the plan file's checklist in every stage (`null` without a plan file), `claimedBy` (assignee logins), `teammate` (open and not done, with assignees that don't include `GITHUB_USERNAME`; with the login unknown, never), `updatedAt` (the issue's last change on GitHub), and for `done` issues `completedAt` (when the issue closed, else when its work PR merged). Only the 10 latest `done` issues by `completedAt` are kept. `GET /api/plan/<n>` returns the issue's plan file as `{ markdown, updatedAt, steps }`, or 404 when this laptop has none. Separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones. `GET /api/state` returns `{ fetchedAt, rateLimit, issues, scoutReports, backlog, activity: { prs, error? }, error? }`; `GET /api/events` is an SSE stream that sends it on connect and on every change. A failed poll keeps the last good issues and sets `error`, and pauses every GitHub call (both polls and the refresh after a launch) until the token's GraphQL budget resets when it is spent, else for 5 minutes; `error` ends with the time it will retry.
 
-The server runs as its [profile](#profiles): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs no `project` scope for the board; the skills' `devboard status` calls need it to set `Status`. GraphQL is limited to 5000 points an hour per token, not requests, and every devboard, preview, and session using the same token shares its budget. The pipeline query costs about 5 points, so a devboard spends about 300 an hour on it plus 60 or more on the heatmap (1 point a page); at the old 20 s cadence two devboards and their sessions ran the budget out. The pipeline query also asks for its `rateLimit` (`cost`, `limit`, `remaining`, `resetAt`): the server logs it on every poll, and the page header shows it after the last poll's time as a small bar that fills as the budget is used (amber past four fifths), with the reset time. A failed poll keeps the last reading.
+The server runs as its [profile](#profiles): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs no `project` scope for the board; the skills' `devboard track` calls need it for `move` actions. GraphQL is limited to 5000 points an hour per token, not requests, and every devboard, preview, and session using the same token shares its budget. The pipeline query costs about 5 points, so a devboard spends about 300 an hour on it plus 60 or more on the heatmap (1 point a page); at the old 20 s cadence two devboards and their sessions ran the budget out. The pipeline query also asks for its `rateLimit` (`cost`, `limit`, `remaining`, `resetAt`): the server logs it on every poll, and the page header shows it after the last poll's time as a small bar that fills as the budget is used (amber past four fifths), with the reset time. A failed poll keeps the last reading.
 
 ## Plans
 
@@ -375,7 +402,7 @@ devboard reads the workflow's state from what the skills leave on GitHub and on 
 | work branch | `claude/<n>-<slug>`, the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <n> <title…>` |
 | approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
 | work worktree | `.claude/worktrees/work-<n>` in the checkout | none: `/devboard:work` enters it with `EnterWorktree`, named `work-<n>` |
-| project `Status` (written, not read by the board) | `To Do`, `In Progress`, `In Review` (and `Backlog`, which refine and scout promote file into) | `devboard status <n> [<status>]` (prints it, or adds the issue to the project and sets it) |
+| tracker actions (written, not read by the board) | whatever the repo's [`tracker`](#tracker) maps to the moment: project fields, comments, assignees | `devboard track <moment> <n>` |
 
 The helpers run `gh` in the repo root with whatever token it has, and read the project from `devboard.json`.
 
@@ -416,7 +443,7 @@ A board running a devboard older than 0.12.0 never registers, so it is not liste
 - `work` when this laptop has no plan file for the issue and it has no open work PR ("plan it here first"). With an open work PR, **Resume** and **Re-work** launch without the plan and go by the PR's review feedback;
 - `serve` while the dev servers serve a different issue: 409 with `confirm: true`; repeat with `confirm: true` to replace it (serving is last-one-wins).
 
-**The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches `Status`; the skills set that. `serve`, `scout`, and `promote` claim nothing.
+**The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches the project; the skills' [tracker](#tracker) moments do. `serve`, `scout`, and `promote` claim nothing.
 
 `POST /api/assign { issue }` assigns an issue in Backlog to `GITHUB_USERNAME` with the profile's token, then re-polls GitHub so it moves to To Do at once. It refuses with a 409 when `GITHUB_USERNAME` is unset, or when the issue is not in the board's current Backlog (assigned since, closed, or a scout report), so a stale page can't take a claim.
 

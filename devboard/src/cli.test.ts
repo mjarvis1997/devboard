@@ -53,6 +53,7 @@ function stub(
     stop: async () => { throw new Error('not in this test') },
     pluginDir: () => '/pkg/plugin',
     plansDir: () => '/data/devboard/plans/o/r',
+    username: () => 'dev',
   }
   return { deps, calls, out, err }
 }
@@ -69,7 +70,7 @@ describe('linkLine', () => {
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])
@@ -132,6 +133,32 @@ describe('cli helpers', () => {
     expect(await cli(['status', '252', 'In Progress'], s.deps)).toBe(0)
     expect(s.calls.at(-1)).toEqual(['project', 'item-edit', '--id', 'I', '--project-id', 'P', '--field-id', 'F', '--single-select-option-id', 'O'])
     expect(s.out).toEqual(['#252 → In Progress'])
+  })
+
+  test('track with nothing mapped prints nothing and exits 0', async () => {
+    const s = stub()
+    expect(await cli(['track', 'plan-ready', '252'], s.deps)).toBe(0)
+    expect([...s.out, ...s.err, ...s.calls]).toEqual([])
+  })
+
+  test('track with an unknown moment exits 1 listing the moments', async () => {
+    const s = stub()
+    expect(await cli(['track', 'done', '252'], s.deps)).toBe(1)
+    expect(s.err[0]).toContain('unknown moment "done"; one of: filed, refined, plan-started')
+    expect(s.calls).toEqual([])
+  })
+
+  test('track runs the mapped actions; a failure goes to err and still exits 0', async () => {
+    const c = parseConfig({ project: 'p', tracker: { 'work-ready': [{ move: { option: 'Gone' } }, { comment: 'Ready.' }, { assign: 'me' }] } })
+    const s = stub({
+      'repo view': 'owner\n',
+      'project list': JSON.stringify({ projects: [{ title: 'test-project', number: 3, id: 'P' }] }),
+      'project field-list': JSON.stringify({ fields: [{ id: 'F', name: 'Status', options: [{ id: 'O', name: 'In Review' }] }] }),
+    }, null, c)
+    expect(await cli(['track', 'work-ready', '252'], s.deps)).toBe(0)
+    expect(s.err).toEqual(['#252 work-ready: Status → Gone failed: no "Gone" option on the test-project project\'s Status field'])
+    expect(s.out).toEqual(['#252 work-ready: commented', '#252 work-ready: assigned dev'])
+    expect(s.calls.slice(-2)).toEqual([['issue', 'comment', '252', '--body', 'Ready.'], ['issue', 'edit', '252', '--add-assignee', 'dev']])
   })
 
   test('branch work and approach-marker print', async () => {

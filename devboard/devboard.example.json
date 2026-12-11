@@ -12,5 +12,9 @@
       "appPort": 3000,
       "serveWorktreePrefix": ".claude/worktrees/serve-"
     }
+  },
+  "tracker": {
+    "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }, { "assign": "me" }],
+    "work-ready": [{ "move": { "option": "In Review" } }, { "comment": "Ready for review." }]
   }
 }

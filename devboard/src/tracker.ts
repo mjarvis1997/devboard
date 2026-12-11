@@ -1,0 +1,102 @@
+// The tracker actions devboard.json maps to named workflow moments, run by `devboard track`. See docs/devboard.md#configuration.
+import { CONFIG_FILE, ConfigError } from './config'
+
+export const MOMENTS = ['filed', 'refined', 'plan-started', 'plan-ready', 'work-started', 'work-ready'] as const
+export type Moment = (typeof MOMENTS)[number]
+
+export type TrackerAction = { move: { field: string; option: string } } | { comment: string } | { assign: string }
+export type Tracker = Partial<Record<Moment, TrackerAction[]>>
+
+export function isMoment(s: string): s is Moment {
+  return (MOMENTS as readonly string[]).includes(s)
+}
+
+type Obj = Record<string, unknown>
+
+function isObj(v: unknown): v is Obj {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function fail(at: string, what: string): never {
+  throw new ConfigError(`${CONFIG_FILE}: ${at} ${what}`)
+}
+
+function nonEmpty(v: unknown, at: string): string {
+  if (typeof v !== 'string' || v === '') fail(at, 'must be a non-empty string')
+  return v
+}
+
+function parseAction(raw: unknown, at: string): TrackerAction {
+  if (!isObj(raw) || Object.keys(raw).length !== 1) fail(at, 'must be an object with one of move, comment, assign')
+  const [key] = Object.keys(raw)
+  const v = raw[key]
+  switch (key) {
+    case 'move': {
+      if (!isObj(v)) fail(`${at}.move`, 'must be an object with field and option')
+      for (const k of Object.keys(v)) if (k !== 'field' && k !== 'option') fail(`${at}.move`, `has unknown key ${k}`)
+      const field = v.field === undefined ? 'Status' : nonEmpty(v.field, `${at}.move.field`)
+      return { move: { field, option: nonEmpty(v.option, `${at}.move.option`) } }
+    }
+    case 'comment':
+      return { comment: nonEmpty(v, `${at}.comment`) }
+    case 'assign':
+      return { assign: nonEmpty(v, `${at}.assign`) }
+  }
+  fail(at, `has unknown action ${key}; one of move, comment, assign`)
+}
+
+export function parseTracker(raw: unknown): Tracker {
+  if (raw === undefined) return {}
+  if (!isObj(raw)) fail('tracker', 'must be an object')
+  const tracker: Tracker = {}
+  for (const [moment, actions] of Object.entries(raw)) {
+    if (!isMoment(moment)) fail('tracker', `has unknown moment ${moment}; one of ${MOMENTS.join(', ')}`)
+    if (!Array.isArray(actions)) fail(`tracker.${moment}`, 'must be an array of actions')
+    tracker[moment] = actions.map((a, i) => parseAction(a, `tracker.${moment}[${i}]`))
+  }
+  return tracker
+}
+
+// What the actions touch, stubbed in tests.
+export interface TrackerDeps {
+  move: (issue: number, field: string, option: string) => Promise<void>
+  comment: (issue: number, body: string) => Promise<void>
+  assign: (issue: number, login: string) => Promise<void>
+  // The dev's login, for `me`; gh's @me would be the session's bot account.
+  username: string | undefined
+}
+
+function describeAction(a: TrackerAction): string {
+  if ('move' in a) return `${a.move.field} → ${a.move.option}`
+  if ('comment' in a) return 'comment'
+  return `assign ${a.assign}`
+}
+
+async function runAction(issue: number, a: TrackerAction, deps: TrackerDeps): Promise<string> {
+  if ('move' in a) {
+    await deps.move(issue, a.move.field, a.move.option)
+    return describeAction(a)
+  }
+  if ('comment' in a) {
+    await deps.comment(issue, a.comment)
+    return 'commented'
+  }
+  const login = a.assign === 'me' ? deps.username : a.assign
+  if (!login) throw new Error('assign me needs $GITHUB_USERNAME, which is unset')
+  await deps.assign(issue, login)
+  return `assigned ${login}`
+}
+
+// Each action in order; a failure is reported and the next one still runs.
+export async function runMoment(moment: Moment, issue: number, actions: TrackerAction[], deps: TrackerDeps): Promise<{ ok: boolean; line: string }[]> {
+  const results: { ok: boolean; line: string }[] = []
+  for (const a of actions) {
+    const at = `#${issue} ${moment}:`
+    try {
+      results.push({ ok: true, line: `${at} ${await runAction(issue, a, deps)}` })
+    } catch (e) {
+      results.push({ ok: false, line: `${at} ${describeAction(a)} failed: ${e instanceof Error ? e.message : String(e)}` })
+    }
+  }
+  return results
+}

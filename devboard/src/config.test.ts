@@ -14,6 +14,7 @@ describe('parseConfig', () => {
       claudeArgs: [],
       port: 4300,
       stations: { testDb: null, servers: null },
+      tracker: {},
     })
   })
 
@@ -50,6 +51,14 @@ describe('parseConfig', () => {
       [{ project: 'p', stations: { servers: { lockDir: '/x', down: 'd', appPort: '3000' } } }, 'stations.servers.appPort must be'],
     ]
     for (const [raw, message] of bad) expect(() => parseConfig(raw, env)).toThrow(message)
+  })
+})
+
+describe('parseConfig, tracker', () => {
+  test('the tracker key is parsed into moment → actions', () => {
+    const c = parseConfig({ project: 'p', tracker: { filed: [{ move: { field: 'Status', option: 'Backlog' } }] } }, env)
+    expect(c.tracker).toEqual({ filed: [{ move: { field: 'Status', option: 'Backlog' } }] })
+    expect(() => parseConfig({ project: 'p', tracker: { done: [] } }, env)).toThrow('tracker has unknown moment done')
   })
 })
 
