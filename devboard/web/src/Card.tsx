@@ -58,6 +58,18 @@ function subscribeHash(onChange: () => void) {
   return () => window.removeEventListener('hashchange', onChange)
 }
 
+export function Labels({ labels }: { labels: { name: string; color: string }[] }) {
+  return (
+    <>
+      {labels.map((l) => (
+        <span key={l.name} className="rounded px-1.5 text-[11px]" style={{ backgroundColor: `#${l.color}40`, color: `#${l.color}` }}>
+          {l.name}
+        </span>
+      ))}
+    </>
+  )
+}
+
 export function Card({
   issue,
   live,
@@ -93,11 +105,7 @@ export function Card({
         ))}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1">
-        {issue.labels.map((l) => (
-          <span key={l.name} className="rounded px-1.5 text-[11px]" style={{ backgroundColor: `#${l.color}40`, color: `#${l.color}` }}>
-            {l.name}
-          </span>
-        ))}
+        <Labels labels={issue.labels} />
         {steps && <Badge tone="zinc">steps {issue.stepsDone}/{issue.stepsTotal}</Badge>}
         {issue.needsApproachChoice && <Badge tone="amber">choose approach</Badge>}
         {issue.changesRequested && <Badge tone="amber">changes requested</Badge>}

@@ -1,4 +1,4 @@
-// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, scout reports.
+// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog, scout reports.
 // What each part means: docs/devboard.md.
 import { finished } from '../../src/finished'
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
@@ -6,7 +6,7 @@ import { sessionName } from '../../src/names'
 import { waitingRows } from '../../src/waiting'
 import { Actions, CLOSE_HINT, JoinButton, STOP_SERVING, sessionActions, sessionLabel, sessionTone, stopAction } from './actions'
 import { ActivityButton } from './Activity'
-import { Card, Link, ago } from './Card'
+import { Card, Labels, Link, ago } from './Card'
 import { ScoutButton } from './Scout'
 import { servedAppUrl } from './servedApp'
 import { Switcher } from './Switcher'
@@ -108,6 +108,45 @@ function RecentlyCompleted({ board }: { board: Snapshot }) {
             <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} reports={board.scoutReports} />
           ))}
         </div>
+      )}
+    </Collapsible>
+  )
+}
+
+// Open unassigned issues: Assign to me claims one, and it moves into your To Do lane.
+function Backlog({ board }: { board: Snapshot }) {
+  const backlog = board.backlog
+  return (
+    <Collapsible title="Backlog" count={backlog.length} open={backlog.length > 0}>
+      {backlog.length === 0 ? (
+        <p className="text-sm text-zinc-500">No unassigned open issues.</p>
+      ) : (
+        <>
+          {!board.login && <p className="mb-2 text-sm text-zinc-400">Launches and assigning need GITHUB_USERNAME: start the board with devboard start.</p>}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {backlog.map((i) => {
+              const assign = {
+                label: 'Assign to me',
+                path: '/api/assign',
+                body: { issue: i.number },
+                hint: 'Assign this issue to you on GitHub; it moves into your To Do lane',
+              }
+              return (
+                <div key={i.number} className="rounded-md bg-zinc-900 p-2 text-sm ring-1 ring-zinc-800">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <Link href={i.url}>#{i.number}</Link>
+                    <span className="min-w-0 break-words text-zinc-200">{i.title}</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <Labels labels={i.labels} />
+                    <span className="text-xs text-zinc-500">{ago(i.updatedAt)}</span>
+                  </div>
+                  {board.login && <Actions actions={[assign]} />}
+                </div>
+              )
+            })}
+          </div>
+        </>
       )}
     </Collapsible>
   )
@@ -315,6 +354,7 @@ export function App() {
           <Pipeline board={board} />
           <Teammates board={board} />
           <RecentlyCompleted board={board} />
+          <Backlog board={board} />
           <ScoutReports board={board} />
         </>
       )}
