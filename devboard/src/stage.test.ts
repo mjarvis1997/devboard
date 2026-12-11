@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
 import { BRANCH_PREFIX, workBranch } from './traces'
 
 function issue(over: Partial<GhIssue> = {}): GhIssue {
@@ -169,6 +169,20 @@ describe('onBoard', () => {
     expect(onBoard(issue())).toBe(false)
     expect(onBoard(issue({ assignees: alice }))).toBe(true)
     expect(onBoard(issue({ state: 'CLOSED' }))).toBe(true)
+  })
+})
+
+describe('backlogIssues', () => {
+  test('open unassigned issues only, most recently updated first', () => {
+    const alice = [{ login: 'alice', avatarUrl: 'a' }]
+    const bug = [{ name: 'bug', color: 'f00' }]
+    const older = issue({ number: 1, labels: bug, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
+    const newer = issue({ number: 2, updatedAt: '2026-10-03T00:00:00Z' })
+    const taken = issue({ number: 3, assignees: alice })
+    const closed = issue({ number: 4, state: 'CLOSED' })
+    const backlog = backlogIssues([older, taken, newer, closed])
+    expect(backlog.map((i) => i.number)).toEqual([2, 1])
+    expect(backlog[1]).toEqual({ number: 1, title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
   })
 })
 

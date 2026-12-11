@@ -10,7 +10,7 @@ import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
-import { deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
 import { workWorktree } from './traces'
 import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './types'
 
@@ -73,6 +73,7 @@ function build(): Snapshot {
     login: LOGIN,
     issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
     scoutReports: pipeline.scoutReports,
+    backlog: backlogIssues(pipeline.issues),
     sessions: registry.list(),
     sessionPrefix: config().sessionPrefix,
     stations,
