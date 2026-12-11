@@ -56,7 +56,7 @@ Then open the dashboard and work tickets through the [ticket workflow](./plugin/
 
 ## Working on this repo
 
-This repo uses its own ticket workflow; see [docs/](./docs/index.md). The files `/devboard:setup` copies into a repo (dev-stack and worktree scripts, rulesets, the OKF docs check) are in [plugin/templates/](./plugin/templates/).
+This repo uses its own ticket workflow; see [docs/](./docs/index.md). The files `/devboard:setup` copies into a repo (dev-stack and worktree scripts, the OKF docs check), and the rulesets its report suggests, are in [plugin/templates/](./plugin/templates/).
 
 ## License
 

@@ -12,7 +12,7 @@ What a repo needs so the `devboard` plugin's skills can run the [ticket workflow
 
 A repo set up before the plugin was renamed names skills that no longer exist in its `CLAUDE.md` and docs: run `/devboard:setup` there once after upgrading, and it offers to rewrite them.
 
-Run `/devboard:setup` at the repo's root to have Claude prepare the project board, the repo's GitHub settings, and the files below, grounded in the repo's own commands. It shows the diff before committing and lists the manual steps left, with `devboard doctor`'s report. It is safe to run again, for example once the board exists. A new project can start from the [web-db-factory](#7-starting-fresh) template, which has all of this already.
+Run `/devboard:setup` at the repo's root to have Claude prepare the project board and the files below, grounded in the repo's own commands. It shows the diff before committing and lists the manual steps left, with `devboard doctor`'s report, ending with the [GitHub settings](#5-github-repo-settings) for an admin to apply. It is safe to run again, for example once the board exists. A new project can start from the [web-db-factory](#7-starting-fresh) template, which has all of this already.
 
 ## 1. The plugin comes with devboard
 
@@ -119,10 +119,10 @@ A repo set up before profiles has a `.env.claude` and `envFile`, `secrets`, and 
 
 ## 5. GitHub repo settings
 
-A repo admin applies these; `/devboard:setup` applies them itself when its `gh` account is an admin, else prints the commands.
+A repo admin applies the rulesets and delete-branch-on-merge; `/devboard:setup` never changes them, and its report suggests them with the commands. `devboard doctor` shows each as an Optional line.
 
 * **`main` ruleset**: [`templates/ruleset-main.json`](../templates/ruleset-main.json) requires a PR with an approving review, dismisses stale approvals, allows only squash and rebase merges (no merge commits), and blocks force-pushes and deletion, with an empty bypass list. So the bot can never merge or push `main`, and the skills' "never merge" rule is enforced, not just convention. Add CI as a required check by appending [`templates/ruleset-required-check.json`](../templates/ruleset-required-check.json) to its `rules` with the job's name. Apply it with `gh api --method POST repos/<owner>/<repo>/rulesets --input ruleset-main.json`. GitHub never lets you approve your own PR, so a solo developer's own PRs need a second reviewer or an admin override; the bot's PRs, which are the workflow's, don't.
-* **Bot branches** (optional): [`templates/ruleset-bot-branches.json`](../templates/ruleset-bot-branches.json) blocks creating, updating, or deleting any branch except `claude/**` (the `branchPrefix`; `/devboard:setup` substitutes another one) for everyone but repo admins. Then a write-role bot can push only `<prefix>*`. Use it only when every human who merges is an admin, since it also blocks merges by non-admins.
+* **Bot branches** (optional): [`templates/ruleset-bot-branches.json`](../templates/ruleset-bot-branches.json) blocks creating, updating, or deleting any branch except `claude/**` (the `branchPrefix`; the command in setup's report substitutes another one) for everyone but repo admins. Then a write-role bot can push only `<prefix>*`. Use it only when every human who merges is an admin, since it also blocks merges by non-admins.
 * **Delete head branches**: `gh api --method PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`, so merged `<prefix>*` branches don't pile up.
 * **Board**: devboard can't configure the board's views or built-in workflows. In the board's UI, give it a Board view grouped by Status; the built-in "Item closed" workflow can stay as it is.
 * **Ignore `.claude/worktrees/`**, where the ticket sessions' worktrees live: in `.gitignore` with a committed config, in `.git/info/exclude` with a per-user one ([What setup writes](#what-setup-writes-by-config-location)).
