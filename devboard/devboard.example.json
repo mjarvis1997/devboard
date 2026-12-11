@@ -16,5 +16,15 @@
   "tracker": {
     "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }, { "assign": "me" }],
     "work-ready": [{ "move": { "option": "In Review" } }, { "comment": "Ready for review." }]
+  },
+  "workflow": {
+    "worktreeSetup": "bun install",
+    "verify": "bun test and bun run typecheck",
+    "commitAreas": "app, api, dev",
+    "commitFormat": "`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.",
+    "tryIt": "bin/dev/dev-stack.sh up --app, then open http://localhost:3000",
+    "docs": "docs/index.md",
+    "scale": "",
+    "serveNotes": ""
   }
 }

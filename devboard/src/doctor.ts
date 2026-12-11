@@ -1,7 +1,7 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
 import { planStatusOptions, type BoardOption } from './board'
-import { dashboardPort, type Config } from './config'
+import { configKeys, dashboardPort, type Config } from './config'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
@@ -29,6 +29,8 @@ export interface DoctorDeps {
   home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
   pluginDir: string | null
+  // The config file devboard read, and its JSON as written.
+  configFile: { path: string; raw: Record<string, unknown> }
 }
 
 const ok = (name: string, detail?: string): Result => ({ name, status: 'ok', detail })
@@ -124,6 +126,34 @@ function plugin(d: DoctorDeps): Result[] {
   ]
 }
 
+// Keys this version knows that the file doesn't state. Defaults still apply, so this is informational.
+export function notStated(raw: Record<string, unknown>): string[] {
+  const has = (key: string) => {
+    let v: unknown = raw
+    for (const part of key.split('.')) {
+      if (typeof v !== 'object' || v === null || !Object.hasOwn(v, part)) return false
+      v = (v as Record<string, unknown>)[part]
+    }
+    return true
+  }
+  const stations = (raw.stations ?? {}) as Record<string, unknown>
+  const out: string[] = []
+  for (const key of configKeys()) {
+    const [top, sub, leaf] = key.split('.')
+    // A station that is off has no keys to state, tracker moments are opt-in, and an absent workflow is listed once.
+    if (top === 'stations' && leaf && stations[sub] == null) continue
+    if (top === 'tracker' && sub) continue
+    if (top === 'workflow' && sub && !has('workflow')) continue
+    if (!has(key)) out.push(key === 'workflow' ? 'workflow (read from CLAUDE.md)' : key)
+  }
+  return out
+}
+
+function configResult(d: DoctorDeps): Result {
+  const missing = notStated(d.configFile.raw)
+  return ok('config', `${d.configFile.path}${missing.length ? ` — not stated: ${missing.join(', ')}` : ''}`)
+}
+
 function repoFiles(d: DoctorDeps): Result[] {
   const out: Result[] = []
   const settings = json<{ hooks?: unknown }>(d.read('.claude/settings.json') ?? '')
@@ -216,6 +246,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
     home(d),
     ...profileEnv(d),
     ...plugin(d),
+    configResult(d),
     ...repoFiles(d),
     await ignored(d),
     ...serverScript(c, d),

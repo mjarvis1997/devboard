@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { cli, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
-import { parseConfig, type Config } from './config'
+import { defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 
 const FIXTURES = new URL('../test/fixtures/locks', import.meta.url).pathname
@@ -37,6 +37,7 @@ function stub(
   host: string | null = null,
 ) {
   const calls: string[][] = []
+  const disk: Record<string, string> = {}
   const out: string[] = []
   const err: string[] = []
   const deps: Deps = {
@@ -54,8 +55,18 @@ function stub(
     pluginDir: () => '/pkg/plugin',
     plansDir: () => '/data/devboard/plans/o/r',
     username: () => 'dev',
+    configFile: () => '/r/devboard.json',
+    files: () => ({
+      committed: '/r/devboard.json',
+      user: '/h/.devboard/repos/o/r/devboard.json',
+      exists: (path) => path in disk,
+      read: (path) => disk[path],
+      write: (path, text) => {
+        disk[path] = text
+      },
+    }),
   }
-  return { deps, calls, out, err }
+  return { deps, calls, out, err, disk }
 }
 
 describe('linkLine', () => {
@@ -70,7 +81,7 @@ describe('linkLine', () => {
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config'], ['config', '--raw'], ['config', 'a', 'b'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config', '--raw'], ['config', 'a', 'b'], ['config', 'set', 'port'], ['init'], ['init', '--project'], ['init', '--committed'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])
@@ -196,6 +207,13 @@ describe('cli helpers', () => {
     expect([...s.out, ...s.err]).toEqual([])
   })
 
+  test('config with no key prints the file, then the whole config', async () => {
+    const s = stub({}, null, parseConfig({ project: 'p' }))
+    expect(await cli(['config'], s.deps)).toBe(0)
+    expect(s.out[0]).toBe('file=/r/devboard.json')
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ project: 'p', sessionPrefix: 'dev', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
+  })
+
   test('board-options prints the plan for the piped options, without gh', async () => {
     const s = stub({}, '[{"id":"b","name":"Ready","color":"BLUE","description":""}]')
     expect(await cli(['board-options'], s.deps)).toBe(0)
@@ -235,5 +253,75 @@ describe('cli helpers', () => {
     const s = stub({}, null, parseConfig({ project: 'p' }))
     expect(await cli(['serving'], s.deps)).toBe(1)
     expect(s.out).toEqual([])
+  })
+})
+
+describe('init', () => {
+  const USER = '/h/.devboard/repos/o/r/devboard.json'
+
+  test('writes the per-user file with every key at its default, and prints its path', async () => {
+    const s = stub()
+    expect(await cli(['init', '--project', 'Board'], s.deps)).toBe(0)
+    expect(s.out).toEqual([USER])
+    expect(JSON.parse(s.disk[USER])).toEqual(defaultConfig('Board'))
+    expect(s.disk[USER].endsWith('}\n')).toBe(true)
+  })
+
+  test('--committed writes the file in the repo', async () => {
+    const s = stub()
+    expect(await cli(['init', '--committed', '--project', 'Board'], s.deps)).toBe(0)
+    expect(Object.keys(s.disk)).toEqual(['/r/devboard.json'])
+  })
+
+  test('refuses an existing file, and a per-user file while a committed one exists', async () => {
+    const s = stub()
+    s.disk[USER] = '{}'
+    expect(await cli(['init', '--project', 'Board'], s.deps)).toBe(1)
+    expect(s.disk[USER]).toBe('{}')
+    const t = stub()
+    t.disk['/r/devboard.json'] = '{}'
+    expect(await cli(['init', '--project', 'Board'], t.deps)).toBe(1)
+    expect(t.err[0]).toContain('is committed and wins')
+    expect(USER in t.disk).toBe(false)
+  })
+})
+
+describe('config set', () => {
+  const USER = '/h/.devboard/repos/o/r/devboard.json'
+  function withFile(raw: unknown = { project: 'p' }) {
+    const s = stub()
+    s.disk[USER] = JSON.stringify(raw)
+    return s
+  }
+
+  test('numbers, strings, and arrays, in the file the config comes from', async () => {
+    const s = withFile()
+    expect(await cli(['config', 'set', 'port', '4399'], s.deps)).toBe(0)
+    expect(await cli(['config', 'set', 'workflow.verify', 'bun test'], s.deps)).toBe(0)
+    expect(await cli(['config', 'set', 'claudeArgs', '["--model","m"]'], s.deps)).toBe(0)
+    expect(await cli(['config', 'set', 'stations.servers', 'null'], s.deps)).toBe(0)
+    expect(s.disk[USER]).toBe(JSON.stringify({ project: 'p', port: 4399, workflow: { verify: 'bun test' }, claudeArgs: ['--model', 'm'], stations: { servers: null } }, null, 2) + '\n')
+  })
+
+  test('creates a station that was null', async () => {
+    const s = withFile({ project: 'p', stations: { servers: null } })
+    expect(await cli(['config', 'set', 'stations.servers', '{"lockDir":"/l","down":"d"}'], s.deps)).toBe(0)
+    expect(await cli(['config', 'set', 'stations.servers.up', 'bin/up'], s.deps)).toBe(0)
+    expect(JSON.parse(s.disk[USER]).stations.servers).toEqual({ lockDir: '/l', down: 'd', up: 'bin/up' })
+  })
+
+  test('an unknown key or an invalid value exits 1 and leaves the file unchanged', async () => {
+    const s = withFile()
+    expect(await cli(['config', 'set', 'prot', '1'], s.deps)).toBe(1)
+    expect(s.err[0]).toContain('unknown key prot')
+    expect(await cli(['config', 'set', 'port', 'nope'], s.deps)).toBe(1)
+    expect(s.err[1]).toBe(`${USER}: port must be a port number`)
+    expect(s.disk[USER]).toBe('{"project":"p"}')
+  })
+
+  test('with no config, points at init', async () => {
+    const s = stub()
+    expect(await cli(['config', 'set', 'port', '1'], s.deps)).toBe(1)
+    expect(s.err[0]).toContain('run devboard init')
   })
 })
