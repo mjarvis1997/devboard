@@ -71,9 +71,10 @@ Keep it small and single-topic. If the request is really several features, file 
 
 ```bash
 gh issue create --title "<concise imperative title>" --label "<label>" --body-file <scratchpad>/issue-body.md
+devboard track filed <n>
 ```
 
-Pick one label that fits from the repo's set (`gh label list`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem.
+Pick one label that fits from the repo's set (`gh label list`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem. `<n>` is the number in the URL `gh issue create` prints; `devboard track` runs what the repo's `tracker` maps to `filed`, and if it prints a failure or `devboard` is not on `PATH`, say so in one line and carry on.
 
 Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Plan**, once the issue is assigned (assigning puts it on the board).
 

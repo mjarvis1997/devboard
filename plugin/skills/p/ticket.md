@@ -19,13 +19,13 @@ Run `devboard plan path <issue>` on its own and use the printed path, written `<
 
 Then enter a worktree with the `EnterWorktree` tool, named `plan-<issue>`, only so you read the latest `origin/main` rather than whatever the user's checkout has. All later reading happens inside it. The worktree lives under `.claude/worktrees/` (gitignored) and leaves the user's own checkout, branch, and uncommitted changes untouched. Plans are markdown only, so skip the repo's **Worktree setup**. The plan file itself is outside the worktree, at `<plan>`.
 
-Then claim the issue on the project board named in `devboard.json` so other devs can see it is taken. `devboard status <issue>` prints its current Status. If that is `In Progress` or `In Review` and this is not a re-plan, someone else may already have it: stop and ask the user before going on. Otherwise:
+Then claim the issue. Someone else may already have it: stop and ask the user before going on if the issue is assigned and `$GITHUB_USERNAME` is not among its assignees (`gh issue view <issue> --json assignees`), or if this is not a re-plan and an open work PR exists (`gh pr list --head 'claude/<issue>-' --state open`). Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
 ```bash
-devboard status <issue> "In Progress"
+devboard track plan-started <issue>
 ```
 
-If `devboard status` fails (for example the token lacks the `project` scope), say so in one line and carry on: the status is a signal to other devs, not a gate.
+If `devboard track` prints a failure, say so in one line and carry on: the tracker is a signal to other devs, not a gate.
 
 ## 2. Fetch the issue
 
@@ -56,15 +56,15 @@ A visual fork is the exception. When the candidates differ in how something look
 
 When the approach is clear, commit to it: Decisions records the choices made and the alternatives rejected. Do not manufacture alternatives for a ticket that has one sensible answer.
 
-When the file is written, the plan waits on a human, so move the issue on the board:
+When the file is written, the plan waits on a human, so fire that moment:
 
 ```bash
-devboard status <issue> "In Review"
+devboard track plan-ready <issue>
 ```
 
 ## 5. Re-plan
 
-When `<plan>` already exists, the user wants it changed. Nothing is read from GitHub for this: show the plan's title and its Steps checklist in a few lines, then ask what to change, in the session (the user answers in the terminal or the Claude app). Revise the file in place to match, keeping the format, then set `In Review` as above. If the answer is that nothing should change, set `In Review` and stop.
+When `<plan>` already exists, the user wants it changed. Nothing is read from GitHub for this: show the plan's title and its Steps checklist in a few lines, then ask what to change, in the session (the user answers in the terminal or the Claude app). Revise the file in place to match, keeping the format, then fire `plan-ready` as above. If the answer is that nothing should change, fire `plan-ready` and stop.
 
 ## 6. Report and stop
 
