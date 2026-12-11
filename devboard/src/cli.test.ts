@@ -204,6 +204,8 @@ describe('cli helpers', () => {
     const s = stub()
     expect(await cli(['config', '--raw', 'stations.testDb.lockDir'], s.deps)).toBe(1)
     expect(await cli(['config', 'nope'], s.deps)).toBe(1)
+    expect(await cli(['config', 'workflow'], s.deps)).toBe(1)
+    expect(await cli(['config', 'stations.testDb'], s.deps)).toBe(1)
     expect([...s.out, ...s.err]).toEqual([])
   })
 

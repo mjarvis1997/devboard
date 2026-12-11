@@ -23,6 +23,10 @@ describe('parseConfig', () => {
     expect(parseConfig({ project: 'p', stations: { testDb: null, servers: null } }, env).stations).toEqual({ testDb: null, servers: null })
   })
 
+  test('a null workflow is the same as omitted', () => {
+    expect(parseConfig({ project: 'p', workflow: null }, env).workflow).toBeNull()
+  })
+
   test('a partial workflow fills the rest with defaults', () => {
     expect(parseConfig({ project: 'p', workflow: { verify: 'bun test' } }, env).workflow).toEqual({
       worktreeSetup: '',

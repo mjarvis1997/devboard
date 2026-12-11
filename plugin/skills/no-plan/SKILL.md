@@ -7,7 +7,7 @@ description: Make a truly small, fully specified edit with no GitHub issue and n
 
 `/devboard:no-plan <description>`
 
-For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan, and the tracker moments. Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan, and the tracker moments. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## 1. Gate
 
@@ -33,7 +33,7 @@ Then run the repo's **Worktree setup** commands. If they fail, stop and report, 
 
 Do what was asked and nothing else. Verify per the repo's **Verify**, and update any doc the change affects, per the repo's `CLAUDE.md`. When the repo's docs are an OKF bundle (`docs/index.md` declares `okf_version`; [okf.md](${CLAUDE_PLUGIN_ROOT}/docs/okf.md)), keep each touched page's frontmatter valid, list a new page in its folder's `index.md`, and add a bullet under today's `## YYYY-MM-DD` at the top of `docs/log.md`. If the README has a generated docs tree, run `bun test/okf.ts tree`.
 
-Commit with the subject `(<area>) <blurb>`: the [Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages) convention, with the repo's **Commit areas**, without the `#<issue>:` prefix. Usually one commit.
+Commit with the subject the repo's **Commit format** gives outside a ticket. Without one, that is `(<area>) <blurb>`: the [Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages) convention, with the repo's **Commit areas**, without the `#<issue>:` prefix. Usually one commit.
 
 ## 4. Push and open the PR
 

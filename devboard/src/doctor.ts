@@ -143,8 +143,11 @@ export function notStated(raw: Record<string, unknown>): string[] {
     // A station that is off has no keys to state, tracker moments are opt-in, and an absent workflow is listed once.
     if (top === 'stations' && leaf && stations[sub] == null) continue
     if (top === 'tracker' && sub) continue
-    if (top === 'workflow' && sub && !has('workflow')) continue
-    if (!has(key)) out.push(key === 'workflow' ? 'workflow (read from CLAUDE.md)' : key)
+    if (top === 'workflow' && raw.workflow == null) {
+      if (!sub) out.push('workflow (read from CLAUDE.md)')
+      continue
+    }
+    if (!has(key)) out.push(key)
   }
   return out
 }

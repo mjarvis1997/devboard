@@ -4,7 +4,7 @@
 
 Implements the plan `/p <issue>` wrote to this laptop's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
 
-The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## 1. Preconditions
 
@@ -54,7 +54,7 @@ If the branch already exists on `origin`, this is a resume: `git fetch origin cl
 
 Work the steps as [SKILL.md](./SKILL.md) describes, with these additions per step:
 
-- Commit the step, one commit per step, message `#<issue>: (<area>) <step title>`, with `<area>` from the repo's **Commit areas** (drop `(<area>) ` when it has none; see [Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages)). Tick the step ✅ in `<plan>` once its commit is made; devboard reads progress from the ticks.
+- Commit the step, one commit per step, with the subject the repo's **Commit format** gives for the step title. Without one, that is `#<issue>: (<area>) <step title>`, with `<area>` from the repo's **Commit areas** (drop `(<area>) ` when it has none; see [Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages)). Tick the step ✅ in `<plan>` once its commit is made; devboard reads progress from the ticks.
 - A step that cannot be finished as planned stays unticked; say what is missing and why in its **Notes** in the plan, and in the final PR comment (section 6).
 - Rebase onto the latest `main`, then push (section 5).
 - Anything **Verify** says the reviewer must know (such as a schema change pushed on their next start) goes in the PR body.
@@ -128,6 +128,6 @@ When the PR is already ready for review (every step ✅), the resume is a rework
 
 1. Turn the PR back to draft with `gh pr ready <pr> --undo` before anything else, so the board shows it as being worked.
 2. Address the feedback newer than the last push. A change the user asks for in the session counts as review feedback too. When a piece of feedback, on the PR or given in the session, is about [look and feel and leaves the answer open](../design/SKILL.md#when-a-caller-runs-it), run the [design step](../design/SKILL.md) before changing code and build the direction it returns; the session waits on that question, and the PR is already back in draft. Feedback that already names the fix is just done. If the design step says it cannot publish, address the feedback as you would without it. Feedback that would change the plan's scope needs the user, as in [SKILL.md](./SKILL.md); ask rather than redesign.
-3. Commit as `#<issue>: (<area>) address review: <summary>` (one commit per distinct fix), verifying per **Verify**.
+3. Commit with the blurb `address review: <summary>` in the repo's **Commit format** (by default `#<issue>: (<area>) address review: <summary>`), one commit per distinct fix, verifying per **Verify**.
 4. Rebase and push as in section 5, reply on each inline thread you addressed (`gh api 'repos/{owner}/{repo}/pulls/<pr>/comments/<id>/replies' -f body=...`), and post one PR comment listing what changed, naming any direction picked in the design step with its canvas link (private to its owner unless they share it), and ending with the same **Try it** section as the final comment in section 6. Leave resolving threads to the reviewer.
 5. Finish as in section 6: final checks, `gh pr ready <pr>`, `devboard track work-ready <issue>`, refresh a running `serve-<issue>` stack, one terminal line `#<issue> review addressed: <PR url>` plus the links to the changed page when the stack is up, then `ExitWorktree`.

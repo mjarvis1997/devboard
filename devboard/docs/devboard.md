@@ -174,7 +174,7 @@ A classic token of your own doesn't fit: its `repo` scope is read and write on e
 
 The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`). doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
-`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key exits 1 with no output. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
+`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off, or no `workflow`), exits 1 with no output. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 
 `devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<n> app=http://localhost:<appPort> tailnet=http://<host>:<appPort>` (no `tailnet=` without Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
 
@@ -240,7 +240,7 @@ The committed file wins when it exists, and the per-user file is then ignored; t
     "work-ready": [{ "comment": "Ready for review." }]
   },
   // the repo's ticket-workflow settings the skills read (devboard config workflow); each is a string, "" is not set;
-  // omitted: the skills read the ## Ticket workflow section of CLAUDE.md instead (plugin/docs/repo-setup.md#3-the-workflow-settings)
+  // null or omitted: the skills read the ## Ticket workflow section of CLAUDE.md instead (plugin/docs/repo-setup.md#3-the-workflow-settings)
   "workflow": {
     // commands a session runs at a new worktree's root
     "worktreeSetup": "bun install",

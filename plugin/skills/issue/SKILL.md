@@ -9,7 +9,7 @@ description: Turn a short request into a small, well-scoped GitHub issue. Ground
 
 Turns a one-line request into a GitHub issue that captures exactly what was asked — no more. It is the stage before `/p <issue>`: a tight ticket keeps the plan tight, so the job here is to scope well, not to design the feature.
 
-Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)). In a session started with `_rc`, `gh` uses the profile's `GH_TOKEN` and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
+Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)). In a session started with `_rc`, `gh` uses the profile's `GH_TOKEN` and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
 
 ## The rule that matters
 

@@ -122,6 +122,7 @@ describe('doctor', () => {
   test('notStated: an absent workflow is listed once, and stations that are off list no keys', () => {
     const { workflow, ...noWorkflow } = defaultConfig('Board')
     expect(notStated(noWorkflow)).toEqual(['workflow (read from CLAUDE.md)'])
+    expect(notStated({ ...noWorkflow, workflow: null })).toEqual(['workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
     expect(notStated({ project: 'Board', stations: { servers: null } })).toEqual(['sessionPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])

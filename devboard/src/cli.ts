@@ -379,8 +379,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const keys = raw ? rest.slice(1) : rest
       if (keys.length !== 1) break
       const v = configValue(deps.config(), keys[0])
-      // Silent, so a caller can tell a missing key (exit 1) from a value.
-      if (v === undefined) return 1
+      // Silent, so a caller can tell a missing or unset (null) key, such as an absent workflow, from a value.
+      if (v === undefined || v === null) return 1
       deps.out(raw && typeof v === 'string' ? v : JSON.stringify(v))
       return 0
     }

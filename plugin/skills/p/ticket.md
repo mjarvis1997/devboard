@@ -4,7 +4,7 @@
 
 Produces a plan for a GitHub issue as a local file the board shows. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the issue and the board. It never implements anything, and it pushes nothing: no branch, no commit, no PR, no issue comment. Implementation is `/devboard:work <issue>`, which the user starts by clicking **Work** on the card; that click is the approval.
 
-The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the **Ticket workflow** section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md)).
+The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## 1. Preconditions and worktree
 

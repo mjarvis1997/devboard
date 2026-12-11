@@ -156,7 +156,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   const tracker = parseTracker(raw.tracker, label)
 
   let workflow: Workflow | null = null
-  if (raw.workflow !== undefined) {
+  if (raw.workflow != null) {
     const w = raw.workflow
     if (!isObj(w)) throw new ConfigError(`${label}: workflow must be an object`)
     only(w, 'workflow.', WORKFLOW_KEYS, label)
