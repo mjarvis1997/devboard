@@ -64,6 +64,12 @@ describe('doctor', () => {
     expect(await fix(false)).toBe('add .claude/worktrees/ to .git/info/exclude')
   })
 
+  test('a per-user config with no OKF bundle skips the check', async () => {
+    const d = deps({ committed: false, files: { 'docs/index.md': null } })
+    expect((await doctor(c, d)).find((r) => r.name === 'OKF docs bundle')).toEqual({ name: 'OKF docs bundle', status: 'skip', detail: 'optional with a per-user config' })
+    expect(await failing(d)).toEqual([])
+  })
+
   test('server scripts may be absolute paths outside the checkout', async () => {
     const abs = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', up: '/h/.devboard/repos/o/r/bin/dev-stack.sh up', down: '/h/.devboard/repos/o/r/bin/dev-stack.sh down' } } })
     expect((await doctor(abs, deps({ files: { '/h/.devboard/repos/o/r/bin/dev-stack.sh': '#!/bin/sh' } }))).filter((r) => r.status === 'fail')).toEqual([])
