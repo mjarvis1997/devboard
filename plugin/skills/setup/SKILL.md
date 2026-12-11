@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, apply the repo's GitHub settings (main ruleset, delete-branch-on-merge), remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write the repo's devboard config (per-user by default, or committed) and its `workflow` settings with `devboard init` and `devboard config set`, the dev-stack and worktree scripts, and, with a committed config, an OKF docs bundle and the workflow pages, all grounded in the repo's real commands. With a per-user config it writes nothing into the repo and makes no commit. Shows the diff or the config for approval and ends with `devboard doctor` and the manual steps left. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
+description: Set up the current repo for the devboard ticket workflow, following repo-setup.md - make the GitHub project board's Status options match devboard (keeping every item's Status) and link the repo, check the account sessions run as, remove the plugin's old entries from `.claude/settings.json` (the plugin comes with devboard), write the repo's devboard config (per-user by default, or committed) and its `workflow` settings with `devboard init` and `devboard config set`, the dev-stack and worktree scripts, and, with a committed config, an OKF docs bundle and the workflow pages, all grounded in the repo's real commands. With a per-user config it writes nothing into the repo and makes no commit. Shows the diff or the config for approval and ends with `devboard doctor`, the manual steps left, and a suggestion of the repo's GitHub settings (rulesets, delete-branch-on-merge) with the commands an admin runs; it never changes them. Use when the user runs `/devboard:setup` or `/setup`, or asks to set up, onboard, or configure a repo, or its project board, for the devboard plugin or the board.
 ---
 
 # Set up a repo for the workflow
@@ -31,7 +31,6 @@ Ask only what the repo can't answer:
 
 * where the config lives, when the repo has none yet, saying up front that this decides whether setup writes into the repo: **per-user** (the default), for a repo where only this developer uses devboard, so setup writes nothing into the repo and makes no commit; or **committed**, for a team that shares it, so setup writes the workflow files into the repo and commits them ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#what-setup-writes-by-config-location));
 * `sessionPrefix` (suggest a short one from the repo name) and devboard `port` (ask which ports the laptop's other boards and apps use, and suggest a free one);
-* whether to add the optional bot-branches ruleset ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#5-github-repo-settings));
 * whether to migrate `docs/` to an OKF bundle, when it isn't one and the config is committed;
 * whether to set a `claudeArgs` model and effort pin;
 * whether to write the standard tracker mapping, which keeps the board's Status column in step with the workflow (show it, below). Without it the skills' `devboard track` calls write nothing to the board until a `tracker` is added ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)). An existing `tracker` in the config is kept, and the question is not asked;
@@ -53,9 +52,9 @@ The standard mapping:
 
 Follow [board.md](./board.md): find the project board, or create it when allowed; propose linking the repo and, with the standard mapping, renaming or adding its Status options; apply them after the user says yes; and check that no item lost its Status. It skips, changing nothing, when devboard isn't installed or the board can't be found, created, or edited yet. The reason goes in the report.
 
-## 4. Session account and GitHub settings
+## 4. Session account
 
-Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the rulesets and delete-branch-on-merge. Both only propose; nothing changes on GitHub before the user says yes.
+Follow [account.md](./account.md). It only reads and proposes. Setup never changes the repo's GitHub settings: the report suggests them (step 7).
 
 ## 5. Write the files
 
@@ -95,15 +94,30 @@ If the standard mapping was chosen and step 3 found an issue from this repo on t
 
 ## 7. Report what's left
 
-Run `devboard doctor` (inside `_rc`, so its GitHub checks run as the profile's account) and include its ✗ lines with their fixes. Say what steps 3 and 4 changed on GitHub, or why they skipped. Then list the setup steps that need a human, leaving out any already done:
+Run `devboard doctor` (inside `_rc`, so its GitHub checks run as the profile's account) and include its ✗ lines with their fixes. Say what step 3 changed on GitHub, or why it skipped. Then list the setup steps that need a human, leaving out any already done:
 
 * every dev who runs sessions installs devboard, which carries the plugin, per devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#install), adds `eval "$(devboard shell)"` and `GITHUB_USERNAME` to `~/.zshrc`, and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles);
 * the account steps from account.md that are still open;
 * create the GitHub project, if setup couldn't, and give whoever runs setup at least Write on it, then run `/devboard:setup` again for the board; give the board a Board view grouped by Status;
-* the rulesets and settings from repo.md that need an admin, with their commands.
 
 Mention the `workflow` keys you left at `""`, and why.
 
 When the repo has `stations.servers`, add: the frontend dev server must listen on all interfaces and accept `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch opens from a phone.
 
 With a per-user config, end with **Found, not changed**: the cleanups from 5.1 (old plugin entries, `devboard-hook` entries, `/factory:` places), the old-setup items from account.md, an existing `## Ticket workflow` section, and old `claude-remote.sh` scripts or aliases, each with where it is.
+
+End the report with the GitHub settings ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#5-github-repo-settings)), as one line and the commands, unless doctor's Optional lines `main ruleset`, `bot-branches ruleset`, and `delete branch on merge` are all ✓. Fill in `<owner>/<repo>`; leave out the command for a line that is already ✓. Write nothing to the repo or the scratchpad for it.
+
+> Want to make sure your agents can't push to `main` or outside `<prefix>*` branches, and that merged branches are cleaned up? Have a repo admin run:
+
+```bash
+gh api --method POST repos/<owner>/<repo>/rulesets --input "$(devboard plugin-dir)/templates/ruleset-main.json"
+gh api --method POST repos/<owner>/<repo>/rulesets --input "$(devboard plugin-dir)/templates/ruleset-bot-branches.json"
+gh api --method PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true
+```
+
+`<prefix>` is what `devboard branch prefix` prints. When it isn't `claude/`, the bot-branches command fills it into the template instead:
+
+```bash
+sed 's#claude/#<prefix>#g' "$(devboard plugin-dir)/templates/ruleset-bot-branches.json" | gh api --method POST repos/<owner>/<repo>/rulesets --input -
+```
