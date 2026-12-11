@@ -1,6 +1,6 @@
 ---
 name: work
-description: Implement a plan from the per-user plan folder (`devboard plan dir`), step by step, ticking steps ✅ in the plan file. With an issue number it runs the ticket flow instead: checks this laptop has the issue's plan, works in a `work-<issue>` worktree on a `claude/<issue>-<slug>` branch, and opens a PR with a short summary that closes the issue on merge. Use when the user runs `/devboard:work <issue-number>` or `/devboard:work <plan file>` (or `/work …`), or asks to implement or work a plan, ticket, or issue.
+description: Implement a plan from the per-user plan folder (`devboard plan dir`), step by step, ticking steps ✅ in the plan file. With an issue number it runs the ticket flow instead: checks this laptop has the issue's plan, works in a `work-<issue>` worktree on a `<prefix><issue>-<slug>` branch (`claude/` by default), and opens a PR with a short summary that closes the issue on merge. Use when the user runs `/devboard:work <issue-number>` or `/devboard:work <plan file>` (or `/work …`), or asks to implement or work a plan, ticket, or issue.
 ---
 
 # Work a plan
