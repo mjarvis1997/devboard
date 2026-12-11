@@ -13,7 +13,7 @@ Base everything on the repo's real code, scripts, and docs. Never invent a comma
 
 ## 1. Survey
 
-Read the README, any existing `CLAUDE.md`, `.claude/settings.json`, the repo's config (`devboard config`, which prints the file it read, committed or per-user, or fails when there is none), `.env.claude`, `.gitignore`, package manifests, CI config, `docs/`, and scripts folders. Note:
+Read the README, any existing `CLAUDE.md`, `.claude/settings.json`, the repo's config (`devboard config`, which prints the file it read, committed or per-user, or fails when there is none), `.env.claude`, `.gitignore` and `.git/info/exclude`, package manifests, CI config, `docs/`, and scripts folders. Note:
 
 * how the repo installs dependencies, tests, typechecks, lints, and runs the app, and which ports it uses;
 * its top-level areas or packages;
@@ -68,13 +68,15 @@ Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the rule
    * `stations.testDb` (`'{"lockDir": …}'`) only if tests share a database.
    * `devboard config set tracker '<the standard mapping>'` when the user chose it.
    * `config set` validates the whole file and leaves it unchanged on a bad value; fix the value rather than editing the file.
-3. **Scripts**, only when the repo has no equivalent. Edit only each template's settings block, filled from the repo's real commands, and make them executable:
-   * `bin/dev/dev-stack.sh` from `templates/dev-stack.sh`, for `stations.servers`: state dir = `lockDir`, ports, processes as `mprocs` or the dev scripts run them, and shared services such as a database container;
-   * `bin/dev/worktree-setup.sh` from `templates/worktree-setup.sh`: the gitignored files to copy from the main checkout, and any generate step.
+3. **Scripts**, only when the repo has no equivalent. Where they go follows the config ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#scripts-and-the-config-location)): with a committed config, in the checkout under `bin/dev/`; with a per-user one, in `<dir>/bin/`, where `<dir>` is the folder of the `file=` path `devboard config` prints, so nothing is written into the checkout. Edit only each template's settings block, filled from the repo's real commands, and make them executable:
+   * `dev-stack.sh` from `templates/dev-stack.sh`, for `stations.servers`: state dir = `lockDir`, ports, processes as `mprocs` or the dev scripts run them, and shared services such as a database container;
+   * `worktree-setup.sh` from `templates/worktree-setup.sh`: the gitignored files to copy from the main checkout, and any generate step.
+
+   Name them in `stations.servers.up`/`down` and `workflow.worktreeSetup` by `bin/dev/…` with a committed config, and by absolute path with a per-user one (no `~`, no variables).
 
    Never write a per-repo `claude-remote.sh` or shell aliases: `devboard rc` and `devboard shell` cover them. If the repo has old ones, offer to replace them with a pointer to `eval "$(devboard shell)"`.
 4. **Tailnet**: if the frontend is Vite, make sure its dev server has `host: true` and `allowedHosts: ['.ts.net']`, so a served branch opens from a phone.
-5. **`.gitignore`**: add `.claude/worktrees/`.
+5. **Ignore `.claude/worktrees/`**, unless `git check-ignore -q .claude/worktrees/x` already passes: with a committed config, add it to `.gitignore`; with a per-user one, to the file `git rev-parse --git-path info/exclude` prints (create it if missing), so the checkout stays unchanged.
 6. **Docs**: follow [docs.md](./docs.md). It covers the OKF bundle or its migration, the check test, and the workflow docs from `templates/docs/`.
 7. **Workflow settings**: `devboard config set workflow.<key> "<value>"` for each key in repo-setup.md's [table](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings). Fill each key from what the repo actually has, and leave a key at `""` rather than guess. `workflow.docs` is `docs/index.md` when the repo has the bundle. Leave `workflow.commitFormat` at its default unless the repo already follows another rule. Write no `## Ticket workflow` section. When the repo's `CLAUDE.md` already has one, offer to move its bullets into `workflow` with `config set` and delete the section, as part of the diff in step 6. If the user keeps the section, run `devboard config set workflow null` instead: the skills read `CLAUDE.md` only when the config has no `workflow`, and `init` writes one.
 
@@ -93,7 +95,7 @@ If the standard mapping was chosen and step 3 found an issue from this repo on t
 
 ## 6. Review and commit
 
-Show the user `git diff` (and the new files, and any removed plugin entries or deleted `.claude/settings.json`), and the output of `devboard config`: a per-user config is outside the checkout, so `git diff` doesn't show it. Wait for approval. On approval, commit on the current branch with a subject like `Set up the devboard workflow`. Push or open a PR only if the user asks.
+Show the user `git diff` (and the new files, and any removed plugin entries or deleted `.claude/settings.json`), and the output of `devboard config`: a per-user config is outside the checkout, so `git diff` doesn't show it. With a per-user config, also show the scripts written under its folder and the `.git/info/exclude` entry, which `git diff` doesn't show either. Wait for approval. On approval, commit on the current branch with a subject like `Set up the devboard workflow`. Push or open a PR only if the user asks.
 
 ## 7. Report what's left
 

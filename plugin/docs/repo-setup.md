@@ -42,7 +42,11 @@ The file is either committed or per-user ([Configuration](https://github.com/mja
 
 The app's own ports, its compose project, and its lock dir must be unique per repo too.
 
-`/devboard:serve` also needs a `stations.servers` entry with `up`, `down`, and `appPort`. Without one it replies that the repo has nothing to serve. `up` and `down` are usually `bin/dev/dev-stack.sh up` and `down`, from the plugin's [`templates/dev-stack.sh`](../templates/dev-stack.sh): you edit only its settings block (state dir, ports, processes, shared services), and it writes the `servers.lock` devboard reads. Have the frontend dev server listen on all interfaces and allow `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch can be opened from a phone.
+`/devboard:serve` also needs a `stations.servers` entry with `up`, `down`, and `appPort`. Without one it replies that the repo has nothing to serve. `up` and `down` usually run `dev-stack.sh up` and `down`, from the plugin's [`templates/dev-stack.sh`](../templates/dev-stack.sh): you edit only its settings block (state dir, ports, processes, shared services), and it writes the `servers.lock` devboard reads. Have the frontend dev server listen on all interfaces and allow `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch can be opened from a phone.
+
+### Scripts and the config location
+
+Where the config lives also decides what setup writes into the checkout. With a **committed** config, `dev-stack.sh` and `worktree-setup.sh` go under `bin/dev/` and `.claude/worktrees/` goes in `.gitignore`, so the team shares them. With a **per-user** config, nothing goes in the checkout: the scripts go in a `bin/` folder next to the per-user `devboard.json`, and the ignore goes in `.git/info/exclude`. The config names a per-user script by its absolute path, as in `"up": "/Users/me/.devboard/repos/acme/app/bin/dev-stack.sh up"`. That file is per-machine anyway, and an absolute path runs unchanged under `sh -c`, from a serve worktree, and in a worktree session, which refuses `$(…)` and variables ([workflow.md](./workflow.md#limits)). `devboard doctor` finds scripts in either place. A repo set up with `bin/dev/` scripts and a per-user config keeps working.
 
 With the standard tracker mapping the board needs its Status names ([Project board](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#project-board)). A human admin creates the board (the owner, for a user-owned repo) and, if someone else runs setup, such as the machine account, adds them to it with at least the **Write** role. `/devboard:setup` then links the repo, renames or adds the Status options without losing any item's Status (only with the standard mapping), and sets `devboard.json`'s `project` to the board's exact title.
 
@@ -54,7 +58,7 @@ Every key is a string and optional: `""` or a missing key means not set, and the
 
 | Key (in `CLAUDE.md`) | `workflow` key | What it holds | When missing |
 | --- | --- | --- | --- |
-| **Worktree setup** | `worktreeSetup` | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `bin/dev/worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
+| **Worktree setup** | `worktreeSetup` | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh), named as `bin/dev/worktree-setup.sh` or by absolute path depending on [the config's location](#scripts-and-the-config-location). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
 | **Verify** | `verify` | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills follow whatever else `CLAUDE.md` says about testing, and ask once if it says nothing. |
 | **Commit areas** | `commitAreas` | The `<area>` list for commit subjects and how to derive it from the staged paths. | Subjects drop the area: `#<issue>: <blurb>`. |
 | **Commit format** | `commitFormat` | The rule for a commit subject, in words. | The [Commit messages](./workflow.md#commit-messages) convention, which is also the default `devboard init` writes. |
@@ -115,7 +119,7 @@ A repo admin applies these; `/devboard:setup` applies them itself when its `gh` 
 * **Bot branches** (optional): [`templates/ruleset-bot-branches.json`](../templates/ruleset-bot-branches.json) blocks creating, updating, or deleting any branch except `claude/**` (the `branchPrefix`; `/devboard:setup` substitutes another one) for everyone but repo admins. Then a write-role bot can push only `<prefix>*`. Use it only when every human who merges is an admin, since it also blocks merges by non-admins.
 * **Delete head branches**: `gh api --method PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`, so merged `<prefix>*` branches don't pile up.
 * **Board**: devboard can't configure the board's views or built-in workflows. In the board's UI, give it a Board view grouped by Status; the built-in "Item closed" workflow can stay as it is.
-* **`.gitignore`**: `.claude/worktrees/`, where the ticket sessions' worktrees live.
+* **Ignore `.claude/worktrees/`**, where the ticket sessions' worktrees live: in `.gitignore` with a committed config, in `.git/info/exclude` with a per-user one ([Scripts and the config location](#scripts-and-the-config-location)).
 
 ## 6. Docs as an OKF bundle
 
