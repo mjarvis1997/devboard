@@ -26,13 +26,13 @@ Run `devboard plan path <issue>` on its own and use the printed path, written `<
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
 - **A work PR already exists** (`gh pr list --head 'claude/<issue>-' --state open`, or the plan already has ✅ steps): this is a resume, see section 6.
 
-Then claim the issue on the project board named in `devboard.json` so other devs can see it is taken. `devboard status <issue>` prints its current Status. `In Review` is expected here (the plan left it there). If it is `In Progress` and this is not a resume, someone else may already be working it: stop and ask the user before going on. Otherwise:
+Then claim the issue. If it is assigned only to others (`gh issue view <issue> --json assignees`, without `$GITHUB_USERNAME`), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
 ```bash
-devboard status <issue> "In Progress"
+devboard track work-started <issue>
 ```
 
-If it fails (for example the token lacks the `project` scope), say so in one line and carry on: the status is a signal to other devs, not a gate.
+If `devboard track` prints a failure, say so in one line and carry on: the tracker is a signal to other devs, not a gate.
 
 ## 2. Worktree and environment
 
@@ -98,7 +98,7 @@ The terminal line per step is `#<issue> step <n>/<total> done: <title>`, plus th
 When every step is ✅ (or blocked and noted):
 
 1. Run the final checks as [SKILL.md](./SKILL.md) describes. The plan file stays where it is.
-2. Rebase and push as in section 5, then mark the PR ready: `gh pr ready <pr>`, and move the issue to `In Review` with `devboard status <issue> "In Review"`. Leave the PR draft and the issue `In Progress` if any step is blocked.
+2. Rebase and push as in section 5, then mark the PR ready: `gh pr ready <pr>`, and fire `devboard track work-ready <issue>`. Leave the PR draft and `work-ready` unfired if any step is blocked.
 3. Post a final PR comment listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or tailnet URL), then the repo's **Try it** commands for running it on the laptop, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**.
 4. Tell the user in one line, #<issue> ready for review: <PR url>, with the URL bare so it is clickable, plus any blocked step. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the issue's card and name **Serve**.
    Before that, if the dev stack is already serving this issue, refresh it to the pushed commit as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes, and add a link to the page the change is on ([Linking the page](../serve/SKILL.md#linking-the-page)), tailnet and localhost, instead of naming **Serve**.
@@ -120,7 +120,7 @@ gh api 'repos/{owner}/{repo}/pulls/<pr>/comments'
 
 ### Without the plan
 
-A work PR opened from a plan on another laptop can still be resumed here. There are no steps to read or tick, so go by the PR alone: recreate the worktree from the remote branch as above and read the PR's body, commits, and review feedback. On a PR that is ready for review, rework it as the next section describes. On a draft, address the feedback there is, then say which work you cannot see is left, since the unfinished steps are in the plan on the laptop that wrote it, and leave the PR draft and the issue `In Progress`. Never write a plan file here to stand in for the missing one.
+A work PR opened from a plan on another laptop can still be resumed here. There are no steps to read or tick, so go by the PR alone: recreate the worktree from the remote branch as above and read the PR's body, commits, and review feedback. On a PR that is ready for review, rework it as the next section describes. On a draft, address the feedback there is, then say which work you cannot see is left, since the unfinished steps are in the plan on the laptop that wrote it, and leave the PR draft, with `work-ready` unfired. Never write a plan file here to stand in for the missing one.
 
 ### Reworking after review
 
@@ -130,4 +130,4 @@ When the PR is already ready for review (every step ✅), the resume is a rework
 2. Address the feedback newer than the last push. A change the user asks for in the session counts as review feedback too. When a piece of feedback, on the PR or given in the session, is about [look and feel and leaves the answer open](../design/SKILL.md#when-a-caller-runs-it), run the [design step](../design/SKILL.md) before changing code and build the direction it returns; the session waits on that question, and the PR is already back in draft. Feedback that already names the fix is just done. If the design step says it cannot publish, address the feedback as you would without it. Feedback that would change the plan's scope needs the user, as in [SKILL.md](./SKILL.md); ask rather than redesign.
 3. Commit as `#<issue>: (<area>) address review: <summary>` (one commit per distinct fix), verifying per **Verify**.
 4. Rebase and push as in section 5, reply on each inline thread you addressed (`gh api 'repos/{owner}/{repo}/pulls/<pr>/comments/<id>/replies' -f body=...`), and post one PR comment listing what changed, naming any direction picked in the design step with its canvas link (private to its owner unless they share it), and ending with the same **Try it** section as the final comment in section 6. Leave resolving threads to the reviewer.
-5. Finish as in section 6: final checks, `gh pr ready <pr>`, issue to `In Review`, refresh a running `serve-<issue>` stack, one terminal line `#<issue> review addressed: <PR url>` plus the links to the changed page when the stack is up, then `ExitWorktree`.
+5. Finish as in section 6: final checks, `gh pr ready <pr>`, `devboard track work-ready <issue>`, refresh a running `serve-<issue>` stack, one terminal line `#<issue> review addressed: <PR url>` plus the links to the changed page when the stack is up, then `ExitWorktree`.

@@ -21,10 +21,10 @@ For each, write a body in the [`issue`](../issue/SKILL.md) skill's shape (Proble
 
 ```bash
 gh issue create --title "<imperative title>" --label "<label>" --body-file <scratchpad>/finding-<k>.md
-devboard status <new> Backlog
+devboard track filed <new>
 ```
 
-Pick the fitting label from `gh label list` (usually `bug`, `tech debt`, or `documentation`). Always Backlog, never To Do: a human moves them on. If `devboard status` fails, say so in one line and carry on.
+Pick the fitting label from `gh label list` (usually `bug`, `tech debt`, or `documentation`). Always `filed`, never `refined`: a human moves them on. If `devboard track` prints a failure, say so in one line and carry on.
 
 ## 3. Close the report
 
