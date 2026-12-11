@@ -1,16 +1,14 @@
-// Launch/stop/release: the pre-checks (pure, tested) and the side effects around
+// Launch/stop: the pre-checks (pure, tested) and the side effects around
 // bin/devboard-launch.sh. The claim rules are in docs/devboard.md.
-// Also markReady: a Backlog issue's Status to To Do, no session involved.
 import { join } from 'node:path'
 import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
-import { gh, setStatus } from './github'
+import { gh } from './github'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
 import type { PipelineIssue, ScoutReport } from './stage'
-import { STATUS } from './traces'
 
 export type Verb = 'plan' | 'work' | 'serve' | 'refine' | 'promote' | 'scout'
 // Verbs whose launch first claims the issue for GITHUB_USERNAME.
@@ -56,16 +54,12 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
     return { ok: true }
   }
 
-  if (verb === 'refine' && issue.stage !== 'backlog' && issue.stage !== 'todo') {
+  if (verb === 'refine' && issue.stage !== 'todo') {
     return { ok: false, reason: `#${issueNumber} is past refining (${issue.stage})` }
   }
   if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so the claim cannot be made (start with devboard start)' }
   const others = issue.claimedBy.filter((l) => l !== ctx.login)
   if (others.length) return { ok: false, reason: `#${issueNumber} is claimed by ${others.join(', ')}` }
-  // In Progress with no assignee: a session someone started outside devboard.
-  if (issue.status === STATUS.inProgress && issue.claimedBy.length === 0) {
-    return { ok: false, reason: `#${issueNumber} is ${STATUS.inProgress} with no assignee; assign yourself on GitHub to take it over` }
-  }
   const clash = planClash(verb, issueNumber, ctx.sessions)
   if (clash) return { ok: false, reason: `${clash.name} is running on #${issueNumber}'s plan; stop it or let it finish first` }
   // An open work PR can be resumed or reworked from its review feedback alone.
@@ -73,11 +67,6 @@ export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchC
     return { ok: false, reason: `no plan for #${issueNumber} on this machine; plan it here first` }
   }
   return { ok: true }
-}
-
-// Ready only moves a Backlog issue forward, so a stale page cannot knock a later one around.
-export function checkReady(issue: PipelineIssue | undefined, n: number): Check {
-  return issue?.stage === 'backlog' ? { ok: true } : { ok: false, reason: `#${n} is not in Backlog` }
 }
 
 export async function tmuxSessions(): Promise<string[]> {
@@ -135,13 +124,4 @@ export async function stopServing(root: string | null) {
   const worktree = serveWorktree(root)
   // Twice --force: Claude Code locks the worktrees it creates.
   if (worktree) await runOk(['git', 'worktree', 'remove', '--force', '--force', worktree])
-}
-
-export async function release(issue: number, login: string) {
-  await gh(['issue', 'edit', String(issue), '--remove-assignee', login])
-  await setStatus(issue, STATUS.todo)
-}
-
-export async function markReady(issue: number) {
-  await setStatus(issue, STATUS.todo)
 }

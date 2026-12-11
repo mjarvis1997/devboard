@@ -31,7 +31,8 @@ export interface RateLimit {
 }
 
 export interface BoardIssue extends PipelineIssue {
-  claimStale: boolean
+  // Open and assigned, but not to this dashboard's dev: shown in Teammates, not the lanes.
+  teammate: boolean
 }
 
 export interface BoardRef {

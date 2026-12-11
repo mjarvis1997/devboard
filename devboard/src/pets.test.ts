@@ -9,7 +9,7 @@ function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): Bo
     url: `https://github.com/o/r/issues/${number}`,
     labels: [],
     assignees: [],
-    status: null,
+    updatedAt: '',
     stage,
     waitingOnHuman: false,
     needsApproachChoice: false,
@@ -21,7 +21,7 @@ function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): Bo
     claimedBy: [],
     workPr: null,
     hasPlan: false,
-    claimStale: false,
+    teammate: false,
     ...over,
   }
 }
@@ -103,10 +103,11 @@ describe('zones', () => {
     expect(room.zones.desk.map((c) => c.issue)).toEqual([7])
   })
 
-  test('backlog issues nap in the backlog bed, sorted by number', () => {
-    const room = buildRoom(snapshot({ issues: [issue(14, 'backlog'), issue(2, 'backlog'), issue(3, 'todo')] }))
+  test("teammates' issues nap in the teammates' bed whatever their stage, sorted by number", () => {
+    const room = buildRoom(snapshot({ issues: [issue(14, 'working', { teammate: true }), issue(2, 'todo', { teammate: true }), issue(3, 'todo')] }))
     expect(room.zones.backlog.map((c) => c.issue)).toEqual([2, 14])
     expect(room.zones.bed.map((c) => c.issue)).toEqual([3])
+    expect(room.zones.desk).toEqual([])
   })
 
   test('done goes to the basket in snapshot order', () => {
@@ -119,26 +120,24 @@ describe('zones', () => {
 })
 
 describe('mirror', () => {
-  const refineRoom = (sessions: Session[], issues = [issue(1, 'backlog'), issue(2, 'todo')]) => buildRoom(snapshot({ issues, sessions }))
+  const refineRoom = (sessions: Session[], issues = [issue(1, 'todo'), issue(2, 'todo')]) => buildRoom(snapshot({ issues, sessions }))
 
-  test.each(['starting', 'running', 'waiting', 'idle'] as const)('a %s refine session sends backlog and to do cats to the mirror', (state) => {
+  test.each(['starting', 'running', 'waiting', 'idle'] as const)('a %s refine session sends to do cats to the mirror', (state) => {
     const room = refineRoom([session('refine', 1, { state }), session('refine', 2, { state })])
     expect(room.zones.mirror.map((c) => c.issue)).toEqual([1, 2])
-    expect(room.zones.backlog).toEqual([])
     expect(room.zones.bed).toEqual([])
   })
 
-  test('an ended refine session leaves them in their beds', () => {
+  test('an ended refine session leaves them in the bed', () => {
     const room = refineRoom([session('refine', 1, { state: 'ended' }), session('refine', 2, { state: 'ended' })])
     expect(room.zones.mirror).toEqual([])
-    expect(room.zones.backlog.map((c) => c.issue)).toEqual([1])
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([2])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual([1, 2])
   })
 
   test('a non-refine session leaves a to do cat in the bed', () => {
     const room = refineRoom([session('plan', 2)])
     expect(room.zones.mirror).toEqual([])
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([2])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual([1, 2])
   })
 
   test('a refine session on a planning issue leaves it at the map', () => {
@@ -231,14 +230,6 @@ describe('active', () => {
   })
 })
 
-describe('stale', () => {
-  test('a stale claim marks its cat stale', () => {
-    const room = buildRoom(snapshot({ issues: [issue(7, 'working', { claimStale: true }), issue(8, 'working')] }))
-    expect(find(room, 7)?.stale).toBe(true)
-    expect(find(room, 8)?.stale).toBe(false)
-  })
-})
-
 describe('click targets', () => {
   const target = (i: BoardIssue, sessions: Session[] = []) => find(buildRoom(snapshot({ issues: [i], sessions })), i.number)?.target
 
@@ -297,10 +288,10 @@ describe('stations', () => {
     expect(room.post.queue).toEqual([{ generic: true, issue: null }])
   })
 
-  test('a backlog or unknown issue at a station still gets a cat', () => {
+  test("a teammate's or unknown issue at a station still gets a cat", () => {
     const room = buildRoom(
       snapshot({
-        issues: [issue(1, 'backlog')],
+        issues: [issue(1, 'todo', { teammate: true })],
         sessions: [session('serve', 77, { state: 'waiting', waitingOn: 'question' })],
         stations: { testdb: { holder: lock(1), waiters: [] }, servers: { holder: lock(77) } },
       }),

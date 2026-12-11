@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { deriveStage, keepRecentDone, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
-import { BRANCH_PREFIX, STATUS, workBranch } from './traces'
+import { deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
+import { BRANCH_PREFIX, workBranch } from './traces'
 
 function issue(over: Partial<GhIssue> = {}): GhIssue {
   return {
@@ -13,7 +13,7 @@ function issue(over: Partial<GhIssue> = {}): GhIssue {
     commentCount: 0,
     labels: [],
     assignees: [],
-    status: null,
+    updatedAt: '2026-10-01T00:00:00Z',
     ...over,
   }
 }
@@ -42,40 +42,41 @@ function plan(done: number, total: number, approachChoice = false): PlanSummary 
   return { steps: Array.from({ length: total }, (_, i) => ({ title: `Step ${i + 1}`, done: i < done })), approachChoice }
 }
 
-const NONE: LocalState = { plan: null, workSession: false, workTree: false }
-const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ plan: p, workSession, workTree: false })
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+const PLANNED_AT = '2026-10-05T00:00:00Z'
+const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ ...NONE, plan: p, workSession, planUpdatedAt: PLANNED_AT })
+// A live plan session started at `startedAt`.
+const planning = (startedAt: string, local: LocalState = NONE): LocalState => ({ ...local, planSession: { startedAt } })
 
 describe('deriveStage', () => {
-  test('no PRs and no plan falls back to Status', () => {
-    expect(deriveStage(issue(), [], NONE).stage).toBe('backlog')
-    expect(deriveStage(issue({ status: 'Backlog' }), [], NONE).stage).toBe('backlog')
-    expect(deriveStage(issue({ status: STATUS.todo }), [], NONE).stage).toBe('todo')
-    expect(deriveStage(issue({ status: STATUS.inProgress }), [], NONE).stage).toBe('planning')
+  test('no PRs, sessions, or plan is To Do', () => {
+    expect(deriveStage(issue(), [], NONE).stage).toBe('todo')
   })
 
-  test('a local plan file is plan review, waiting on a human, whatever the Status', () => {
-    for (const status of [null, STATUS.todo, STATUS.inReview]) {
-      const s = deriveStage(issue({ status }), [], withPlan(plan(0, 3)))
-      expect(s).toMatchObject({ stage: 'plan_review', waitingOnHuman: true, hasPlan: true, stepsDone: 0, stepsTotal: 3 })
-    }
+  test('a local plan file is plan review, waiting on a human', () => {
+    const s = deriveStage(issue(), [], withPlan(plan(0, 3)))
+    expect(s).toMatchObject({ stage: 'plan_review', waitingOnHuman: true, hasPlan: true, stepsDone: 0, stepsTotal: 3 })
   })
 
-  test("In Review with no plan file here (another dev's plan) is still plan review", () => {
-    expect(deriveStage(issue({ status: STATUS.inReview }), [], NONE)).toMatchObject({ stage: 'plan_review', hasPlan: false, stepsDone: null, stepsTotal: null })
+  test('a live plan session is planning until the plan is written after it started', () => {
+    expect(deriveStage(issue(), [], planning('2026-10-06T00:00:00Z')).stage).toBe('planning')
+    // A re-plan: the plan file predates the session.
+    expect(deriveStage(issue(), [], planning('2026-10-06T00:00:00Z', withPlan(plan(0, 3)))).stage).toBe('planning')
+    // The session wrote the plan: an idle plan session no longer holds the card.
+    expect(deriveStage(issue(), [], planning('2026-10-04T00:00:00Z', withPlan(plan(0, 3)))).stage).toBe('plan_review')
   })
 
-  test('In Progress is working with a ticked step, a live work session, or the work worktree, else planning (a re-plan)', () => {
-    const inProgress = issue({ status: STATUS.inProgress })
-    expect(deriveStage(inProgress, [], withPlan(plan(1, 3))).stage).toBe('working')
-    expect(deriveStage(inProgress, [], withPlan(plan(0, 3), true)).stage).toBe('working')
-    expect(deriveStage(inProgress, [], { ...NONE, workSession: true }).stage).toBe('working')
-    expect(deriveStage(inProgress, [], { ...NONE, workTree: true }).stage).toBe('working')
-    expect(deriveStage(inProgress, [], withPlan(plan(0, 3))).stage).toBe('planning')
+  test('a ticked step, a live work session, or the work worktree is working, even beside a plan session', () => {
+    expect(deriveStage(issue(), [], withPlan(plan(1, 3))).stage).toBe('working')
+    expect(deriveStage(issue(), [], withPlan(plan(0, 3), true)).stage).toBe('working')
+    expect(deriveStage(issue(), [], { ...NONE, workSession: true }).stage).toBe('working')
+    expect(deriveStage(issue(), [], { ...NONE, workTree: true }).stage).toBe('working')
+    expect(deriveStage(issue(), [], planning('2026-10-06T00:00:00Z', { ...NONE, workSession: true })).stage).toBe('working')
   })
 
   test('the approach marker flags a plan in review only', () => {
-    expect(deriveStage(issue({ status: STATUS.inReview }), [], withPlan(plan(0, 2, true))).needsApproachChoice).toBe(true)
-    expect(deriveStage(issue({ status: STATUS.inProgress }), [], withPlan(plan(1, 2, true))).needsApproachChoice).toBe(false)
+    expect(deriveStage(issue(), [], withPlan(plan(0, 2, true))).needsApproachChoice).toBe(true)
+    expect(deriveStage(issue(), [], withPlan(plan(1, 2, true))).needsApproachChoice).toBe(false)
   })
 
   test('changes requested on a ready work PR, but not while its draft is reworked', () => {
@@ -97,7 +98,7 @@ describe('deriveStage', () => {
   })
 
   test('draft work PR is working, with progress from the plan ticks', () => {
-    const s = deriveStage(issue({ status: STATUS.inProgress }), [pr(workBranch(42, 'a ticket'), { isDraft: true })], withPlan(plan(2, 3)))
+    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket'), { isDraft: true })], withPlan(plan(2, 3)))
     expect(s.stage).toBe('working')
     expect(s.stepsDone).toBe(2)
     expect(s.stepsTotal).toBe(3)
@@ -105,7 +106,7 @@ describe('deriveStage', () => {
   })
 
   test('ready work PR is work review, waiting on a human', () => {
-    const s = deriveStage(issue({ status: STATUS.inReview }), [pr(workBranch(42, 'a ticket'))], withPlan(plan(3, 3)))
+    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket'))], withPlan(plan(3, 3)))
     expect(s.stage).toBe('work_review')
     expect(s.waitingOnHuman).toBe(true)
     expect(s.needsApproachChoice).toBe(false)
@@ -126,19 +127,19 @@ describe('deriveStage', () => {
   })
 
   test('only done issues have a completedAt', () => {
-    expect(deriveStage(issue({ status: STATUS.todo }), [], NONE).completedAt).toBeNull()
+    expect(deriveStage(issue(), [], NONE).completedAt).toBeNull()
   })
 
   test('keepRecentDone keeps every in-flight issue and the latest done ones', () => {
     const closed = (number: number, day: number) =>
       deriveStage(issue({ number, state: 'CLOSED', closedAt: `2026-10-0${day}T00:00:00Z` }), [], NONE)
-    const todo = deriveStage(issue({ number: 1, status: STATUS.todo }), [], NONE)
+    const todo = deriveStage(issue({ number: 1 }), [], NONE)
     const kept = keepRecentDone([closed(10, 1), todo, closed(11, 3), closed(12, 2)], 2)
     expect(kept.map((i) => i.number)).toEqual([1, 11, 12])
   })
 
   test("other issues' PRs and non-ticket branches, old plan branches included, are ignored", () => {
-    const s = deriveStage(issue({ status: STATUS.todo }), [
+    const s = deriveStage(issue(), [
       pr(`${BRANCH_PREFIX}plan-42`),
       pr(workBranch(4, 'other')),
       pr(`${BRANCH_PREFIX}issue-skill`),
@@ -158,6 +159,16 @@ describe('deriveStage', () => {
   test('claimedBy lists assignee logins', () => {
     const s = deriveStage(issue({ assignees: [{ login: 'alice', avatarUrl: 'a' }] }), [], NONE)
     expect(s.claimedBy).toEqual(['alice'])
+  })
+})
+
+describe('onBoard', () => {
+  const alice = [{ login: 'alice', avatarUrl: 'a' }]
+
+  test('an open issue is on the board only when assigned; a closed one always is', () => {
+    expect(onBoard(issue())).toBe(false)
+    expect(onBoard(issue({ assignees: alice }))).toBe(true)
+    expect(onBoard(issue({ state: 'CLOSED' }))).toBe(true)
   })
 })
 

@@ -33,14 +33,13 @@ interface RawIssue {
   state: 'OPEN' | 'CLOSED'
   createdAt: string
   closedAt: string | null
+  updatedAt: string
   comments: { totalCount: number }
   labels: { nodes: GhIssue['labels'] }
   assignees: { nodes: GhIssue['assignees'] }
-  projectItems: { nodes: { project: { title: string }; fieldValueByName: { name?: string } | null }[] }
 }
 
 function toIssue(raw: RawIssue): GhIssue {
-  const item = raw.projectItems.nodes.find((n) => n.project.title === config().project)
   return {
     number: raw.number,
     title: raw.title,
@@ -48,10 +47,10 @@ function toIssue(raw: RawIssue): GhIssue {
     state: raw.state,
     createdAt: raw.createdAt,
     closedAt: raw.closedAt,
+    updatedAt: raw.updatedAt,
     commentCount: raw.comments.totalCount,
     labels: raw.labels.nodes,
     assignees: raw.assignees.nodes,
-    status: item?.fieldValueByName?.name ?? null,
   }
 }
 
