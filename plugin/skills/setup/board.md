@@ -1,6 +1,6 @@
 # Setup: the project board
 
-Step 3 of [SKILL.md](./SKILL.md). Makes the repo's project board usable by devboard: its Status field must have `Backlog`, `To Do`, `In Progress`, and `In Review`, spelled exactly ([devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#project-board)). It runs as whatever account `gh` is logged in as, which needs at least Write on the board; adding collaborators stays with a human, and so does creating the board, unless `gh` is logged in as the owner ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard)).
+Step 3 of [SKILL.md](./SKILL.md). Finds the repo's project board and links the repo to it. When the user chose the standard tracker mapping (SKILL.md step 2), it also makes the board's Status field have the options that mapping moves to, `Backlog`, `To Do`, `In Progress`, and `In Review`, spelled exactly ([devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#project-board)); devboard itself reads no field. Without the standard mapping, the steps marked *mapping only* are left out and no field is touched. It runs as whatever account `gh` is logged in as, which needs at least Write on the board; adding collaborators stays with a human, and so does creating the board, unless `gh` is logged in as the owner ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard)).
 
 Wherever this file says to skip, end the board step without changing anything, keep the reason for the report, and carry on with SKILL.md step 4; running `/devboard:setup` again later picks the board up.
 
@@ -50,9 +50,9 @@ query($id: ID!) {
 ```
 
 - `viewerCanUpdate` false: skip, with admin step 2 above as the reason.
-- No Status field (`field` null): skip, with the reason that the board has no Status field; setup doesn't create fields.
+- No Status field (`field` null), with the standard mapping: skip, with the reason that the board has no Status field; setup doesn't create fields.
 
-Snapshot every item's Status before changing anything:
+*Mapping only*: snapshot every item's Status before changing anything:
 
 ```bash
 gh api graphql --paginate --slurp -F id=<project id> -f query='
@@ -74,6 +74,8 @@ query($id: ID!, $endCursor: String) {
 
 ## 3. Propose
 
+*Mapping only*: plan the option changes. Without the mapping, treat `changes` as false and propose only the link.
+
 ```bash
 jq '.data.node.field.options' <scratch>/board.json | devboard board-options > <scratch>/plan.json
 ```
@@ -82,7 +84,7 @@ If `changes` is false and the repo (`<owner>/<name>`) is among the linked reposi
 
 Otherwise show, and ask for a yes:
 
-- a table of `rows`: current option → new name, with rename, keep, or add;
+- with the mapping, a table of `rows`: current option → new name, with rename, keep, or add;
 - linking `<owner>/<name>` to the board, when it isn't linked.
 
 Make no change until the user says yes. If they want a different mapping, skip rather than hand-editing the option list.
@@ -105,7 +107,7 @@ Link the repo when proposed: `gh project link <number> --owner <owner> --repo <o
 
 ## 5. Verify
 
-Re-run the snapshot query into `<scratch>/after.json` and compare it with `snapshot.json` by item `id`. For each item whose `optionId` changed or went missing, restore it:
+*Mapping only*. Re-run the snapshot query into `<scratch>/after.json` and compare it with `snapshot.json` by item `id`. For each item whose `optionId` changed or went missing, restore it:
 
 ```bash
 gh project item-edit --id <item id> --project-id <project id> --field-id <status field id> --single-select-option-id <snapshot optionId>
@@ -116,5 +118,5 @@ gh project item-edit --id <item id> --project-id <project id> --field-id <status
 Carry into SKILL.md:
 
 - the board's exact title, for `devboard.json`'s `project`;
-- one issue number on the board from this repo (an item whose `repo` is `<owner>/<name>`), for the `devboard status` check after the files are written, or none;
+- one issue number on the board from this repo (an item whose `repo` is `<owner>/<name>`), for the `devboard status` check after the files are written (with the mapping), or none;
 - for the report: what was renamed, added, and linked (or "already set up"), items whose Status had to be restored, by number, and anything left for the admin, such as linking the repo when this account couldn't.

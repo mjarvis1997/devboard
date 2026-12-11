@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Setup**: `/devboard:setup` asks whether to write the standard `tracker` mapping, and renames the board's Status options only when it does; finding the board and linking the repo run either way, in [repo-setup](/repo-setup.md#2-install-devboard).
 * **Tracker moments**: the skills fire `devboard track <moment> <issue>` (`filed`, `refined`, `plan-started`, `plan-ready`, `work-started`, `work-ready`) instead of setting Status, the repo's `tracker` mapping decides what each does, and the claim checks use the assignee, the local plan file, and the work PR, in the [workflow](/workflow.md#tracker-moments).
 * **Status**: devboard no longer reads the project's Status; assigning an issue puts it on the board, the **Ready** hand-off is gone, and teammates' issues show under Teammates, in the [workflow](/workflow.md).
 

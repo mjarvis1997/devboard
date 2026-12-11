@@ -33,11 +33,25 @@ Ask only what the repo can't answer:
 * whether to add the optional bot-branches ruleset ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#5-github-repo-settings));
 * whether to migrate `docs/` to an OKF bundle, when it isn't one;
 * whether to set a `claudeArgs` model and effort pin;
+* whether to write the standard tracker mapping, which keeps the board's Status column in step with the workflow (show it, below). Without it the skills' `devboard track` calls write nothing to the board until a `tracker` is added ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)). An existing `tracker` in `devboard.json` is kept, and the question is not asked;
 * anything from section 1 that is missing or ambiguous.
+
+The standard mapping:
+
+```json
+"tracker": {
+  "filed": [{ "move": { "field": "Status", "option": "Backlog" } }],
+  "refined": [{ "move": { "field": "Status", "option": "To Do" } }],
+  "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
+  "plan-ready": [{ "move": { "field": "Status", "option": "In Review" } }],
+  "work-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
+  "work-ready": [{ "move": { "field": "Status", "option": "In Review" } }]
+}
+```
 
 ## 3. Board
 
-Follow [board.md](./board.md): find the project board, or create it when allowed; propose renaming or adding its Status options and linking the repo; apply them after the user says yes; and check that no item lost its Status. It skips, changing nothing, when devboard isn't installed or the board can't be found, created, or edited yet. The reason goes in the report.
+Follow [board.md](./board.md): find the project board, or create it when allowed; propose linking the repo and, with the standard mapping, renaming or adding its Status options; apply them after the user says yes; and check that no item lost its Status. It skips, changing nothing, when devboard isn't installed or the board can't be found, created, or edited yet. The reason goes in the report.
 
 ## 4. Session account and GitHub settings
 
@@ -52,7 +66,7 @@ Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the `sco
    * Keep the file's other keys and formatting.
    * If the repo has a runnable app, add `stations.servers` with `up`, `down`, `appPort`, and `lockDir`.
    * Add `stations.testDb` only if tests share a database.
-   * Include the optional keys the user chose.
+   * Include the optional keys the user chose, and `tracker` with the standard mapping when the user chose it.
 3. **Scripts**, only when the repo has no equivalent. Edit only each template's settings block, filled from the repo's real commands, and make them executable:
    * `bin/dev/dev-stack.sh` from `templates/dev-stack.sh`, for `stations.servers`: state dir = `lockDir`, ports, processes as `mprocs` or the dev scripts run them, and shared services such as a database container;
    * `bin/dev/worktree-setup.sh` from `templates/worktree-setup.sh`: the gitignored files to copy from the main checkout, and any generate step.
@@ -73,7 +87,7 @@ Follow [account.md](./account.md). Then follow [repo.md](./repo.md) for the `sco
 
 Plans are not kept in the repo: they live in each developer's per-user plan folder (`devboard plan dir`), so setup creates no `plans/` folders.
 
-If step 3 found an issue from this repo on the board, run `devboard status <n>`: it must print a Status name. Run the repo's test command once, so the docs check is known to pass.
+If the standard mapping was chosen and step 3 found an issue from this repo on the board, run `devboard status <n>`: it must print a Status name. Run the repo's test command once, so the docs check is known to pass.
 
 ## 6. Review and commit
 
