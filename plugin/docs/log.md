@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-11
+* **Status**: devboard no longer reads the project's Status; assigning an issue puts it on the board, the **Ready** hand-off is gone, and teammates' issues show under Teammates, in the [workflow](/workflow.md).
+
 ## 2026-12-10
 * **Limits**: sessions reach the plan folder through auto mode, not `--add-dir`, in the [workflow](/workflow.md#limits).
 * **Work without the plan**: `/devboard:work <issue>` resumes or reworks an open work PR on a laptop that lacks the plan file, going by the PR's review feedback, in [workflow](/workflow.md).

@@ -1,5 +1,11 @@
 # Documentation Update Log
 
+## 2026-12-11
+* **Pipeline stages**: stages no longer read the project `Status`: they come from the work PR, open/closed, and this laptop's sessions, work worktree, and plan file; a live plan session is Planning until the plan file is written after it started; unassigned open issues are dropped, and the `backlog` stage is gone, in [devboard](/devboard.md#pipeline-stages).
+* **Page**: a **Teammates** section lists open issues assigned only to other devs; the To Do lane is your assigned issues, and **Ready**, **Release claim**, and the `stale claim` badge are gone, in [devboard](/devboard.md#the-page).
+* **Launching**: refine runs on To Do only, the `In Progress` with no assignee refusal, `/api/ready`, and `/api/release` are gone, and an idle refine session is finished once its issue closes or changes after the session started, in [devboard](/devboard.md#launching-claims-and-release).
+* **Cat room**: teammates' cats nap in the rose bed, and the mad cat is gone, in [devboard](/devboard.md#cat-room-pets).
+
 ## 2026-12-10
 * **Profiles and plans**: both live under one per-user folder, `~/.devboard` (`DEVBOARD_HOME` to change it), not `~/.config/devboard/` and `~/.local/share/devboard/plans/`; the XDG variables are no longer read, and `doctor` and `rc` print the command that moves the old folders, in [devboard](/devboard.md#profiles).
 * **Plans**: sessions are no longer started with `--add-dir` on the plan folder, whose trust prompt on every start blocked board launches; auto mode covers plan edits, in [devboard](/devboard.md#plans).
