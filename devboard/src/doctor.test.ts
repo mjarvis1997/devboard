@@ -64,10 +64,33 @@ describe('doctor', () => {
     expect(await fix(false)).toBe('add .claude/worktrees/ to .git/info/exclude')
   })
 
-  test('a per-user config with no OKF bundle skips the check', async () => {
-    const d = deps({ committed: false, files: { 'docs/index.md': null } })
-    expect((await doctor(c, d)).find((r) => r.name === 'OKF docs bundle')).toEqual({ name: 'OKF docs bundle', status: 'skip', detail: 'optional with a per-user config' })
+  test('a missing OKF bundle is an optional info line, for either config location', async () => {
+    for (const committed of [true, false]) {
+      const d = deps({ committed, files: { 'docs/index.md': null } })
+      expect((await doctor(c, d)).find((r) => r.name === 'OKF docs bundle')).toMatchObject({ status: 'info', group: 'optional', hint: 'set up docs/ as an OKF bundle (plugin docs/okf.md)' })
+      expect(await failing(d)).toEqual([])
+    }
+  })
+
+  test('a main branch without an approving-review rule is an optional info line', async () => {
+    const d = deps({ gh: { 'api repos/o/r/rules/branches/main': '[]' } })
+    expect((await doctor(c, d)).find((r) => r.name === 'main ruleset')).toMatchObject({ status: 'info', group: 'optional' })
     expect(await failing(d)).toEqual([])
+  })
+
+  test('no servers station and no test DB give two info lines and no failure', async () => {
+    const results = await doctor(parseConfig({ project: 'Board' }), deps())
+    expect(results.filter((r) => r.name === 'dev servers' || r.name === 'test DB')).toMatchObject([
+      { name: 'dev servers', status: 'info', group: 'optional' },
+      { name: 'test DB', status: 'info', group: 'optional' },
+    ])
+    expect(results.filter((r) => r.status === 'fail')).toEqual([])
+  })
+
+  test('required results come before optional ones', async () => {
+    const groups = (await doctor(c, deps())).map((r) => r.group)
+    expect(groups.indexOf('optional')).toBeGreaterThan(0)
+    expect(groups.slice(groups.indexOf('optional')).every((g) => g === 'optional')).toBe(true)
   })
 
   test('server scripts may be absolute paths outside the checkout', async () => {
@@ -79,7 +102,7 @@ describe('doctor', () => {
   test('a worktree setup script is checked only when the setting starts with a path', async () => {
     const withSetup = (worktreeSetup: string) => parseConfig({ ...defaultConfig('Board'), workflow: { ...(defaultConfig('Board').workflow as object), worktreeSetup } })
     const results = async (setup: string, files: Record<string, string> = {}) => (await doctor(withSetup(setup), deps({ files }))).filter((r) => r.name.startsWith('worktree setup'))
-    expect(await results('bin/dev/worktree-setup.sh', { 'bin/dev/worktree-setup.sh': '#!/bin/sh' })).toEqual([{ name: 'worktree setup: bin/dev/worktree-setup.sh', status: 'ok', detail: undefined }])
+    expect(await results('bin/dev/worktree-setup.sh', { 'bin/dev/worktree-setup.sh': '#!/bin/sh' })).toEqual([{ name: 'worktree setup: bin/dev/worktree-setup.sh', status: 'ok', group: 'required', detail: undefined }])
     expect(await results('/h/bin/worktree-setup.sh; then bun install', { '/h/bin/worktree-setup.sh': '#!/bin/sh' })).toMatchObject([{ name: 'worktree setup: /h/bin/worktree-setup.sh', status: 'ok' }])
     expect(await results('/h/bin/worktree-setup.sh')).toMatchObject([{ status: 'fail', detail: 'missing' }])
     expect(await results("bun install at the worktree's root.")).toEqual([])
@@ -96,8 +119,6 @@ describe('doctor', () => {
     expect(await failing(deps({ profile: { profile: PROFILE, text: template } }))).toEqual(['env file: secret references'])
     expect(await failing(deps({ profile: { profile: PROFILE, text: null } }))).toEqual(['profile env file'])
     expect(await failing(deps({ profile: { error: 'no profiles file at /h/profiles.json' } }))).toEqual(['profile'])
-    expect(await failing(deps({ gh: { 'api repos/o/r/rules/branches/main': '[]' } }))).toEqual(['main ruleset'])
-    expect(await failing(deps({ files: { 'docs/index.md': '# Docs' } }))).toEqual(['OKF docs bundle'])
     expect(await failing(deps({ gh: { 'project list': JSON.stringify({ projects: [] }) } }))).toEqual(['project board'])
     expect(await failing(deps({ files: { '.claude/settings.json': JSON.stringify({ enabledPlugins: { 'factory@ragtag': true } }) } }))).toEqual(['no plugin entries in the repo'])
     expect(await failing(deps({ files: { '.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { ragtag: {} } }) } }))).toEqual(['no plugin entries in the repo'])
@@ -118,7 +139,7 @@ describe('doctor', () => {
 
   test('files left in the pre-0.16 folders fail with the command that moves them', async () => {
     const results = await doctor(c, deps({ old: { config: '/h/.config/devboard', plans: null } }))
-    expect(results.find((r) => r.name === 'devboard home')).toEqual({ name: 'devboard home', status: 'fail', detail: 'files still in /h/.config/devboard', fix: 'mkdir -p /h/.devboard/plans && mv -n /h/.config/devboard/* /h/.devboard/' })
+    expect(results.find((r) => r.name === 'devboard home')).toEqual({ name: 'devboard home', status: 'fail', group: 'required', detail: 'files still in /h/.config/devboard', fix: 'mkdir -p /h/.devboard/plans && mv -n /h/.config/devboard/* /h/.devboard/' })
     expect(await failing(deps({ old: { config: null, plans: '/h/.local/share/devboard/plans' } }))).toEqual(['devboard home'])
   })
 
@@ -135,11 +156,12 @@ describe('doctor', () => {
   test('without gh auth the GitHub checks are skipped, not failed', async () => {
     const results = await doctor(c, deps({ gh: { 'api user': null } }))
     expect(results.filter((r) => r.status === 'fail')).toEqual([])
-    expect(results.at(-1)).toMatchObject({ name: 'GitHub checks', status: 'skip' })
+    expect(results.filter((r) => r.group === 'required').at(-1)).toMatchObject({ name: 'GitHub checks', status: 'skip' })
+    expect(results.filter((r) => r.group === 'optional').map((r) => r.name)).toEqual(['servers: bin/dev/dev-stack.sh', 'test DB', 'OKF docs bundle'])
   })
 
   test('the config line names the file, and the keys it does not state', async () => {
-    expect((await doctor(c, deps())).find((r) => r.name === 'config')).toEqual({ name: 'config', status: 'ok', detail: '/r/devboard.json' })
+    expect((await doctor(c, deps())).find((r) => r.name === 'config')).toEqual({ name: 'config', status: 'ok', group: 'required', detail: '/r/devboard.json' })
     const { port, ...noPort } = defaultConfig('Board')
     expect((await doctor(c, deps({ raw: noPort }))).find((r) => r.name === 'config')?.detail).toBe('/r/devboard.json — not stated: port')
   })
@@ -153,7 +175,8 @@ describe('doctor', () => {
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 
-  test('formatResults marks each line and indents the fix', () => {
-    expect(formatResults([{ name: 'a', status: 'ok' }, { name: 'b', status: 'fail', detail: 'd', fix: 'f' }])).toEqual(['✓ a', '✗ b — d', '    fix: f'])
+  test('formatResults marks each line under its group heading, and indents the fix and hint', () => {
+    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'b', status: 'fail', group: 'required', detail: 'd', fix: 'f' }])).toEqual(['Required', '✓ a', '✗ b — d', '    fix: f'])
+    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'c', status: 'info', group: 'optional', detail: 'd', hint: 'h' }])).toEqual(['Required', '✓ a', 'Optional', '· c — d', '    to add: h'])
   })
 })

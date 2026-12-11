@@ -175,15 +175,26 @@ A classic token of your own doesn't fit: its `repo` scope is read and write on e
 
 ### doctor
 
-`devboard doctor` checks, read-only, that this laptop and repo are set up for the workflow, printing ✓, ✗ with the fix, or – when a check is skipped ([`src/doctor.ts`](../src/doctor.ts)). It exits 1 when any check fails. It covers:
+`devboard doctor` checks, read-only, that this laptop and repo are set up for the workflow ([`src/doctor.ts`](../src/doctor.ts)). It prints a **Required** section, then an **Optional** one. A line is ✓, ✗ with the fix, – when a check is skipped, or `·` with a `to add:` line saying how to get an optional thing. It exits 1 only when a Required check fails, or when a configured server script is missing; Optional lines never fail.
+
+Required:
 
 - tools on `PATH` (`op` only when the profile has `secrets: "op"`), `GITHUB_USERNAME`, Claude Code login, the board port, and no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](#profiles));
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
-- the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, an [OKF](../../plugin/docs/okf.md) docs bundle (skipped with a per-user config), `.claude/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), the servers station's scripts present, and the `workflow.worktreeSetup` script present when that setting starts with a path. A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([repo-setup.md](../../plugin/docs/repo-setup.md#what-setup-writes-by-config-location));
+- the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.claude/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
 - the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow (read from CLAUDE.md)`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
-- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
+- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, and the board (found by title, writable, Status options, repo linked).
 
-The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`). doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
+Optional:
+
+- `dev servers`: each script of the servers station present (a configured script that is missing fails), or `·` with how to add the station;
+- `test DB`: the test-DB station's `lockDir`, or `·` with the `devboard config set stations.testDb` command;
+- `OKF docs bundle`: an [OKF](../../plugin/docs/okf.md) bundle at `docs/index.md`, for either config location;
+- `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-setup.md](../../plugin/docs/repo-setup.md#5-github-repo-settings)).
+
+A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([repo-setup.md](../../plugin/docs/repo-setup.md#what-setup-writes-by-config-location)).
+
+The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped, as one Required line with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`), and the Optional GitHub lines are left out. doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
 `devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off, or no `workflow`), exits 1 with no output. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 

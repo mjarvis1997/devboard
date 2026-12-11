@@ -8,7 +8,10 @@ import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
 
 
-export type Result = { name: string; status: 'ok' | 'fail' | 'skip'; detail?: string; fix?: string }
+// Only required checks can fail; optional ones are ok or info, with a hint on how to add the thing.
+export type Result = { name: string; status: 'ok' | 'fail' | 'skip' | 'info'; group: 'required' | 'optional'; detail?: string; fix?: string; hint?: string }
+// A result before doctor() tags its group.
+type Line = Omit<Result, 'group'>
 
 // What doctor touches outside the process, stubbed in tests.
 export interface DoctorDeps {
@@ -32,9 +35,10 @@ export interface DoctorDeps {
   configFile: { path: string; raw: Record<string, unknown>; committed: boolean }
 }
 
-const ok = (name: string, detail?: string): Result => ({ name, status: 'ok', detail })
-const fail = (name: string, detail: string, fix: string): Result => ({ name, status: 'fail', detail, fix })
-const skip = (name: string, detail: string): Result => ({ name, status: 'skip', detail })
+const ok = (name: string, detail?: string): Line => ({ name, status: 'ok', detail })
+const fail = (name: string, detail: string, fix: string): Line => ({ name, status: 'fail', detail, fix })
+const skip = (name: string, detail: string): Line => ({ name, status: 'skip', detail })
+const info = (name: string, detail: string, hint: string): Line => ({ name, status: 'info', detail, hint })
 
 function json<T>(text: string): T | null {
   try {
@@ -44,7 +48,7 @@ function json<T>(text: string): T | null {
   }
 }
 
-function tools(d: DoctorDeps): Result[] {
+function tools(d: DoctorDeps): Line[] {
   const wanted: [string, string][] = [
     ['git', 'install git'],
     ['gh', 'brew install gh'],
@@ -55,7 +59,7 @@ function tools(d: DoctorDeps): Result[] {
   return wanted.map(([cmd, fix]) => (d.has(cmd) ? ok(`${cmd} on PATH`) : fail(`${cmd} on PATH`, 'not found', fix)))
 }
 
-async function laptop(d: DoctorDeps): Promise<Result[]> {
+async function laptop(d: DoctorDeps): Promise<Line[]> {
   const out = [d.env.GITHUB_USERNAME ? ok('GITHUB_USERNAME', d.env.GITHUB_USERNAME) : fail('GITHUB_USERNAME', 'unset', 'export GITHUB_USERNAME=<your GitHub login> in ~/.zshrc (the devboard claim)')]
   if (d.has('claude')) {
     const auth = await d.run(['claude', 'auth', 'status'])
@@ -64,12 +68,12 @@ async function laptop(d: DoctorDeps): Promise<Result[]> {
   return out
 }
 
-async function board(c: Config, d: DoctorDeps): Promise<Result> {
+async function board(c: Config, d: DoctorDeps): Promise<Line> {
   const port = dashboardPort(c, d.env)
   return ok('devboard port', `${port} (${(await d.listening(port)) ? 'a devboard is serving' : 'free'}); keep it unique per repo`)
 }
 
-function home(d: DoctorDeps): Result {
+function home(d: DoctorDeps): Line {
   const { dir, old } = d.home
   const move = moveCommand(dir, old)
   if (!move) return ok('devboard home', dir)
@@ -77,10 +81,10 @@ function home(d: DoctorDeps): Result {
 }
 
 // The profile's env: a token, and git over HTTPS with only gh as the credential helper.
-function profileEnv(d: DoctorDeps): Result[] {
+function profileEnv(d: DoctorDeps): Line[] {
   if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/devboard.md#profiles)')]
   const { profile, text } = d.profile
-  const out: Result[] = [ok('profile', profile.name)]
+  const out: Line[] = [ok('profile', profile.name)]
   if (!profile.envFile) return [...out, skip('profile env file', 'the profile has no envFile; sessions run as you')]
   if (text === null) return [...out, fail('profile env file', `${profile.envFile} missing`, 'write it as docs/devboard.md#profiles shows')]
   const env = parseEnvFile(text)
@@ -101,7 +105,7 @@ function profileEnv(d: DoctorDeps): Result[] {
 }
 
 // The committer the env file sets, if any, must be the account its token belongs to.
-function committer(d: DoctorDeps, login: string): Result[] {
+function committer(d: DoctorDeps, login: string): Line[] {
   const email = 'profile' in d.profile && d.profile.text !== null ? parseEnvFile(d.profile.text).GIT_COMMITTER_EMAIL : undefined
   if (email === undefined) return []
   return [email.endsWith(`+${login}@users.noreply.github.com`)
@@ -110,7 +114,7 @@ function committer(d: DoctorDeps, login: string): Result[] {
 }
 
 // The plugin comes with the package and is loaded per session. See plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard.
-function plugin(d: DoctorDeps): Result[] {
+function plugin(d: DoctorDeps): Line[] {
   const entries = repoEntries(d.read('.claude/settings.json'))
   return [
     d.pluginDir
@@ -151,34 +155,34 @@ export function notStated(raw: Record<string, unknown>): string[] {
   return out
 }
 
-function configResult(d: DoctorDeps): Result {
+function configResult(d: DoctorDeps): Line {
   const missing = notStated(d.configFile.raw)
   return ok('config', `${d.configFile.path}${missing.length ? ` — not stated: ${missing.join(', ')}` : ''}`)
 }
 
-function repoFiles(d: DoctorDeps): Result[] {
-  const out: Result[] = []
+function hooks(d: DoctorDeps): Line[] {
   const settings = json<{ hooks?: unknown }>(d.read('.claude/settings.json') ?? '')
-  if (JSON.stringify(settings?.hooks ?? '').includes('devboard-hook')) {
-    out.push(fail('no duplicate hooks', '.claude/settings.json registers devboard-hook itself', 'remove those hooks: the plugin registers them, so events are sent twice'))
-  }
-  const index = d.read('docs/index.md')
-  if (index && /^---\n(?:[\s\S]*\n)?okf_version:/.test(index)) out.push(ok('OKF docs bundle', 'docs/index.md'))
-  else if (!d.configFile.committed) out.push(skip('OKF docs bundle', 'optional with a per-user config'))
-  else out.push(fail('OKF docs bundle', 'no docs/index.md with okf_version', 'set up docs/ as an OKF bundle (plugin docs/okf.md; /devboard:setup offers the migration)'))
-  return out
+  if (!JSON.stringify(settings?.hooks ?? '').includes('devboard-hook')) return []
+  return [fail('no duplicate hooks', '.claude/settings.json registers devboard-hook itself', 'remove those hooks: the plugin registers them, so events are sent twice')]
 }
 
-async function ignored(d: DoctorDeps): Promise<Result> {
+function okf(d: DoctorDeps): Line {
+  const index = d.read('docs/index.md')
+  return index && /^---\n(?:[\s\S]*\n)?okf_version:/.test(index)
+    ? ok('OKF docs bundle', 'docs/index.md')
+    : info('OKF docs bundle', 'no docs/index.md with okf_version', 'set up docs/ as an OKF bundle (plugin docs/okf.md)')
+}
+
+async function ignored(d: DoctorDeps): Promise<Line> {
   const r = await d.run(['git', 'check-ignore', '-q', '.claude/worktrees/x'])
   // A per-user config keeps devboard's traces out of the checkout, so the ignore goes in the local exclude file.
   const file = d.configFile.committed ? '.gitignore' : '.git/info/exclude'
   return r.code === 0 ? ok('.claude/worktrees/ ignored') : fail('.claude/worktrees/ ignored', 'session worktrees would show as untracked', `add .claude/worktrees/ to ${file}`)
 }
 
-function serverScript(c: Config, d: DoctorDeps): Result[] {
+function serverScript(c: Config, d: DoctorDeps): Line[] {
   const s = c.stations.servers
-  if (!s) return [skip('dev servers', 'no stations.servers; /devboard:serve has nothing to serve')]
+  if (!s) return [info('dev servers', 'no stations.servers; /devboard:serve has nothing to serve', "rerun /devboard:setup, or devboard config set stations.servers '<json>' (devboard.md#configuration)")]
   const files = new Set([s.up, s.down].filter((x): x is string => !!x).map((cmd) => cmd.split(' ')[0]))
   return [...files].map((file) => {
     if (!file.includes('/')) return ok(`servers: ${file}`)
@@ -186,8 +190,13 @@ function serverScript(c: Config, d: DoctorDeps): Result[] {
   })
 }
 
+function testDb(c: Config): Line {
+  const t = c.stations.testDb
+  return t ? ok('test DB', t.lockDir) : info('test DB', 'no stations.testDb', `devboard config set stations.testDb '{"lockDir":"…"}'`)
+}
+
 // Checked only when workflow.worktreeSetup starts with a script path; prose is left to the session.
-function worktreeSetupScript(c: Config, d: DoctorDeps): Result[] {
+function worktreeSetupScript(c: Config, d: DoctorDeps): Line[] {
   const file = (c.workflow?.worktreeSetup ?? '').trim().split(/\s+/)[0].replace(/[;,]$/, '')
   if (!file.includes('/')) return []
   return [d.read(file) !== null ? ok(`worktree setup: ${file}`) : fail(`worktree setup: ${file}`, 'missing', 'write it from the plugin template (templates/worktree-setup.sh)')]
@@ -200,7 +209,14 @@ interface BoardNode {
 }
 
 // Everything that needs gh as the profile's account. Skipped as a group when gh isn't authenticated here.
-async function github(c: Config, d: DoctorDeps): Promise<Result[]> {
+async function github(c: Config, d: DoctorDeps): Promise<{ required: Line[]; optional: Line[] }> {
+  const optional: Line[] = []
+  const required = await githubRequired(c, d, optional)
+  return { required, optional }
+}
+
+// The required GitHub lines; the repo settings go onto `optional` as it reads them.
+async function githubRequired(c: Config, d: DoctorDeps, optional: Line[]): Promise<Line[]> {
   const gh = (args: string[]) => d.run(['gh', ...args])
   const who = await gh(['api', 'user', '-q', '.login'])
   if (who.code !== 0) {
@@ -210,7 +226,7 @@ async function github(c: Config, d: DoctorDeps): Promise<Result[]> {
     return [skip('GitHub checks', `gh is not authenticated here; ${how}`)]
   }
   const login = who.stdout.trim()
-  const out: Result[] = [ok('gh identity', login), ...committer(d, login)]
+  const out: Line[] = [ok('gh identity', login), ...committer(d, login)]
 
   const repo = json<{ owner: { login: string }; name: string; viewerPermission: string }>((await gh(['repo', 'view', '--json', 'owner,name,viewerPermission'])).stdout)
   if (!repo) return [...out, fail('repo access', 'gh repo view failed', `invite ${login} as a collaborator with Write, and accept the invite as ${login}`)]
@@ -221,9 +237,9 @@ async function github(c: Config, d: DoctorDeps): Promise<Result[]> {
 
   const rules = json<{ type: string; parameters?: { required_approving_review_count?: number } }[]>((await gh(['api', `repos/${nwo}/rules/branches/main`])).stdout) ?? []
   const review = rules.find((r) => r.type === 'pull_request')
-  out.push((review?.parameters?.required_approving_review_count ?? 0) >= 1
+  optional.push((review?.parameters?.required_approving_review_count ?? 0) >= 1
     ? ok('main ruleset', 'PR with an approving review required')
-    : fail('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (repo-setup.md)'))
+    : info('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (repo-setup.md#5-github-repo-settings)'))
 
   const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', repo.owner.login, '--format', 'json', '--limit', '100'])).stdout)
   const project = projects?.projects.find((p) => p.title === c.project)
@@ -244,24 +260,31 @@ async function github(c: Config, d: DoctorDeps): Promise<Result[]> {
   return out
 }
 
+// Required results first, then optional. A configured server script that is missing still fails.
 export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
-  return [
+  const gh = await github(c, d)
+  const required: Line[] = [
     ...tools(d),
     ...(await laptop(d)),
     await board(c, d),
     home(d),
     ...profileEnv(d),
     ...plugin(d),
+    ...hooks(d),
     configResult(d),
-    ...repoFiles(d),
     await ignored(d),
-    ...serverScript(c, d),
     ...worktreeSetupScript(c, d),
-    ...(await github(c, d)),
+    ...gh.required,
   ]
+  const optional: Line[] = [...serverScript(c, d), testDb(c), okf(d), ...gh.optional]
+  return [...required.map((r): Result => ({ ...r, group: 'required' })), ...optional.map((r): Result => ({ ...r, group: 'optional' }))]
 }
 
 export function formatResults(results: Result[]): string[] {
-  const mark = { ok: '✓', fail: '✗', skip: '–' }
-  return results.flatMap((r) => [`${mark[r.status]} ${r.name}${r.detail ? ` — ${r.detail}` : ''}`, ...(r.fix ? [`    fix: ${r.fix}`] : [])])
+  const mark = { ok: '✓', fail: '✗', skip: '–', info: '·' }
+  const line = (r: Result) => [`${mark[r.status]} ${r.name}${r.detail ? ` — ${r.detail}` : ''}`, ...(r.fix ? [`    fix: ${r.fix}`] : []), ...(r.hint ? [`    to add: ${r.hint}`] : [])]
+  return (['required', 'optional'] as const).flatMap((group) => {
+    const lines = results.filter((r) => r.group === group)
+    return lines.length ? [group === 'required' ? 'Required' : 'Optional', ...lines.flatMap(line)] : []
+  })
 }
