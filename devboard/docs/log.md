@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Session hooks**: the plugin's `hooks.json` has a second `SessionStart` hook that prints the plugin's session rules into the session's context, in [devboard](/devboard.md#session-hooks).
 * **Scout removed**: the page's Scout control and Scout reports section, `scoutReports` in the snapshot, the `scout` and `promote` launch verbs, and issue-less sessions are gone; `scout`-labelled issues show as ordinary issues, hooks without an issue are ignored, and `doctor` no longer checks the `scout` label, in [devboard](/devboard.md#the-page), [Launching sessions](/devboard.md#launching-sessions), and [doctor](/devboard.md#doctor).
 * **Doctor**: the `.claude/worktrees/` ignore fix names `.git/info/exclude` for a per-user config and `.gitignore` for a committed one; server scripts may be absolute paths outside the checkout; a new check finds the `workflow.worktreeSetup` script when that setting starts with a path, in [devboard](/devboard.md#doctor).
 * **Configuration**: a `branchPrefix` key (default `"claude/"`) sets the work branch prefix; the board finds work PRs, stages, lock-file issues, and the heatmap's work PRs by it, `devboard branch work` builds branches with it, and `devboard branch prefix` prints it for the skills. A team sharing a board should commit it or agree on one value, in [devboard](/devboard.md#configuration) and [Traces](/devboard.md#traces).

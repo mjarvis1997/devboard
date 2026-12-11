@@ -1,10 +1,15 @@
 {
-  "description": "Forward session events to a local devboard, a no-op without one (devboard-hook prints nothing and always exits 0), and approve Read of the plugin's own files (allow-own-reads.sh)",
+  "description": "Forward session events to a local devboard, a no-op without one (devboard-hook prints nothing and always exits 0), add the devboard session rules to every session's context (session-rules.md), and approve Read of the plugin's own files (allow-own-reads.sh)",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           { "type": "command", "command": "command -v devboard-hook >/dev/null && devboard-hook SessionStart || true" }
+        ]
+      },
+      {
+        "hooks": [
+          { "type": "command", "command": "cat \"${CLAUDE_PLUGIN_ROOT}/hooks/session-rules.md\" 2>/dev/null || true" }
         ]
       }
     ],
