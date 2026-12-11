@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-11
+* **Ticket workflow**: the repo settings the skills read moved from `CLAUDE.md` to the `workflow` object in `devboard.json`, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+
 ## 2026-12-10
 * **Profiles**: the devboard profile is kept in `~/.devboard/`, in [Claude + GitHub](/dev/claude-github.md).
 * **Plans**: plans are local per-user files, the Work click approves the plan, and "Stateless" names plans as its exception, in [Purpose](/purpose.md); the `(plan)` commit area is gone, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
