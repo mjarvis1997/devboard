@@ -41,9 +41,6 @@ export class Cat3D {
   private paws: THREE.Mesh[] = []
   private eyesOpen = new THREE.Group()
   private eyesShut = new THREE.Group()
-  private ears: THREE.Mesh[] = []
-  private brows = new THREE.Group()
-  private steam = new THREE.Sprite(glyphMaterial('💢', '#ef4444'))
   private ring: THREE.Mesh
   private ringMat: THREE.MeshBasicMaterial
   private bubble = new THREE.Sprite()
@@ -59,7 +56,6 @@ export class Cat3D {
   activity: Activity = 'queue'
   need: Need | null = null
   active = false
-  stale = false
   selected = false
   leaving = false
 
@@ -101,10 +97,7 @@ export class Cat3D {
     for (const s of [-1, 1]) {
       const ear = part(GEO.cone, fur, [0.09, 0.17, 0.07], [s * 0.14, 0.2, 0], [0, Math.PI / 4, s * -0.3])
       const inner = part(GEO.cone, pink, [0.05, 0.1, 0.03], [s * 0.135, 0.19, 0.04], [0, Math.PI / 4, s * -0.3])
-      this.ears.push(ear, inner)
       h.add(ear, inner)
-      // Brows slanting down toward the nose, shown only when mad.
-      this.brows.add(part(GEO.box, dark, [0.08, 0.016, 0.01], [s * 0.09, 0.085, 0.218], [0, 0, s * 0.45]))
       this.eyesOpen.add(part(GEO.sphere, dark, [0.034, 0.042, 0.02], [s * 0.09, 0.03, 0.215]))
       this.eyesShut.add(part(GEO.box, dark, [0.07, 0.012, 0.01], [s * 0.09, 0.025, 0.222]))
     }
@@ -113,7 +106,7 @@ export class Cat3D {
       const stripe = furMat(coat.stripes)
       for (const x of [-0.06, 0, 0.06]) h.add(part(GEO.box, stripe, [0.022, 0.09, 0.02], [x, 0.14, 0.18], [-0.6, 0, x * 3]))
     }
-    h.add(this.eyesOpen, this.eyesShut, this.brows)
+    h.add(this.eyesOpen, this.eyesShut)
 
     this.ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false })
     this.ring = new THREE.Mesh(GEO.ring, this.ringMat)
@@ -131,8 +124,7 @@ export class Cat3D {
       this.zzz.push(z)
     }
 
-    this.steam.renderOrder = 10
-    this.group.add(this.body, this.head, this.ring, this.bubble, this.steam, ...this.zzz)
+    this.group.add(this.body, this.head, this.ring, this.bubble, ...this.zzz)
     this.group.userData.pick = key
     this.group.scale.setScalar(0)
   }
@@ -158,11 +150,10 @@ export class Cat3D {
     this.hop = 0
   }
 
-  // A need shows its thought bubble and an amber ring (a quiet one, a teammate's need, only the ring); an active session alone shows an emerald ring; a stale claim makes the cat mad, with a red ring.
-  setStatus(need: Need | null, active: boolean, quiet = false, stale = false): void {
+  // A need shows its thought bubble and an amber ring (a quiet one, a teammate's need, only the ring); an active session alone shows an emerald ring.
+  setStatus(need: Need | null, active: boolean, quiet = false): void {
     this.need = need
     this.active = active
-    this.stale = stale
     this.bubble.visible = need !== null && !quiet
     if (need) this.bubble.material = needMaterial(need)
   }
@@ -234,13 +225,6 @@ export class Cat3D {
         tailSway = 0.08 * Math.sin(tt * 0.8)
         break
     }
-    // Mad: tail lashing, ears flattened sideways, brows down, and a 💢 throbbing by its head.
-    if (this.stale) tailSway = 0.6 * Math.sin(tt * 7)
-    for (const ear of this.ears) {
-      const side = Math.sign(ear.position.x)
-      ear.rotation.z = THREE.MathUtils.lerp(ear.rotation.z, side * (this.stale ? -1.2 : -0.3), 1 - Math.exp(-dt * 8))
-    }
-    this.brows.visible = this.stale
     this.head.rotation.x = THREE.MathUtils.lerp(this.head.rotation.x, nod, 1 - Math.exp(-dt * 6))
     this.head.rotation.y = THREE.MathUtils.lerp(this.head.rotation.y, look, 1 - Math.exp(-dt * 3))
     this.tail.rotation.y = tailSway
@@ -265,12 +249,9 @@ export class Cat3D {
 
     const top = pose === 'loaf' ? 0.72 : pose === 'rear' ? 1.3 : 1.02
     this.bubble.position.set(0, top + 0.06 * Math.sin(t * 3 + this.phase), 0)
-    this.steam.visible = this.stale
-    this.steam.position.set(0.24, top - 0.12, 0.12)
-    this.steam.scale.setScalar(0.26 + 0.06 * Math.abs(Math.sin(t * 5 + this.phase)))
-    this.ring.visible = this.need !== null || this.active || this.stale || this.selected
+    this.ring.visible = this.need !== null || this.active || this.selected
     this.ringMat.opacity = this.selected ? 0.9 : 0.35 + 0.25 * Math.sin(t * 4)
-    this.ringMat.color.set(this.selected ? '#ffffff' : this.stale ? LIGHT.stale : this.need ? LIGHT.waiting : LIGHT.active)
+    this.ringMat.color.set(this.selected ? '#ffffff' : this.need ? LIGHT.waiting : LIGHT.active)
 
     this.zzz.forEach((z, i) => {
       z.visible = sleepy

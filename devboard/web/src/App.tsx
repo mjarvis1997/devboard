@@ -1,4 +1,4 @@
-// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, recently completed, scout reports.
+// The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, scout reports.
 // What each part means: docs/devboard.md.
 import { finished } from '../../src/finished'
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
@@ -13,9 +13,9 @@ import { Switcher } from './Switcher'
 import { useBoard } from './useBoard'
 import { WaitingGroups } from './Waiting'
 
-// Each lane lists its stages' issues in this order; backlog shares To Do, below the plannable ones.
+// Each lane lists your issues in its stages; teammates' issues are in Teammates.
 const LANES: { label: string; stages: Stage[] }[] = [
-  { label: 'To Do', stages: ['todo', 'backlog'] },
+  { label: 'To Do', stages: ['todo'] },
   { label: 'Planning', stages: ['planning'] },
   { label: 'Plan ready', stages: ['plan_review'] },
   { label: 'Working', stages: ['working'] },
@@ -48,12 +48,13 @@ function Collapsible({ title, count, open, children }: { title: string; count: n
 function Pipeline({ board }: { board: Snapshot }) {
   const servingIssue = board.stations.servers?.holder?.issue ?? null
   const live = board.sessions.filter((s) => s.state !== 'ended')
-  const count = board.issues.filter((i) => LANES.some((l) => l.stages.includes(i.stage))).length
+  const mine = board.issues.filter((i) => !i.teammate)
+  const count = mine.filter((i) => LANES.some((l) => l.stages.includes(i.stage))).length
   return (
     <Collapsible title="Pipeline" count={count} open>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {LANES.map(({ label, stages }) => {
-          const issues = stages.flatMap((stage) => board.issues.filter((i) => i.stage === stage))
+          const issues = stages.flatMap((stage) => mine.filter((i) => i.stage === stage))
           return (
             <div key={label} className="min-w-0 rounded-lg bg-zinc-900/50 p-2">
               <h3 className="mb-2 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
@@ -68,6 +69,26 @@ function Pipeline({ board }: { board: Snapshot }) {
           )
         })}
       </div>
+    </Collapsible>
+  )
+}
+
+// Open issues assigned only to other devs (BoardIssue.teammate).
+function Teammates({ board }: { board: Snapshot }) {
+  const servingIssue = board.stations.servers?.holder?.issue ?? null
+  const live = board.sessions.filter((s) => s.state !== 'ended')
+  const theirs = board.issues.filter((i) => i.teammate)
+  return (
+    <Collapsible title="Teammates" count={theirs.length} open>
+      {theirs.length === 0 ? (
+        <p className="text-sm text-zinc-500">No teammates' issues on the board.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {theirs.map((i) => (
+            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} reports={board.scoutReports} />
+          ))}
+        </div>
+      )}
     </Collapsible>
   )
 }
@@ -292,6 +313,7 @@ export function App() {
             <Sessions board={board} />
           </div>
           <Pipeline board={board} />
+          <Teammates board={board} />
           <RecentlyCompleted board={board} />
           <ScoutReports board={board} />
         </>

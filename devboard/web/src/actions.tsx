@@ -65,8 +65,7 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
   const running = (verb: string) => live.some((s) => s.verb === verb)
   const actions: Action[] = []
   if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan to this machine for you to read on the board'))
-  if (issue.stage === 'backlog') actions.push({ label: 'Ready', path: '/api/ready', body: { issue: n }, hint: 'Mark this issue ready to plan: set its Status to To Do' })
-  if ((issue.stage === 'backlog' || issue.stage === 'todo') && !running('refine')) {
+  if (issue.stage === 'todo' && !running('refine')) {
     actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
   }
   if (issue.stage === 'plan_review' && issue.hasPlan && !running('work') && !planClash('work', n, live)) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
@@ -82,8 +81,8 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
     const stop = s.verb === 'serve' ? null : stopAction(s)
     if (stop) actions.push({ ...stop, ...(finished(s, issue, reports) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
   }
-  if (issue.claimStale) actions.push({ label: 'Release claim', path: '/api/release', body: { issue: n }, hint: 'Unassign yourself and move the issue back to To Do', danger: true })
-  return actions
+  // A teammate's issue is theirs to launch; the server would refuse it as claimed anyway.
+  return issue.teammate ? actions.filter((a) => a.path !== '/api/launch') : actions
 }
 
 // A hover/focus tooltip above its child, mouse only since a tap would leave it covering the card; the native title attribute shows too late and too unreliably.

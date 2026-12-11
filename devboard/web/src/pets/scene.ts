@@ -306,7 +306,7 @@ export class LofiRoom {
       cat.leaving = false
       cat.activity = p.activity
       if (isGeneric(p.cat)) cat.setStatus(null, false)
-      else cat.setStatus(p.cat.need, p.cat.active !== null, p.cat.teammate, p.cat.stale)
+      else cat.setStatus(p.cat.need, p.cat.active !== null, p.cat.teammate)
       cat.place(p.pos, p.rotY, p.size, first, !this.loaded)
     }
     this.loaded = true
