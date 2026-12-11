@@ -42,7 +42,7 @@ Suggested folders for a web app: `guides/` (getting started, dev stack, testing)
 
 A README can keep the whole map at a glance as an annotated tree. Put the `okf-tree` start and end markers (`TREE_START` and `TREE_END` in `okf.ts`) under its docs heading and run `bun test/okf.ts tree`. The tree is rendered from the folder indexes, in their order, with each page's description, so it is generated, never hand-edited. The test fails while it is stale.
 
-`/devboard:setup` copies it with [`templates/okf/docs.test.ts`](../templates/okf/docs.test.ts) into the repo's `test/`, so the repo's normal `bun test` and CI run it. `devboard doctor` checks that the bundle exists.
+`/devboard:setup` copies it with [`templates/okf/docs.test.ts`](../templates/okf/docs.test.ts) into the repo's `test/`, so the repo's normal `bun test` and CI run it. `devboard doctor` shows whether the bundle exists as an Optional line.
 
 # Keeping it current
 

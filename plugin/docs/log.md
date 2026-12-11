@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Doctor and the docs bundle**: `devboard doctor` shows the OKF bundle as an Optional line and no longer fails without one, in [Open Knowledge Format](/okf.md).
 * **Setup by config location**: with a per-user config, `/devboard:setup` writes nothing into the checkout and makes no commit: commit areas and verify commands go inline in `workflow.commitAreas` and `workflow.verify`, there is no docs bundle, workflow page, or testing skill, and the cleanups are listed in the report instead of applied. For every config, setup no longer writes `CLAUDE.md` sections or edits the Vite config; the report states the tailnet requirement, in [repo-setup](/repo-setup.md#what-setup-writes-by-config-location) and [Docs as an OKF bundle](/repo-setup.md#6-docs-as-an-okf-bundle).
 * **Session rules**: the plugin adds the **Links in replies** and **Commits and PRs** rules to every session through a `SessionStart` hook that prints `hooks/session-rules.md`, so a repo's `CLAUDE.md` no longer needs them, in [repo-setup](/repo-setup.md#1-the-plugin-comes-with-devboard).
 * **Scripts and the ignore by config location**: with a per-user config, `/devboard:setup` writes `dev-stack.sh` and `worktree-setup.sh` next to the per-user `devboard.json`, names them by absolute path, and puts `.claude/worktrees/` in `.git/info/exclude`, so nothing goes into the checkout; with a committed config they stay in `bin/dev/` and `.gitignore`, in [repo-setup](/repo-setup.md#what-setup-writes-by-config-location).
