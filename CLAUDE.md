@@ -2,10 +2,6 @@
 
 devboard — Bun workspaces. `devboard/` is the package (the board and the CLI); its doc is [devboard/docs/devboard.md](./devboard/docs/devboard.md). `plugin/` is the plugin the package carries; its docs are [plugin/docs/index.md](./plugin/docs/index.md). Docs on working in this repo are in [docs/index.md](./docs/index.md).
 
-## Ticket workflow
-
-The `devboard` plugin's skills read this repo's settings from the `workflow` object in [devboard.json](./devboard.json) (`devboard config workflow`; [repo-setup.md](./plugin/docs/repo-setup.md#3-the-workflow-settings)).
-
 ## Keeping documentation current
 
 - When a change affects something a doc describes, update that doc in the same change.
