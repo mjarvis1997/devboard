@@ -4,7 +4,7 @@
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { config } from './config'
-import { ISSUELESS_VERB, parseSessionName, sessionName as nameWith } from './names'
+import { parseSessionName, sessionName as nameWith } from './names'
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
 
@@ -59,7 +59,7 @@ export function remoteUrlFromTranscript(path: string): string | null {
 // How long an ended session stays listed.
 const ENDED_TTL_MS = 10 * 60 * 1000
 
-export function sessionName(verb: string, issue: number | null): string {
+export function sessionName(verb: string, issue: number): string {
   return nameWith(config().sessionPrefix, verb, issue)
 }
 
@@ -122,7 +122,7 @@ export class Registry {
     return this.list().filter((s) => s.state !== 'ended')
   }
 
-  starting(verb: string, issue: number | null, now = new Date()) {
+  starting(verb: string, issue: number, now = new Date()) {
     const name = sessionName(verb, issue)
     this.sessions.set(name, blank(name, 'starting', now))
     this.save()
@@ -141,10 +141,9 @@ export class Registry {
     this.save()
   }
 
-  // Returns false for a hook from a session devboard did not launch (no verb, or no issue for a
-  // verb that needs one), which is ignored.
+  // Returns false for a hook from a session devboard did not launch (no verb or no issue), which is ignored.
   hook(event: string, issue: number | null, verb: string, payload: HookPayload, now = new Date()): boolean {
-    if (!verb || (issue === null) !== (verb === ISSUELESS_VERB)) return false
+    if (!verb || issue === null) return false
     const name = sessionName(verb, issue)
     const session = this.sessions.get(name) ?? blank(name, 'running', now)
     this.sessions.set(name, {

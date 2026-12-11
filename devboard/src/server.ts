@@ -18,9 +18,8 @@ const PORT = dashboardPort(config())
 const HEARTBEAT_MS = 20_000
 // How soon a page retries a dropped stream: keeps reconnects inside OPEN_WAIT_MS.
 const RETRY_MS = 2000
-const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine', 'promote', 'scout']
-const ARGS_MAX = 200
-const USAGE = 'expected { verb: plan|work|serve|refine|promote, issue: number } or { verb: scout, args?: string }'
+const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine']
+const USAGE = 'expected { verb: plan|work|serve|refine, issue: number }'
 const WEB_DIST = new URL('../web/dist', import.meta.url).pathname
 // A preview exits this long after its last page closes, so a forgotten one stops polling GitHub.
 const PREVIEW = process.env.DEVBOARD_PREVIEW === '1'
@@ -92,29 +91,19 @@ function issueNumber(v: unknown): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null
 }
 
-// The verb and issue of a launch or stop: scout takes no issue, every other verb needs one.
-export function target(verb: unknown, issue: unknown): { verb: Verb; issue: number | null } | null {
+// The verb and issue of a launch or stop.
+export function target(verb: unknown, issue: unknown): { verb: Verb; issue: number } | null {
   if (!VERBS.includes(verb as Verb)) return null
-  if (verb === 'scout') return { verb, issue: null }
   const n = issueNumber(issue)
   return n === null ? null : { verb: verb as Verb, issue: n }
-}
-
-// The scout focus: one short line, typed into the session as part of /devboard:scout code.
-export function scoutArgs(v: unknown): string | null {
-  if (v === undefined || v === null) return ''
-  if (typeof v !== 'string' || v.length > ARGS_MAX || /\p{Cc}/u.test(v)) return null
-  return v.trim()
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 app.post('/api/launch', async (c) => {
-  const { verb, issue: rawIssue, confirm, args: rawArgs } = await body(c)
+  const { verb, issue: rawIssue, confirm } = await body(c)
   const t = target(verb, rawIssue)
-  const args = scoutArgs(rawArgs)
   if (!t) return c.json({ error: USAGE }, 400)
-  if (args === null) return c.json({ error: `args must be one line of at most ${ARGS_MAX} characters` }, 400)
   const { verb: v, issue: n } = t
   const snap = getSnapshot()
   const issue = snap.issues.find((i) => i.number === n)
@@ -126,7 +115,6 @@ app.post('/api/launch', async (c) => {
     sessions: registry.live(),
     canServe: snap.stations.servers !== null,
     servingIssue: snap.stations.servers?.holder?.issue ?? null,
-    scoutReports: [],
   }, confirm === true)
   if (!check.ok) return c.json({ error: check.reason, confirm: check.confirm ?? false }, 409)
 
@@ -138,7 +126,7 @@ app.post('/api/launch', async (c) => {
     if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
     registry.starting(v, n)
     refresh()
-    await launch(v, n, args)
+    await launch(v, n)
     registry.launched(name)
   } catch (e) {
     registry.remove(name)

@@ -14,7 +14,7 @@ function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
-  return { login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, scoutReports: [], ...over }
+  return { login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, ...over }
 }
 
 const me = { login: 'me', avatarUrl: '' }
@@ -80,8 +80,7 @@ describe('checkLaunch', () => {
   })
 })
 
-describe('checkLaunch: refine, promote, scout', () => {
-  const report = { number: 51, title: 'Scout: code', url: 'u', createdAt: '', commentCount: 1 }
+describe('checkLaunch: refine', () => {
 
   test('refine a To Do issue, claim rules as for plan', () => {
     expect(checkLaunch('refine', 42, ctx()).ok).toBe(true)
@@ -92,18 +91,6 @@ describe('checkLaunch: refine, promote, scout', () => {
   test('refuses refining an issue past To Do', () => {
     const r = checkLaunch('refine', 42, ctx({ issue: issue({}, true) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is past refining (plan_review)' })
-  })
-
-  test('promote needs an open scout report, not a board issue', () => {
-    expect(checkLaunch('promote', 51, ctx({ issue: undefined, scoutReports: [report] })).ok).toBe(true)
-    expect(checkLaunch('promote', 42, ctx({ scoutReports: [report] }))).toMatchObject({ ok: false, reason: '#42 is not an open scout report' })
-    expect(checkLaunch('promote', 51, ctx({ scoutReports: [report], tmuxNames: ['af-promote-51'] })).ok).toBe(false)
-  })
-
-  test('scout runs without an issue, one at a time', () => {
-    expect(checkLaunch('scout', null, ctx({ issue: undefined, login: null })).ok).toBe(true)
-    expect(checkLaunch('scout', null, ctx({ tmuxNames: ['af-scout'] }))).toMatchObject({ ok: false, reason: 'af-scout is already running' })
-    expect(checkLaunch('plan', null, ctx()).ok).toBe(false)
   })
 })
 

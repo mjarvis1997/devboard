@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { allowedAddress, isLoopback, planResponse, scoutArgs, target } from './server'
+import { allowedAddress, isLoopback, planResponse, target } from './server'
 
 describe('allowedAddress', () => {
   test('loopback and tailnet only', () => {
@@ -23,23 +23,12 @@ describe('isLoopback', () => {
 })
 
 describe('target', () => {
-  test('scout takes no issue; every other verb needs one', () => {
-    expect(target('scout', undefined)).toEqual({ verb: 'scout', issue: null })
-    expect(target('scout', 5)).toEqual({ verb: 'scout', issue: null })
+  test('a known verb and an issue', () => {
     expect(target('refine', 144)).toEqual({ verb: 'refine', issue: 144 })
-    expect(target('promote', undefined)).toBeNull()
+    expect(target('plan', undefined)).toBeNull()
+    expect(target('scout', 5)).toBeNull()
+    expect(target('promote', 51)).toBeNull()
     expect(target('deploy', 1)).toBeNull()
-  })
-})
-
-describe('scoutArgs', () => {
-  test('one short line, or nothing', () => {
-    expect(scoutArgs(undefined)).toBe('')
-    expect(scoutArgs(' security ')).toBe('security')
-    expect(scoutArgs('"upload path"')).toBe('"upload path"')
-    expect(scoutArgs('a\nb')).toBeNull()
-    expect(scoutArgs('x'.repeat(201))).toBeNull()
-    expect(scoutArgs(3)).toBeNull()
   })
 })
 
