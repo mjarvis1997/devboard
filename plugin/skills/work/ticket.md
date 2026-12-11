@@ -17,14 +17,16 @@ command -v devboard
 
 If `devboard` is not on `PATH`, point at [repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard).
 
-A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works. The rules are the same for both: push only `claude/*` branches, never merge, never push `main`, even when the account could.
+A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works. The rules are the same for both: push only `<prefix>*` branches, never merge, never push `main`, even when the account could.
+
+Run `devboard branch prefix` on its own and use the printed value, written `<prefix>` below: the config's `branchPrefix`, `claude/` by default. Every branch and `--head` below is built from it.
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. Read the whole plan.
 
-- **No file at `<plan>`, and no open work PR** (`gh pr list --head 'claude/<issue>-' --state open`): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
+- **No file at `<plan>`, and no open work PR** (`gh pr list --head '<prefix><issue>-' --state open`): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
 - **No file at `<plan>`, but a work PR is open**: resume without the plan, see [Without the plan](#without-the-plan).
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
-- **A work PR already exists** (`gh pr list --head 'claude/<issue>-' --state open`, or the plan already has ✅ steps): this is a resume, see section 6.
+- **A work PR already exists** (`gh pr list --head '<prefix><issue>-' --state open`, or the plan already has ✅ steps): this is a resume, see section 6.
 
 Then claim the issue. If it is assigned only to others (`gh issue view <issue> --json assignees`, without `$GITHUB_USERNAME`), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
@@ -45,10 +47,10 @@ From the worktree root, run the repo's **Worktree setup** commands. If they fail
 Run `devboard branch work <issue> <issue title>` on its own, then switch to the name it prints:
 
 ```bash
-git switch -c claude/<issue>-<slug>
+git switch -c <prefix><issue>-<slug>
 ```
 
-If the branch already exists on `origin`, this is a resume: `git fetch origin claude/<issue>-<slug> && git switch -c claude/<issue>-<slug> origin/claude/<issue>-<slug>` instead.
+If the branch already exists on `origin`, this is a resume: `git fetch origin <prefix><issue>-<slug> && git switch -c <prefix><issue>-<slug> origin/<prefix><issue>-<slug>` instead.
 
 ## 4. Work the steps
 
@@ -66,7 +68,7 @@ Every push of the work branch, first or later, goes on top of the latest `main`,
 ```bash
 git fetch origin main
 git rebase origin/main
-git push --force-with-lease -u origin claude/<issue>-<slug>
+git push --force-with-lease -u origin <prefix><issue>-<slug>
 ```
 
 Resolve conflicts in the rebase rather than merging `main` in; if resolving one would change what a step does, stop and ask. If the rebase pulled in new commits, re-run the **Verify** checks for the touched areas before pushing. `--force-with-lease` only overwrites the branch if nobody else pushed to it since the last fetch.
@@ -74,7 +76,7 @@ Resolve conflicts in the rebase rather than merging `main` in; if resolving one 
 After the first step is pushed, open the PR (draft, since more steps follow). Write the body to a scratchpad file first so the markdown survives quoting.
 
 ```bash
-gh pr create --draft --base main --head claude/<issue>-<slug> \
+gh pr create --draft --base main --head <prefix><issue>-<slug> \
   --title "<issue title> (#<issue>)" \
   --body-file <scratchpad>/pr-body.md
 ```

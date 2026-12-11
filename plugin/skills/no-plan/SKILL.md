@@ -1,6 +1,6 @@
 ---
 name: no-plan
-description: Make a truly small, fully specified edit with no GitHub issue and no plan, following the work and serve conventions (worktree, `claude/<slug>` branch, rebase, push, PR, optional serve). Refuses anything with open questions about scope or implementation and points to `/devboard:issue` instead. Use when the user runs `/devboard:no-plan <description>` or `/no-plan <description>`, or asks for a quick edit as its own PR without an issue or plan.
+description: Make a truly small, fully specified edit with no GitHub issue and no plan, following the work and serve conventions (worktree, `<prefix><slug>` branch with the configured prefix, rebase, push, PR, optional serve). Refuses anything with open questions about scope or implementation and points to `/devboard:issue` instead. Use when the user runs `/devboard:no-plan <description>` or `/no-plan <description>`, or asks for a quick edit as its own PR without an issue or plan.
 ---
 
 # Small edit, no plan
@@ -21,10 +21,12 @@ If any of these fail, stop. In one or two lines, say what is unsettled and sugge
 
 ## 2. Worktree and branch
 
+Run `devboard branch prefix` on its own and use the printed value, written `<prefix>` below: the config's `branchPrefix`, `claude/` by default (also with no config).
+
 Enter a worktree with the `EnterWorktree` tool, named `no-plan-<slug>`, where `<slug>` is a short kebab-case name for the change. From its root:
 
 ```bash
-git switch -c claude/<slug>
+git switch -c <prefix><slug>
 ```
 
 Then run the repo's **Worktree setup** commands. If they fail, stop and report, as in ticket.md section 2.
@@ -40,17 +42,17 @@ Commit with the subject the repo's **Commit format** gives outside a ticket. Wit
 Rebase onto the latest `main` and push as ticket.md section 5 describes, then open a ready (not draft) PR, writing the body to a scratchpad file first:
 
 ```bash
-gh pr create --base main --head claude/<slug> --title "<short title>" --body-file <scratchpad>/pr-body.md
+gh pr create --base main --head <prefix><slug> --title "<short title>" --body-file <scratchpad>/pr-body.md
 ```
 
 Body: one short paragraph on what changed and where, then one line on what was run to verify it. No `Closes` line, since there is no issue.
 
-Then leave the worktree with `ExitWorktree` (`action: "remove"`, `discard_changes: true`) and delete the local branch with `git branch -D claude/<slug>`, so a later `/devboard:serve` can check it out fresh; it lives on GitHub. Never merge and never push `main`.
+Then leave the worktree with `ExitWorktree` (`action: "remove"`, `discard_changes: true`) and delete the local branch with `git branch -D <prefix><slug>`, so a later `/devboard:serve` can check it out fresh; it lives on GitHub. Never merge and never push `main`.
 
 ## 5. Serve and report
 
-If a stack is already serving this branch, refresh it as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes. If the user asked to serve it, run the [`serve`](../serve/SKILL.md) skill with the branch name. Otherwise end by offering `/devboard:serve claude/<slug>`.
+If a stack is already serving this branch, refresh it as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes. If the user asked to serve it, run the [`serve`](../serve/SKILL.md) skill with the branch name. Otherwise end by offering `/devboard:serve <prefix><slug>`.
 
 Reply in a line or two: the PR as a link and, when served, links to the page the change is on (see the `serve` skill's [Linking the page](../serve/SKILL.md#linking-the-page)).
 
-For review changes later, run `/devboard:no-plan` again naming the PR: reuse its branch in a fresh worktree (`git switch -c claude/<slug> origin/claude/<slug>`), commit `(<area>) address review: <summary>`, rebase, push, and reply on the threads you addressed, as ticket.md's [Reworking after review](../work/ticket.md#reworking-after-review) describes minus the draft and board steps.
+For review changes later, run `/devboard:no-plan` again naming the PR: reuse its branch in a fresh worktree (`git switch -c <prefix><slug> origin/<prefix><slug>`, with `<prefix>` from `devboard branch prefix`), commit `(<area>) address review: <summary>`, rebase, push, and reply on the threads you addressed, as ticket.md's [Reworking after review](../work/ticket.md#reworking-after-review) describes minus the draft and board steps.

@@ -21,7 +21,7 @@ gh api repos/<owner>/<repo>/rulesets
   gh api --method POST repos/<owner>/<repo>/rulesets --input <scratch>/ruleset-main.json
   ```
   Say the solo-developer caveat from repo-setup.md when the repo has one human.
-* **Bot branches ruleset**, only when the user asked for it: `templates/ruleset-bot-branches.json`, applied the same way.
+* **Bot branches ruleset**, only when the user asked for it: `templates/ruleset-bot-branches.json`, applied the same way. It is written for the default `claude/` prefix; when `devboard branch prefix` prints another, copy it to `<scratch>` and replace `claude/` in its `name` and its `exclude` (`refs/heads/<prefix>**`) first, so the bot can push its own branches.
 * **Delete head branches**, when `deleteBranchOnMerge` is false: `gh api --method PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`.
 
 ## 3. Apply
