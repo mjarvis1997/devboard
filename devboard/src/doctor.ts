@@ -228,7 +228,7 @@ async function githubRequired(c: Config, d: DoctorDeps, optional: Line[]): Promi
   const login = who.stdout.trim()
   const out: Line[] = [ok('gh identity', login), ...committer(d, login)]
 
-  const repo = json<{ owner: { login: string }; name: string; viewerPermission: string }>((await gh(['repo', 'view', '--json', 'owner,name,viewerPermission'])).stdout)
+  const repo = json<{ owner: { login: string }; name: string; viewerPermission: string; deleteBranchOnMerge?: boolean }>((await gh(['repo', 'view', '--json', 'owner,name,viewerPermission,deleteBranchOnMerge'])).stdout)
   if (!repo) return [...out, fail('repo access', 'gh repo view failed', `invite ${login} as a collaborator with Write, and accept the invite as ${login}`)]
   const nwo = `${repo.owner.login}/${repo.name}`
   out.push(['WRITE', 'MAINTAIN', 'ADMIN'].includes(repo.viewerPermission)
@@ -240,6 +240,14 @@ async function githubRequired(c: Config, d: DoctorDeps, optional: Line[]): Promi
   optional.push((review?.parameters?.required_approving_review_count ?? 0) >= 1
     ? ok('main ruleset', 'PR with an approving review required')
     : info('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (repo-setup.md#5-github-repo-settings)'))
+  // A branch name outside the prefix: the bot-branches ruleset blocks creating or updating it.
+  const probe = json<{ type: string }[]>((await gh(['api', `repos/${nwo}/rules/branches/devboard-doctor-probe`])).stdout) ?? []
+  optional.push(probe.some((r) => r.type === 'creation' || r.type === 'update')
+    ? ok('bot-branches ruleset', `only ${c.branchPrefix}* branches writable`)
+    : info('bot-branches ruleset', `branches outside ${c.branchPrefix}* are writable`, 'a repo admin applies templates/ruleset-bot-branches.json with the branch prefix (repo-setup.md#5-github-repo-settings)'))
+  optional.push(repo.deleteBranchOnMerge
+    ? ok('delete branch on merge')
+    : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', `gh api --method PATCH repos/${nwo} -F delete_branch_on_merge=true (a repo admin)`))
 
   const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', repo.owner.login, '--format', 'json', '--limit', '100'])).stdout)
   const project = projects?.projects.find((p) => p.title === c.project)
