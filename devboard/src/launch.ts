@@ -10,7 +10,7 @@ import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
 
-export type Verb = 'plan' | 'work' | 'serve' | 'refine' | 'promote' | 'scout'
+export type Verb = 'plan' | 'work' | 'serve' | 'refine'
 // Verbs whose launch first claims the issue for GITHUB_USERNAME.
 export const CLAIMING: Verb[] = ['plan', 'work', 'refine']
 
@@ -26,22 +26,15 @@ export interface LaunchContext {
   canServe: boolean
   // The issue the dev servers are serving, from servers.lock.
   servingIssue: number | null
-  scoutReports: { number: number }[]
 }
 
 export type Check =
   | { ok: true }
   | { ok: false; reason: string; confirm?: boolean }
 
-// `issueNumber` is null only for scout, which runs without an issue.
-export function checkLaunch(verb: Verb, issueNumber: number | null, ctx: LaunchContext, confirmed = false): Check {
+export function checkLaunch(verb: Verb, issueNumber: number, ctx: LaunchContext, confirmed = false): Check {
   const name = sessionName(verb, issueNumber)
   if (ctx.tmuxNames.includes(name)) return { ok: false, reason: `${name} is already running` }
-  if (verb === 'scout') return { ok: true }
-  if (issueNumber === null) return { ok: false, reason: `${verb} needs an issue` }
-  if (verb === 'promote') {
-    return ctx.scoutReports.some((r) => r.number === issueNumber) ? { ok: true } : { ok: false, reason: `#${issueNumber} is not an open scout report` }
-  }
   const issue = ctx.issue
   if (!issue) return { ok: false, reason: `#${issueNumber} is not an open issue on the board` }
 
@@ -79,7 +72,6 @@ export async function claim(issue: PipelineIssue, login: string) {
   if (!issue.claimedBy.includes(login)) await gh(['issue', 'edit', String(issue.number), '--add-assignee', login])
 }
 
-// `args` is the scout focus, passed through to /devboard:scout code.
 // Assigning from Backlog: only an issue the board currently lists as unassigned and open, so a stale page can't take a claim.
 export function checkAssign(issueNumber: number, ctx: { login: string | null; backlog: BacklogIssue[] }): Check {
   if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so the issue cannot be assigned (start with devboard start)' }
@@ -91,14 +83,13 @@ export async function assign(issue: number, login: string) {
   await gh(['issue', 'edit', String(issue), '--add-assignee', login])
 }
 
-export async function launch(verb: Verb, issue: number | null, args = '') {
-  const rest = verb === 'scout' ? (args ? [args] : []) : [String(issue)]
-  const { code, stdout, stderr } = await run([LAUNCHER, verb, ...rest], undefined, launcherEnv())
+export async function launch(verb: Verb, issue: number) {
+  const { code, stdout, stderr } = await run([LAUNCHER, verb, String(issue)], undefined, launcherEnv())
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
 
-export async function stop(verb: Verb, issue: number | null) {
-  await runOk([LAUNCHER, 'stop', verb, ...(issue === null ? [] : [String(issue)])], launcherEnv())
+export async function stop(verb: Verb, issue: number) {
+  await runOk([LAUNCHER, 'stop', verb, String(issue)], launcherEnv())
 }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment. The Claude

@@ -369,8 +369,8 @@ Each dev runs their own devboard on their own laptop; there is no shared server.
 
 Every Claude Code session started from a configured repo runs `devboard-hook` ([`bin/devboard-hook.sh`](../bin/devboard-hook.sh)) on its lifecycle events, registered by the `devboard` plugin's [`hooks/hooks.json`](../../plugin/hooks/hooks.json). The plugin comes with devboard and is loaded per session with `--plugin-dir` ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set. That file also holds one hook that is not devboard's, which approves reads of the plugin's own files ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). Each `devboard-hook` entry runs only when `devboard-hook` is on `PATH`. The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`, where `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in the session's repo's `devboard.json` (read with `sed`, so no Bun start on every tool call), else 4300, with two headers taken from the session's environment:
 
-- `X-Devboard-Issue: $DEVBOARD_ISSUE` — the issue (or, for `promote`, the scout report) the session was launched for; empty for `<prefix>-scout` and for a session you started yourself;
-- `X-Devboard-Verb: $DEVBOARD_VERB` — `plan`, `work`, `serve`, `refine`, `promote`, or `scout`; empty for your own sessions.
+- `X-Devboard-Issue: $DEVBOARD_ISSUE` — the issue the session was launched for; empty for a session you started yourself;
+- `X-Devboard-Verb: $DEVBOARD_VERB` — `plan`, `work`, `serve`, or `refine`; empty for your own sessions.
 
 | Event | Matcher | Meaning for devboard |
 | --- | --- | --- |
@@ -392,15 +392,11 @@ The server runs [`bin/devboard-launch.sh`](../bin/devboard-launch.sh), which sta
 ```bash
 # tmux session <prefix>-plan-42 running /devboard:p 42; also work, serve, and refine
 bin/dev/devboard-launch.sh plan 42
-# <prefix>-promote-51 running /devboard:scout promote 51
-bin/dev/devboard-launch.sh promote 51
-# <prefix>-scout running /devboard:scout code security (the focus is optional, one line)
-bin/dev/devboard-launch.sh scout security
-# kill <prefix>-plan-42; `stop scout` takes no issue
+# kill <prefix>-plan-42
 bin/dev/devboard-launch.sh stop plan 42
 ```
 
-Each session is named `<prefix>-<verb>-<issue>`, except the issue-less `<prefix>-scout` (one at a time), and the script refuses to start one that already exists. It runs `claude --permission-mode auto --remote-control <name>` (so the app lists it under that name) plus `--plugin-dir <the bundled plugin>`, the config's `claudeArgs` (a repo can pin the model and effort there, shared with `_rc`) and the board's profile's, in the repo root, with `DEVBOARD_ISSUE`/`DEVBOARD_VERB`, `GH_TOKEN`, and every variable the profile's `envFile` sets passed in through `tmux -e`. The server hands it the root, prefix, env file, Claude args, and its own port as `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE`, `DEVBOARD_CLAUDE_ARGS` (a JSON array, starting with the `--plugin-dir` pair), and `DEVBOARD_PORT`, which the session's hooks post to. It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID. It waits for Claude's `❯` input prompt, types the skill command, and returns.
+Each session is named `<prefix>-<verb>-<issue>`, and the script refuses to start one that already exists. It runs `claude --permission-mode auto --remote-control <name>` (so the app lists it under that name) plus `--plugin-dir <the bundled plugin>`, the config's `claudeArgs` (a repo can pin the model and effort there, shared with `_rc`) and the board's profile's, in the repo root, with `DEVBOARD_ISSUE`/`DEVBOARD_VERB`, `GH_TOKEN`, and every variable the profile's `envFile` sets passed in through `tmux -e`. The server hands it the root, prefix, env file, Claude args, and its own port as `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE`, `DEVBOARD_CLAUDE_ARGS` (a JSON array, starting with the `--plugin-dir` pair), and `DEVBOARD_PORT`, which the session's hooks post to. It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID. It waits for Claude's `❯` input prompt, types the skill command, and returns.
 
 These are ordinary interactive sessions: they are listed in the Claude app under Code, where permission prompts and questions are answered, or you can `tmux attach -t <prefix>-plan-42` and detach again with `Ctrl-b` then `d`, which leaves the session running (`Ctrl-c` or `/exit` in the pane would end it). `tmux kill-session -t <prefix>-plan-42` is the emergency stop.
 
@@ -447,7 +443,7 @@ The helpers run `gh` in the repo root with whatever token it has, and read the p
 
 ## Sessions
 
-The server keeps a registry of the sessions it launched, keyed by tmux session name, fed by the hooks above (requests without `X-Devboard-Verb`, or without `X-Devboard-Issue` for any verb but `scout` — your own sessions — are ignored) and reconciled with `tmux list-sessions` every 3 s. The registry is saved to devboard's own state dir, `${TMPDIR}/devboard/<repo>/devboard-sessions.json` (`<repo>` is the root's directory name), so a restart keeps each session's last hook state (a finished plan stays `idle`); saved sessions whose tmux session is gone are marked `ended`, and an `<prefix>-*` tmux session the file does not know (launched by hand) is adopted as `running`. A hook that fires while the server is down is still missed until the session's next event.
+The server keeps a registry of the sessions it launched, keyed by tmux session name, fed by the hooks above (requests without `X-Devboard-Verb` or `X-Devboard-Issue` — your own sessions — are ignored) and reconciled with `tmux list-sessions` every 3 s. The registry is saved to devboard's own state dir, `${TMPDIR}/devboard/<repo>/devboard-sessions.json` (`<repo>` is the root's directory name), so a restart keeps each session's last hook state (a finished plan stays `idle`); saved sessions whose tmux session is gone are marked `ended`, and an `<prefix>-*` tmux session the file does not know (launched by hand) is adopted as `running`. A hook that fires while the server is down is still missed until the session's next event.
 
 Each session's Claude app URL comes from its transcript (the hook payload's `transcript_path`): Remote Control writes a `bridge_status` line with the `https://claude.ai/code/session_…` URL near the start, and the server reads the first 64 KB until it finds it. That line is not a documented interface, so if a Claude Code update changes it, the Join button just stops appearing. An adopted session gets its URL on its next hook. The links open the native app: on a computer as `claude://claude.ai/code/session_…`, which the Claude desktop app handles (without it installed, the link does nothing); on a phone as the https URL, which the Claude app claims as a universal link.
 
@@ -472,21 +468,20 @@ A board running a devboard older than 0.12.0 never registers, so it is not liste
 
 ## Launching, claims, and release
 
-`POST /api/launch { verb, issue }` (or `{ verb: "scout", args? }`, where `args` is one line of at most 200 characters) runs `devboard-launch.sh` after these checks, each a 409 with the reason:
+`POST /api/launch { verb, issue }` runs `devboard-launch.sh` after these checks, each a 409 with the reason:
 
-- the tmux session `<prefix>-<verb>-<issue>` (or `<prefix>-scout`) already exists (or a launch of it is still starting); this is the only check for `scout`;
-- `promote`: the issue is not an open scout report;
+- the tmux session `<prefix>-<verb>-<issue>` already exists (or a launch of it is still starting);
 - `refine`: the issue's stage is not `todo`;
 - `plan`/`work`/`refine`: the issue is assigned to someone other than `GITHUB_USERNAME`. Your own claim does not block, so resume and re-plan work. An unassigned open issue is not in the lanes, so it can't be launched from the board: take it with **Assign to me** in Backlog first;
 - `plan` while a `work` session is live on the issue, or `work` while a `plan` session on it is not idle: both edit the plan file, and an idle plan session has written its plan (the card hides the button too);
 - `work` when this laptop has no plan file for the issue and it has no open work PR ("plan it here first"). With an open work PR, **Resume** and **Re-work** launch without the plan and go by the PR's review feedback;
 - `serve` while the dev servers serve a different issue: 409 with `confirm: true`; repeat with `confirm: true` to replace it (serving is last-one-wins).
 
-**The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches the project; the skills' [tracker](#tracker) moments do. `serve`, `scout`, and `promote` claim nothing.
+**The assignee is the cross-dev claim.** Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`). The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the laptop is not required. It never touches the project; the skills' [tracker](#tracker) moments do. `serve` claims nothing.
 
 `POST /api/assign { issue }` assigns an issue in Backlog to `GITHUB_USERNAME` with the profile's token, then re-polls GitHub so it moves to To Do at once. It refuses with a 409 when `GITHUB_USERNAME` is unset, or when the issue is not in the board's current Backlog (assigned since, or closed), so a stale page can't take a claim.
 
-`POST /api/stop { verb, issue }` kills a `plan`, `work`, `refine`, or `promote` session's tmux session; `{ verb: "scout" }` kills `<prefix>-scout`.
+`POST /api/stop { verb, issue }` kills a `plan`, `work`, or `refine` session's tmux session.
 
 ## Serving
 

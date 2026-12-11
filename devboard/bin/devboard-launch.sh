@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# Start a devboard plugin skill (p, work, serve, refine, scout) in a detached tmux session running
+# Start a devboard plugin skill (p, work, serve, refine) in a detached tmux session running
 # Claude Code in auto mode, as the board's profile, or stop one. Run by the devboard server, which
 # passes DEVBOARD_ROOT, DEVBOARD_PREFIX, DEVBOARD_ENV_FILE (the profile's), and DEVBOARD_CLAUDE_ARGS
 # (a JSON array that starts with --plugin-dir for the bundled plugin), with the profile's env already loaded.
 # See docs/devboard.md.
 #
 #   devboard-launch.sh plan 42          tmux session <prefix>-plan-42 running /devboard:p 42
-#   devboard-launch.sh promote 51       <prefix>-promote-51 running /devboard:scout promote 51
-#   devboard-launch.sh scout security   <prefix>-scout running /devboard:scout code security
 #   devboard-launch.sh stop plan 42     kill <prefix>-plan-42
-#   devboard-launch.sh stop scout       kill <prefix>-scout
 set -euo pipefail
 
 repo_root="${DEVBOARD_ROOT:?run by the devboard server}"
@@ -21,12 +18,12 @@ PROMPT_WAIT=30
 PLUGIN=devboard
 
 usage() {
-  echo "usage: $0 plan|work|serve|refine|promote <issue> | scout [<focus>] | stop <verb> <issue> | stop scout" >&2
+  echo "usage: $0 plan|work|serve|refine <issue> | stop <verb> <issue>" >&2
   exit 2
 }
 
 check_verb_issue() {
-  [[ $1 =~ ^(plan|work|serve|refine|promote)$ ]] || usage
+  [[ $1 =~ ^(plan|work|serve|refine)$ ]] || usage
   [[ $2 =~ ^[0-9]+$ ]] || usage
 }
 
@@ -98,27 +95,7 @@ case "${1:-}" in
     fi
     launch "$prefix-$1-$2" "$2" "$1" "/$PLUGIN:$skill $2"
     ;;
-  promote)
-    [[ $# -eq 2 ]] || usage
-    check_verb_issue "$1" "$2"
-    launch "$prefix-promote-$2" "$2" promote "/$PLUGIN:scout promote $2"
-    ;;
-  scout)
-    shift
-    focus="$*"
-    # One line only: a newline would submit the prompt early.
-    if [[ $focus == *$'\n'* || $focus == *$'\r'* ]]; then
-      echo "the scout focus must be one line" >&2
-      exit 2
-    fi
-    launch "$prefix-scout" "" scout "/$PLUGIN:scout code${focus:+ $focus}"
-    ;;
   stop)
-    if [[ $# -eq 2 && $2 == scout ]]; then
-      tmux kill-session -t "=$prefix-scout"
-      echo "stopped $prefix-scout"
-      exit 0
-    fi
     [[ $# -eq 3 ]] || usage
     check_verb_issue "$2" "$3"
     tmux kill-session -t "=$prefix-$2-$3"

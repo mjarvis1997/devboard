@@ -46,19 +46,16 @@ describe('Registry', () => {
     expect(r.list()).toEqual([])
   })
 
-  test('accepts an issue-less hook only from scout', () => {
+  test('ignores an issue-less hook for every verb', () => {
     const r = new Registry()
-    expect(r.hook('SessionStart', null, 'plan', {}, t0)).toBe(false)
-    expect(r.hook('SessionStart', 42, 'scout', {}, t0)).toBe(false)
-    expect(r.hook('PreToolUse', null, 'scout', { tool_name: 'AskUserQuestion' }, t0)).toBe(true)
-    expect(r.list()).toMatchObject([{ name: 'af-scout', verb: 'scout', issue: null, state: 'waiting', waitingOn: 'question' }])
+    for (const verb of ['plan', 'work', 'serve', 'refine']) expect(r.hook('SessionStart', null, verb, {}, t0)).toBe(false)
+    expect(r.list()).toEqual([])
   })
 
-  test('refine and promote sessions are named by their issue', () => {
+  test('refine sessions are named by their issue', () => {
     const r = new Registry()
     r.starting('refine', 144, t0)
-    r.hook('Stop', 51, 'promote', {}, t0)
-    expect(r.list()).toMatchObject([{ name: 'af-promote-51', verb: 'promote', issue: 51, state: 'idle' }, { name: 'af-refine-144', verb: 'refine', issue: 144, startedAt: t0.toISOString() }])
+    expect(r.list()).toMatchObject([{ name: 'af-refine-144', verb: 'refine', issue: 144, startedAt: t0.toISOString() }])
   })
 
   test('starting → running → waiting → running → idle, keeping session_id', () => {
@@ -106,9 +103,8 @@ describe('Registry', () => {
 
   test('reconcile adopts unknown af-* tmux sessions and ignores others', () => {
     const r = new Registry()
-    r.reconcile(['af-serve-7', 'af-scout', 'scratch'], t0)
+    r.reconcile(['af-serve-7', 'scratch'], t0)
     expect(r.list()).toMatchObject([
-      { name: 'af-scout', verb: 'scout', issue: null, state: 'running' },
       { name: 'af-serve-7', verb: 'serve', issue: 7, state: 'running', lastEvent: null },
     ])
   })

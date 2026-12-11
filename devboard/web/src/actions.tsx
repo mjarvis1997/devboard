@@ -46,7 +46,7 @@ export function sessionTone(s: Session): string {
 }
 
 export function stopAction(s: Session): Action | null {
-  if (!s.verb || (s.issue === null && s.verb !== 'scout')) return null
+  if (!s.verb || s.issue === null) return null
   if (s.verb === 'serve') return STOP_SERVING
   return { label: 'Stop', path: '/api/stop', body: { verb: s.verb, issue: s.issue }, hint: STOP_HINT, danger: true }
 }
