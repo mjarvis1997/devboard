@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The devboard command. Run it from the root (or anywhere) of a checkout with a devboard.json. See docs/devboard.md.
+// The devboard command. Run it from the root (or anywhere) of a checkout with a devboard.json, committed or per-user. See docs/devboard.md.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'

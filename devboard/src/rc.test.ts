@@ -121,9 +121,9 @@ describe('setupAdvice', () => {
     expect(a.lines[0]).toContain('/tmp/x is not a git checkout')
   })
 
-  test('a checkout without devboard.json: the setup steps, loading the bundled plugin', () => {
-    expect(setupAdvice('/r/sub', '/r', PLUGIN)).toEqual({
-      lines: ['/r is not set up for the devboard workflow (no devboard.json).', '', 'To set it up:', '  claude --plugin-dir /pkg/plugin /devboard:setup', '  devboard doctor', '  devboard rc'],
+  test('a checkout without a config, committed or per-user: the setup steps, loading the bundled plugin', () => {
+    expect(setupAdvice('/r/sub', '/r', PLUGIN, () => '/h/.devboard/repos/o/r/devboard.json')).toEqual({
+      lines: ['/r is not set up for the devboard workflow (no devboard.json in it or at /h/.devboard/repos/o/r/devboard.json).', '', 'To set it up:', '  claude --plugin-dir /pkg/plugin /devboard:setup', '  devboard doctor', '  devboard rc'],
       canRun: true,
     })
   })
