@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Doctor**: with a per-user config and no OKF docs bundle, the bundle check is skipped (`optional with a per-user config`) instead of failing; a committed config still fails without one, in [devboard](/devboard.md#doctor).
 * **Session hooks**: the plugin's `hooks.json` has a second `SessionStart` hook that prints the plugin's session rules into the session's context, in [devboard](/devboard.md#session-hooks).
 * **Scout removed**: the page's Scout control and Scout reports section, `scoutReports` in the snapshot, the `scout` and `promote` launch verbs, and issue-less sessions are gone; `scout`-labelled issues show as ordinary issues, hooks without an issue are ignored, and `doctor` no longer checks the `scout` label, in [devboard](/devboard.md#the-page), [Launching sessions](/devboard.md#launching-sessions), and [doctor](/devboard.md#doctor).
 * **Doctor**: the `.claude/worktrees/` ignore fix names `.git/info/exclude` for a per-user config and `.gitignore` for a committed one; server scripts may be absolute paths outside the checkout; a new check finds the `workflow.worktreeSetup` script when that setting starts with a path, in [devboard](/devboard.md#doctor).

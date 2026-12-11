@@ -163,9 +163,9 @@ function repoFiles(d: DoctorDeps): Result[] {
     out.push(fail('no duplicate hooks', '.claude/settings.json registers devboard-hook itself', 'remove those hooks: the plugin registers them, so events are sent twice'))
   }
   const index = d.read('docs/index.md')
-  out.push(index && /^---\n(?:[\s\S]*\n)?okf_version:/.test(index)
-    ? ok('OKF docs bundle', 'docs/index.md')
-    : fail('OKF docs bundle', 'no docs/index.md with okf_version', 'set up docs/ as an OKF bundle (plugin docs/okf.md; /devboard:setup offers the migration)'))
+  if (index && /^---\n(?:[\s\S]*\n)?okf_version:/.test(index)) out.push(ok('OKF docs bundle', 'docs/index.md'))
+  else if (!d.configFile.committed) out.push(skip('OKF docs bundle', 'optional with a per-user config'))
+  else out.push(fail('OKF docs bundle', 'no docs/index.md with okf_version', 'set up docs/ as an OKF bundle (plugin docs/okf.md; /devboard:setup offers the migration)'))
   return out
 }
 
