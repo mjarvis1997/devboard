@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { parseConfig } from './config'
-import { doctor, formatResults, type DoctorDeps } from './doctor'
+import { defaultConfig, parseConfig } from './config'
+import { doctor, formatResults, notStated, type DoctorDeps } from './doctor'
 
 const ENV = `GH_TOKEN=op://v/i/token
 GIT_CONFIG_COUNT=3
@@ -31,7 +31,7 @@ const GH: Record<string, string> = {
 
 const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
 
-function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old'] } = {}): DoctorDeps {
+function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown> } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }
   const user = { ...USER_FILES, ...over.user }
   const gh = { ...GH, ...over.gh }
@@ -45,6 +45,7 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     listening: async () => false,
     home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
+    configFile: { path: '/r/devboard.json', raw: over.raw ?? defaultConfig('Board') },
     run: async (cmd) => {
       if (cmd[0] === 'git') return { code: 0, stdout: '' }
       if (cmd[0] === 'claude') return { code: 0, stdout: '{ "loggedIn": true }' }
@@ -110,6 +111,20 @@ describe('doctor', () => {
     const results = await doctor(c, deps({ gh: { 'api user': null } }))
     expect(results.filter((r) => r.status === 'fail')).toEqual([])
     expect(results.at(-1)).toMatchObject({ name: 'GitHub checks', status: 'skip' })
+  })
+
+  test('the config line names the file, and the keys it does not state', async () => {
+    expect((await doctor(c, deps())).find((r) => r.name === 'config')).toEqual({ name: 'config', status: 'ok', detail: '/r/devboard.json' })
+    const { port, ...noPort } = defaultConfig('Board')
+    expect((await doctor(c, deps({ raw: noPort }))).find((r) => r.name === 'config')?.detail).toBe('/r/devboard.json — not stated: port')
+  })
+
+  test('notStated: an absent workflow is listed once, and stations that are off list no keys', () => {
+    const { workflow, ...noWorkflow } = defaultConfig('Board')
+    expect(notStated(noWorkflow)).toEqual(['workflow (read from CLAUDE.md)'])
+    expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
+    expect(notStated({ project: 'Board', stations: { servers: null } })).toEqual(['sessionPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
+    expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 
   test('formatResults marks each line and indents the fix', () => {

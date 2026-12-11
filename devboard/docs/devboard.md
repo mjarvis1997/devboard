@@ -24,7 +24,7 @@ This puts `devboard` and `devboard-hook` on `PATH` (Bun's global bin, `~/.bun/bi
 eval "$(devboard shell)"
 ```
 
-The package carries the `devboard` plugin, which holds the skills and registers the [Session hooks](#session-hooks); the sessions devboard starts [load it](#plugin-dir), so there is nothing else to install. Then write a [profile](#profiles), which holds the GitHub token your sessions and boards run with, give each repo devboard should serve a [`devboard.json`](#configuration), run [`devboard doctor`](#doctor) to see what is left, and run `devboard start` (or `_devboard`) from its root.
+The package carries the `devboard` plugin, which holds the skills and registers the [Session hooks](#session-hooks); the sessions devboard starts [load it](#plugin-dir), so there is nothing else to install. Then write a [profile](#profiles), which holds the GitHub token your sessions and boards run with, give each repo devboard should serve a [`devboard.json`](#configuration), committed or per-user (`devboard init --project <board title>` writes the per-user one), run [`devboard doctor`](#doctor) to see what is left, and run `devboard start` (or `_devboard`) from its root.
 
 `devboard --version` prints the installed version, to check it against the latest release before upgrading.
 
@@ -40,7 +40,7 @@ If a run fails, re-run it from the Actions tab: it skips a version that is alrea
 
 Tailscale is optional. With it running, devboard also prints and links a tailnet URL for other devices; without it everything works on localhost.
 
-From the root of a repo with a [`devboard.json`](#configuration):
+From the root of a repo with a [`devboard.json`](#configuration), committed or per-user:
 
 ```bash
 # prints the local and tailnet URLs, and opens the board in the browser
@@ -53,7 +53,7 @@ devboard start
 
 `devboard rc [--no-devb] [--profile <name>] [claude args…]` (`_rc`) is how you start your own session ([`src/rc.ts`](../src/rc.ts)). The session and the board it starts both run as one of your [profiles](#profiles): the one named by `--profile`, else `DEVBOARD_PROFILE`, else your default. Nothing in the repo says which account that is, and with no profile `rc` refuses to start and says how to create one. It first [checks the token reaches the repo](#repo-access), then brings this repo's devboard up, unless `--no-devb` or it is already serving on the config's `port`; a board that is already serving is left as it is, whichever profile it runs as. The board runs in a detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, where it keeps running after the Claude session ends, until [`devboard stop`](#stop); `rc` waits up to 2 minutes for it (long enough for op's Touch ID prompt) and prints its URLs. A board `rc` starts opens in the browser [the same way](#starting-it); one that is already serving is not opened. Then it runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `claudeArgs`, the profile's, and your args, at the repo root. With the profile's `secrets: "op"` it runs under `op run --env-file=<envFile> --no-masking`, with `secrets: "none"` it loads `envFile` as plain values, and it runs under `caffeinate -is` when there is one. It exports `DEVBOARD_PORT`, so the session's hooks reach this repo's board, and `DEVBOARD_PROFILE`, so a devboard started from the session runs as the same profile. Later args win, so a one-off `--model` or `--effort` beats both pins. It replaces each repo's own `claude-remote.sh`.
 
-So `_rc` works from any workspace. In a checkout with no `devboard.json`, or outside a git checkout, it starts the same session with no board. With no profiles file either, `rc` says what's missing and how to set it up instead of failing. At a terminal it offers to start `claude --plugin-dir <the bundled plugin> /devboard:setup` at the repo root, as you rather than a profile, since setup changes repo and board settings a profile's token often can't; without a terminal it prints the command. A `devboard.json` that exists but is invalid is still an error, not a reason to fall back.
+So `_rc` works from any workspace. In a checkout with no `devboard.json`, committed or per-user, or outside a git checkout, it starts the same session with no board. With no profiles file either, `rc` says what's missing and how to set it up instead of failing. At a terminal it offers to start `claude --plugin-dir <the bundled plugin> /devboard:setup` at the repo root, as you rather than a profile, since setup changes repo and board settings a profile's token often can't; without a terminal it prints the command. A `devboard.json` that exists but is invalid is still an error, not a reason to fall back.
 
 ### stop
 
@@ -169,11 +169,12 @@ A classic token of your own doesn't fit: its `repo` scope is read and write on e
 - tools on `PATH` (`op` only when the profile has `secrets: "op"`), `GITHUB_USERNAME`, Claude Code login, the board port, and no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](#profiles));
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, an [OKF](../../plugin/docs/okf.md) docs bundle, `.claude/worktrees/` ignored, and the servers station's scripts present;
+- the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow (read from CLAUDE.md)`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
 - as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, the `scout` label, a `main` ruleset requiring an approving review, and the board (found by title, writable, Status options, repo linked).
 
 The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`). doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
-`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key exits 1 with no output.
+`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key exits 1 with no output. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 
 `devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<n> app=http://localhost:<appPort> tailnet=http://<host>:<appPort>` (no `tailnet=` without Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
 
@@ -200,7 +201,12 @@ bun run --cwd <devboard clone>/devboard preview --root <target checkout>
 
 ## Configuration
 
-devboard finds the repo root with `git rev-parse --show-toplevel` from where it is started and reads `devboard.json` there; a missing or invalid file is a startup error naming the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. `envFile`, `secrets`, and `bot`, which older versions read, are errors that say to remove them: the token and identity come from your [profile](#profiles). [`devboard.example.json`](../devboard.example.json) is a full example.
+devboard finds the repo root with `git rev-parse --show-toplevel` from where it is started and reads its `devboard.json` from one of two places:
+
+- **Committed**: `devboard.json` at the repo root, for a team that shares one config.
+- **Per-user**: `~/.devboard/repos/<owner>/<repo>/devboard.json` (under `$DEVBOARD_HOME` when set), keyed by the origin like [plans](#plans) (`local/<checkout name>` without a GitHub origin), so every clone and worktree of the repo reads the same file. This is for a repo where only you use devboard: nothing is committed.
+
+The committed file wins when it exists, and the per-user file is then ignored; the two are never merged. `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists. Defaults stay in code, so a file that leaves a key out gets its default and a release that adds a key doesn't break an older file; [`devboard doctor`](#doctor) lists the keys a file doesn't state. With neither file, or an invalid one, devboard stops with an error naming the file and the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. `envFile`, `secrets`, and `bot`, which older versions read, are errors that say to remove them: the token and identity come from your [profile](#profiles). [`devboard.example.json`](../devboard.example.json) is a full example.
 
 ```jsonc
 {
@@ -213,9 +219,9 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
   // the dashboard's port (DEVBOARD_PORT overrides it); unique per repo so boards run side by side; default 4300
   "port": 4300,
   "stations": {
-    // omitted: no test-DB station
+    // null or omitted: no test-DB station
     "testDb": { "lockDir": "${TMPDIR}/my-app-dev-stack" },
-    // omitted: no dev-servers station, no Serve or Stop serving
+    // null or omitted: no dev-servers station, no Serve or Stop serving
     "servers": {
       "lockDir": "${TMPDIR}/my-app-dev-stack",
       // not used by devboard: the command the serve skill brings the stack up with
@@ -232,6 +238,26 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
   "tracker": {
     "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }, { "assign": "me" }],
     "work-ready": [{ "comment": "Ready for review." }]
+  },
+  // the repo's ticket-workflow settings the skills read (devboard config workflow); each is a string, "" is not set;
+  // omitted: the skills read the ## Ticket workflow section of CLAUDE.md instead (plugin/docs/repo-setup.md#3-the-workflow-settings)
+  "workflow": {
+    // commands a session runs at a new worktree's root
+    "worktreeSetup": "bun install",
+    // the checks a step must pass, per the paths it touches
+    "verify": "bun test and bun run typecheck",
+    // the <area> part of a commit subject, or a link to the doc that lists them
+    "commitAreas": "app, api, dev",
+    // the rule for a commit subject; default shown
+    "commitFormat": "`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.",
+    // how to try a branch on the laptop
+    "tryIt": "bin/dev/dev-stack.sh up --app, then open http://localhost:3000",
+    // where the repo's docs are
+    "docs": "docs/index.md",
+    // what one ticket should be sized to
+    "scale": "",
+    // anything the serve skill should know
+    "serveNotes": ""
   }
 }
 ```

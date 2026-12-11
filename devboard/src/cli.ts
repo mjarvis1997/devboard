@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 // The devboard command. Run it from the root (or anywhere) of a checkout with a devboard.json, committed or per-user. See docs/devboard.md.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseBoardOptions, planStatusOptions } from './board'
-import { config, ConfigError, dashboardPort, repoRoot, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -31,7 +31,10 @@ export const USAGE = `usage: devboard <command>
   start                         start the dashboard for the checkout you are in (devboard.json port, default 4300)
   stop                          stop the devboard that rc started for the checkout you are in
   preview [--root <path>]       build this devboard and run it on port 4310 for the checkout at <path> (default: here)
-  config [--raw] <key>          print one devboard.json value as JSON (a string raw with --raw), e.g. stations.servers.up
+  init --project <title> [--committed]  write this repo's per-user devboard.json (or the committed one) with every key at its default
+  config                        print the file the repo's config comes from, then the whole config as JSON
+  config [--raw] <key>          print one value of the repo's config as JSON (a string raw with --raw), e.g. stations.servers.up
+  config set <key> <value>      set one key in that file (value parsed as JSON when it parses, else a string), validated
   rc [--no-devb] [claude args…]  start this repo's devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile
   rc [--profile <name>] […]     as that ~/.devboard profile, not the default; without a devboard.json, a session with no board
   shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
@@ -66,6 +69,19 @@ export interface Deps {
   plansDir: () => string
   // $GITHUB_USERNAME, the dev's login.
   username: () => string | undefined
+  // The file the loaded config came from.
+  configFile: () => string
+  // The repo's two config locations and file access, for init and config set; never reads the config itself.
+  files: () => ConfigFiles
+}
+
+export interface ConfigFiles {
+  committed: string
+  user: string
+  exists: (path: string) => boolean
+  read: (path: string) => string
+  // Creates parent folders.
+  write: (path: string, text: string) => void
 }
 
 const realDeps: Deps = {
@@ -94,12 +110,27 @@ const realDeps: Deps = {
       listening: serving,
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
+      configFile: { path: configFile(), raw: rawConfig() },
     }
   },
   stop: stopBoard,
   pluginDir,
   plansDir: () => ensurePlansDir(repoRoot()),
   username: () => process.env.GITHUB_USERNAME || undefined,
+  configFile,
+  files: () => {
+    const root = findRepoRoot()
+    return {
+      committed: join(root, CONFIG_FILE),
+      user: userConfigFile(root),
+      exists: existsSync,
+      read: (path) => readFileSync(path, 'utf8'),
+      write: (path, text) => {
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, text)
+      },
+    }
+  },
 }
 
 // The profile doctor checks, with its env file's text; a missing or invalid profiles file is a result, not a crash.
@@ -137,6 +168,63 @@ export function configValue(c: Config, key: string): unknown {
     v = (v as Record<string, unknown>)[part]
   }
   return v
+}
+
+// `devboard init`: a config with every key spelled out, so the file shows what can be set.
+function init(rest: string[], deps: Deps): number {
+  const committed = rest.includes('--committed')
+  const args = rest.filter((a) => a !== '--committed')
+  if (args.length !== 2 || args[0] !== '--project' || !args[1]) throw new UsageError(USAGE)
+  const f = deps.files()
+  const target = committed ? f.committed : f.user
+  if (f.exists(target)) {
+    deps.err(`${target} already exists; change it with devboard config set`)
+    return 1
+  }
+  if (!committed && f.exists(f.committed)) {
+    deps.err(`${f.committed} is committed and wins over a per-user file; change it with devboard config set`)
+    return 1
+  }
+  f.write(target, JSON.stringify(defaultConfig(args[1]), null, 2) + '\n')
+  deps.out(target)
+  return 0
+}
+
+// `devboard config set`: one dotted key in the file the config comes from, validated before it is written.
+function configSet(key: string, value: string, deps: Deps): number {
+  if (!configKeys().includes(key)) {
+    deps.err(`unknown key ${key}; one of ${configKeys().join(', ')}`)
+    return 1
+  }
+  const f = deps.files()
+  const path = [f.committed, f.user].find((p) => f.exists(p))
+  if (!path) {
+    deps.err(`no ${CONFIG_FILE} in the repo or at ${f.user}; run devboard init`)
+    return 1
+  }
+  let raw: Record<string, unknown>
+  try {
+    raw = JSON.parse(f.read(path))
+  } catch (e) {
+    throw new ConfigError(`${path}: not valid JSON (${e instanceof Error ? e.message : e})`)
+  }
+  let v: unknown
+  try {
+    v = JSON.parse(value)
+  } catch {
+    v = value
+  }
+  const parts = key.split('.')
+  let o = raw
+  for (const part of parts.slice(0, -1)) {
+    const next = o[part]
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) o[part] = {}
+    o = o[part] as Record<string, unknown>
+  }
+  o[parts.at(-1)!] = v
+  parseConfig(raw, process.env, path)
+  f.write(path, JSON.stringify(raw, null, 2) + '\n')
+  return 0
 }
 
 // One line of key=value fields, for skills to read; tailnet= only with a tailnet host.
@@ -275,7 +363,18 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       for (const line of formatResults(results)) deps.out(line)
       return results.some((r) => r.status === 'fail') ? 1 : 0
     }
+    case 'init':
+      return init(rest, deps)
     case 'config': {
+      if (rest.length === 0) {
+        deps.out(`file=${deps.configFile()}`)
+        deps.out(JSON.stringify(deps.config(), null, 2))
+        return 0
+      }
+      if (rest[0] === 'set') {
+        if (rest.length !== 3) break
+        return configSet(rest[1], rest[2], deps)
+      }
       const raw = rest[0] === '--raw'
       const keys = raw ? rest.slice(1) : rest
       if (keys.length !== 1) break
