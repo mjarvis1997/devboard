@@ -17,7 +17,7 @@ Stop and report if `gh` is not logged in, or if `devboard` is not on `PATH` (poi
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. If `<plan>` already exists, this is a **re-plan** (section 5).
 
-Then enter a worktree with the `EnterWorktree` tool, named `plan-<issue>`, only so you read the latest `origin/main` rather than whatever the user's checkout has. All later reading happens inside it. The worktree lives under `.claude/worktrees/` (gitignored) and leaves the user's own checkout, branch, and uncommitted changes untouched. Plans are markdown only, so skip the repo's **Worktree setup**. The plan file itself is outside the worktree, at `<plan>`.
+Then enter a worktree with the `EnterWorktree` tool, named `plan-<issue>`, only so you read the latest `origin/main` rather than whatever the user's checkout has. All later reading happens inside it. The worktree lives under `.claude/worktrees/` (ignored by git) and leaves the user's own checkout, branch, and uncommitted changes untouched. Plans are markdown only, so skip the repo's **Worktree setup**. The plan file itself is outside the worktree, at `<plan>`.
 
 Then claim the issue. Someone else may already have it: stop and ask the user before going on if the issue is assigned and `$GITHUB_USERNAME` is not among its assignees (`gh issue view <issue> --json assignees`), or if this is not a re-plan and an open work PR exists (`gh pr list --head "$(devboard branch prefix)<issue>-" --state open`). Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
