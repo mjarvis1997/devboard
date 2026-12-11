@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Session rules**: the plugin adds the **Links in replies** and **Commits and PRs** rules to every session through a `SessionStart` hook that prints `hooks/session-rules.md`, so a repo's `CLAUDE.md` no longer needs them, in [repo-setup](/repo-setup.md#1-the-plugin-comes-with-devboard).
 * **Scripts and the ignore by config location**: with a per-user config, `/devboard:setup` writes `dev-stack.sh` and `worktree-setup.sh` next to the per-user `devboard.json`, names them by absolute path, and puts `.claude/worktrees/` in `.git/info/exclude`, so nothing goes into the checkout; with a committed config they stay in `bin/dev/` and `.gitignore`, in [repo-setup](/repo-setup.md#scripts-and-the-config-location).
 * **Scout removed**: the `scout` skill and its doc are gone, with `promote`; `/devboard:setup` no longer proposes the `scout` label, and an existing one can stay, in [repo-setup](/repo-setup.md#5-github-repo-settings) and the [workflow](/workflow.md#tracker-moments).
 * **Branch prefix**: the skills take the work branch prefix from `devboard branch prefix` (the config's `branchPrefix`, `claude/` by default) instead of hard-coding `claude/`, and `/devboard:setup` applies the bot-branches ruleset under it. A team sharing a board should commit the key or agree on one value, in [repo-setup](/repo-setup.md#2-install-devboard) and the [workflow](/workflow.md).

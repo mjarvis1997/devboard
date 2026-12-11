@@ -30,6 +30,8 @@ Where an organization's managed settings turn off loading a plugin from a folder
 
 The plugin also registers devboard's hooks, so drop any `devboard-hook` entries from the repo's own `hooks` block, or events are sent twice. It also approves `Read` of files under its own folder ([`hooks/allow-own-reads.sh`](../hooks/allow-own-reads.sh)), so its skills read their own files, docs, and templates without a prompt and the repo needs no permission rule for it.
 
+The plugin also adds two session rules to every session's context at start, resume, clear, and compact ([`hooks/session-rules.md`](../hooks/session-rules.md)): **Links in replies** (URLs bare or as markdown links, every PR or issue mention a `PR #<n>` or `Issue #<n>` link) and **Commits and PRs** (no Co-Authored-By or Claude-Session trailers, no "Generated with Claude Code" footer). A repo's `CLAUDE.md` doesn't need them, and a repo that already has them can keep them.
+
 ## 2. Install devboard
 
 The ticket flows write their GitHub traces (tracker moments, branch names) through the `devboard` CLI, so it must be on `PATH`: follow devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#install). The dashboard itself is optional; the skills only need the CLI, and the hooks do nothing when no devboard is listening.
