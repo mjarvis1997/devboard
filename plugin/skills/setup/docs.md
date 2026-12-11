@@ -1,6 +1,6 @@
 # Setup: the docs bundle
 
-Step 5.6 of [SKILL.md](./SKILL.md). The repo's `docs/` becomes, or stays, an [OKF](${CLAUDE_PLUGIN_ROOT}/docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `${CLAUDE_PLUGIN_ROOT}/templates/okf/` and `templates/docs/`.
+Step 5.6 of [SKILL.md](./SKILL.md), run only with a committed config: with a per-user one, setup writes no docs into the repo. The repo's `docs/` becomes, or stays, an [OKF](${CLAUDE_PLUGIN_ROOT}/docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `${CLAUDE_PLUGIN_ROOT}/templates/okf/` and `templates/docs/`.
 
 ## Already a bundle
 

@@ -25,4 +25,4 @@ bin/dev/dev-stack.sh down
 
 This part needs Tailscale; without it the stack works the same on localhost and there is no tailnet URL.
 
-Vite listens on all interfaces and accepts `.ts.net` hosts (`server.host` and `allowedHosts` in the frontend's `vite.config.ts`). So with Tailscale on the laptop and on the device, the app is at `http://<machine>.<tailnet>.ts.net:<app port>`. The first time, macOS may ask to allow incoming connections for `bun`. Anything that needs a secure context (OAuth redirects other than localhost, the clipboard, service workers) works only on the laptop.
+The frontend dev server must listen on all interfaces and accept `.ts.net` hosts (for Vite, `server.host: true` and `allowedHosts: ['.ts.net']` in `vite.config.ts`). Then, with Tailscale on the laptop and on the device, the app is at `http://<machine>.<tailnet>.ts.net:<app port>`. The first time, macOS may ask to allow incoming connections for `bun`. Anything that needs a secure context (OAuth redirects other than localhost, the clipboard, service workers) works only on the laptop.
