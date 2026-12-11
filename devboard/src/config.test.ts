@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, userConfigFile } from './config'
+import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, userConfigFile } from './config'
 
 const env = { TMPDIR: '/var/tmp/' }
 
@@ -11,12 +11,20 @@ describe('parseConfig', () => {
     expect(parseConfig({ project: 'p' }, env)).toEqual({
       project: 'p',
       sessionPrefix: 'dev',
+      branchPrefix: 'claude/',
       claudeArgs: [],
       port: 4300,
       stations: { testDb: null, servers: null },
       tracker: {},
       workflow: null,
     })
+  })
+
+  test('branchPrefix: a custom value is kept, as written', () => {
+    expect(parseConfig({ project: 'p', branchPrefix: 'feature/' }, env).branchPrefix).toBe('feature/')
+    expect(parseConfig({ project: 'p', branchPrefix: 'jarvis-' }, env).branchPrefix).toBe('jarvis-')
+    expect(defaultConfig('p').branchPrefix).toBe('claude/')
+    expect(configKeys()).toContain('branchPrefix')
   })
 
   test('null stations are the same as omitted', () => {
@@ -69,6 +77,11 @@ describe('parseConfig', () => {
       [{}, 'project must be'],
       [{ project: 'p', sesionPrefix: 'x' }, 'unknown key sesionPrefix'],
       [{ project: 'p', sessionPrefix: 'a-b' }, 'sessionPrefix must be'],
+      [{ project: 'p', branchPrefix: '' }, 'branchPrefix must be'],
+      [{ project: 'p', branchPrefix: '/x' }, 'branchPrefix must be'],
+      [{ project: 'p', branchPrefix: '-x' }, 'branchPrefix must be'],
+      [{ project: 'p', branchPrefix: 'a b' }, 'branchPrefix must be'],
+      [{ project: 'p', branchPrefix: 1 }, 'branchPrefix must be'],
       [{ project: 'p', claudeArgs: '--model m' }, 'claudeArgs must be'],
       [{ project: 'p', port: '4301' }, 'port must be a port number'],
       [{ project: 'p', port: 70000 }, 'port must be a port number'],

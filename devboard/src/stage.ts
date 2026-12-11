@@ -1,4 +1,4 @@
-// Derives each issue's pipeline stage from its claude/* work PR, open/closed state, and this machine's sessions and plan
+// Derives each issue's pipeline stage from its work PR (on the configured branch prefix), open/closed state, and this machine's sessions and plan
 // file, read through traces.ts. The rules are the stage table in docs/devboard.md.
 import { parseWorkBranch } from './traces'
 
@@ -118,8 +118,8 @@ function pick(prs: GhPull[]): GhPull | null {
   return merged[0] ?? null
 }
 
-export function workPrFor(issue: number, prs: GhPull[]): GhPull | null {
-  return pick(prs.filter((pr) => parseWorkBranch(pr.headRefName)?.issue === issue))
+export function workPrFor(issue: number, prs: GhPull[], prefix: string): GhPull | null {
+  return pick(prs.filter((pr) => parseWorkBranch(pr.headRefName, prefix)?.issue === issue))
 }
 
 function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage {
@@ -139,8 +139,8 @@ function ref(pr: GhPull | null): PrRef | null {
   return pr && { number: pr.number, url: pr.url, state: pr.state, isDraft: pr.isDraft }
 }
 
-export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState): PipelineIssue {
-  const work = workPrFor(issue.number, prs)
+export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState, prefix: string): PipelineIssue {
+  const work = workPrFor(issue.number, prs, prefix)
   const stage = stageOf(issue, work, local)
   const steps = local.plan?.steps
   return {

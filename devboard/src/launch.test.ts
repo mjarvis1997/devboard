@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Session } from './sessions'
 import { checkAssign, checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
+import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type GhIssue, type GhPull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
@@ -9,7 +10,7 @@ const NONE: LocalState = { plan: null, workSession: false, workTree: false, plan
 
 function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
   const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
-  return deriveStage(base, [], { ...NONE, plan: hasPlan ? { steps: [], approachChoice: false } : null })
+  return deriveStage(base, [], { ...NONE, plan: hasPlan ? { steps: [], approachChoice: false } : null }, P)
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
@@ -48,8 +49,8 @@ describe('checkLaunch', () => {
     const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [] }
     const pr = (state: GhPull['state']): GhPull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
     const noPlan = NONE
-    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan) })).ok).toBe(true)
-    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan) })).ok).toBe(false)
+    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan, P) })).ok).toBe(true)
+    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan, P) })).ok).toBe(false)
     expect(checkLaunch('work', 42, ctx({ issue: issue({}, true) })).ok).toBe(true)
   })
 

@@ -58,7 +58,7 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === i.number),
       workTree: existsSync(join(repoRoot(), workWorktree(i.number))),
-    })
+    }, config().branchPrefix)
   })
   return keepRecentDone(issues, RECENT_DONE)
 }
@@ -76,6 +76,7 @@ function build(): Snapshot {
     backlog: backlogIssues(pipeline.issues),
     sessions: registry.list(),
     sessionPrefix: config().sessionPrefix,
+    branchPrefix: config().branchPrefix,
     stations,
     appPort: config().stations.servers?.appPort ?? null,
     activity,

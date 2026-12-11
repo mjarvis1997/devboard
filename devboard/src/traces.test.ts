@@ -12,16 +12,26 @@ import {
 } from './traces'
 
 describe('branches', () => {
+  const P = 'claude/'
   test('work branches round-trip, with odd titles slugged', () => {
-    expect(workBranch(252, 'Extract devboard')).toBe('claude/252-extract-devboard')
-    expect(workBranch(7, '  Fix: "upload" path (iOS) — again!  ')).toBe('claude/7-fix-upload-path-ios-again')
-    const long = workBranch(9, 'a very long title that keeps going well past the forty character limit')
-    expect(parseWorkBranch(long)?.slug.length).toBeLessThanOrEqual(40)
+    expect(workBranch(252, 'Extract devboard', P)).toBe('claude/252-extract-devboard')
+    expect(workBranch(7, '  Fix: "upload" path (iOS) — again!  ', P)).toBe('claude/7-fix-upload-path-ios-again')
+    const long = workBranch(9, 'a very long title that keeps going well past the forty character limit', P)
+    expect(parseWorkBranch(long, P)?.slug.length).toBeLessThanOrEqual(40)
     expect(long.endsWith('-')).toBe(false)
     for (const [n, title] of [[1, 'x'], [42, 'Extract devboard'], [1234, 'Ünïcode & symbols']] as const) {
-      expect(parseWorkBranch(workBranch(n, title))).toEqual({ issue: n, slug: slugify(title) })
+      expect(parseWorkBranch(workBranch(n, title, P), P)).toEqual({ issue: n, slug: slugify(title) })
     }
-    expect(() => workBranch(1, '!!!')).toThrow()
+    expect(() => workBranch(1, '!!!', P)).toThrow()
+  })
+
+  test('other prefixes are used as written, and matched literally', () => {
+    for (const prefix of ['feature/', 'jarvis-', 'a.b/']) {
+      expect(parseWorkBranch(workBranch(24, 'A ticket', prefix), prefix)).toEqual({ issue: 24, slug: 'a-ticket' })
+    }
+    expect(workBranch(24, 'A ticket', 'jarvis-')).toBe('jarvis-24-a-ticket')
+    expect(parseWorkBranch('axb/24-x', 'a.b/')).toBeNull()
+    expect(parseWorkBranch('claude/24-x', 'feature/')).toBeNull()
   })
 
   test('the plan page path', () => {

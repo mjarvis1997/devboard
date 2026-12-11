@@ -56,6 +56,8 @@ export interface Snapshot {
   sessions: Session[]
   // devboard.json's sessionPrefix, for session names the page builds.
   sessionPrefix: string
+  // devboard.json's branchPrefix, for telling work PRs apart in the page.
+  branchPrefix: string
   stations: Stations
   // The served app's port, null without the servers station.
   appPort: number | null

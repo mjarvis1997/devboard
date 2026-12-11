@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseBoardOptions, planStatusOptions } from './board'
-import { CONFIG_FILE, config, ConfigError, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -44,7 +44,8 @@ export const USAGE = `usage: devboard <command>
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
   track <moment> <issue>        run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})
-  branch work <issue> <title…>  print the work branch name
+  branch work <issue> <title…>  print the work branch name, <branchPrefix><issue>-<slug>
+  branch prefix                 print the config's branchPrefix (claude/ without a devboard.json)
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
   plan dir                      create this repo's per-user plan folder and print it
   plan path <issue>             print the issue's plan file in that folder
@@ -416,7 +417,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         deps.err('devboard.json has no stations.servers')
         return 1
       }
-      const holder = readStations({ testDb: null, servers }).servers?.holder
+      const holder = readStations({ testDb: null, servers }, undefined, deps.config().branchPrefix).servers?.holder
       if (holder) deps.out(servingLine(holder, servers.appPort, await deps.tailnet()))
       return 0
     }
@@ -471,7 +472,13 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'branch':
       if (rest[0] === 'work' && rest.length >= 3) {
-        deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' ')))
+        deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' '), deps.config().branchPrefix))
+        return 0
+      }
+      if (rest[0] === 'prefix' && rest.length === 1) {
+        const f = deps.files()
+        // A repo with no config still gets the default, so the skills work there; an invalid one still errors.
+        deps.out(f.exists(f.committed) || f.exists(f.user) ? deps.config().branchPrefix : DEFAULT_BRANCH_PREFIX)
         return 0
       }
       break

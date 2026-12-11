@@ -81,7 +81,7 @@ describe('linkLine', () => {
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config', '--raw'], ['config', 'a', 'b'], ['config', 'set', 'port'], ['init'], ['init', '--project'], ['init', '--committed'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['branch', 'prefix', 'x'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config', '--raw'], ['config', 'a', 'b'], ['config', 'set', 'port'], ['init'], ['init', '--project'], ['init', '--committed'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])
@@ -179,6 +179,23 @@ describe('cli helpers', () => {
     expect(s.out).toEqual(['claude/252-extract-devboard', 'Choose an approach when work starts'])
   })
 
+  test('branch work and branch prefix use the configured prefix', async () => {
+    const s = stub({}, null, parseConfig({ project: 'p', branchPrefix: 'feature/' }))
+    s.disk['/r/devboard.json'] = '{}'
+    await cli(['branch', 'work', '24', 'A', 'ticket'], s.deps)
+    await cli(['branch', 'prefix'], s.deps)
+    expect(s.out).toEqual(['feature/24-a-ticket', 'feature/'])
+  })
+
+  test('branch prefix prints the default when the repo has no config file', async () => {
+    const s = stub()
+    s.deps.config = () => {
+      throw new Error('no devboard.json')
+    }
+    expect(await cli(['branch', 'prefix'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['claude/'])
+  })
+
   test('plan dir and plan path print the plan folder and an issue file in it', async () => {
     const s = stub()
     expect(await cli(['plan', 'dir'], s.deps)).toBe(0)
@@ -213,7 +230,7 @@ describe('cli helpers', () => {
     const s = stub({}, null, parseConfig({ project: 'p' }))
     expect(await cli(['config'], s.deps)).toBe(0)
     expect(s.out[0]).toBe('file=/r/devboard.json')
-    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ project: 'p', sessionPrefix: 'dev', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ project: 'p', sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
   })
 
   test('board-options prints the plan for the piped options, without gh', async () => {
