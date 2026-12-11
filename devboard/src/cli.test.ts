@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cli, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
+import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
 import { defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 
@@ -325,5 +325,25 @@ describe('config set', () => {
     const s = stub()
     expect(await cli(['config', 'set', 'port', '1'], s.deps)).toBe(1)
     expect(s.err[0]).toContain('run devboard init')
+  })
+})
+
+describe('cloneScript', () => {
+  const files = (manifest: string | null, script = true) => {
+    const all: Record<string, string> = {}
+    if (manifest !== null) all['/r/devboard/package.json'] = manifest
+    if (script) all['/r/scripts/install-local.sh'] = ''
+    return [(p: string) => p in all, (p: string) => all[p]] as const
+  }
+
+  test('finds the script in a devboard clone', () => {
+    expect(cloneScript('/r', ...files('{"name":"@ragtag-dev/devboard"}'))).toBe('/r/scripts/install-local.sh')
+  })
+
+  test('is null for another repo', () => {
+    expect(cloneScript('/r', ...files('{"name":"other"}'))).toBeNull()
+    expect(cloneScript('/r', ...files(null))).toBeNull()
+    expect(cloneScript('/r', ...files('{"name":"@ragtag-dev/devboard"}', false))).toBeNull()
+    expect(cloneScript('/r', ...files('not json'))).toBeNull()
   })
 })

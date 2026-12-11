@@ -28,6 +28,17 @@ The package carries the `devboard` plugin, which holds the skills and registers 
 
 `devboard --version` prints the installed version, to check it against the latest release before upgrading.
 
+### Installing from the repo
+
+To use a merged change before its release reaches npm, run this anywhere in a clone of this repo:
+
+```bash
+# builds and packs origin/main (or the ref given) in a temporary worktree, then installs it globally
+devboard install-local [<ref>]
+```
+
+It runs the clone's `scripts/install-local.sh` (also `bun run install-local` at the clone's root, for a laptop without devboard yet) and refuses outside a devboard clone. It installs the same package a release would publish, kept as a tarball in `~/.devboard/local-builds/`, and leaves the clone's checkout alone. Go back to npm with `bun add -g @ragtag-dev/devboard@latest`; a plain `bun add -g @ragtag-dev/devboard` keeps the local build.
+
 ### Releasing
 
 Bump `version` in `devboard/package.json` in a PR and merge it. The merge is the release: the [release workflow](../../.github/workflows/release.yml) tests, typechecks, builds the page, publishes `@ragtag-dev/devboard` to npm with provenance, pushes the tag `v<version>`, and creates a GitHub Release with generated notes. Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers), so the repository holds no npm token: the package's settings on npmjs.com name this repository and `release.yml` as its trusted publisher, and renaming either means updating that entry.
