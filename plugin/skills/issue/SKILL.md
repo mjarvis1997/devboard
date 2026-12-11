@@ -75,6 +75,6 @@ gh issue create --title "<concise imperative title>" --label "<label>" --body-fi
 
 Pick one label that fits from the repo's set (`gh label list`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem.
 
-Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Ready** then **Plan**.
+Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Plan**, once the issue is assigned (assigning puts it on the board).
 
 Then stop. Do not plan or implement the issue; later stages start from devboard.
