@@ -87,17 +87,6 @@ export interface PipelineIssue {
   hasPlan: boolean
 }
 
-// An open `scout` report issue (docs/dev/scout.md); never a pipeline card.
-export interface ScoutReport {
-  number: number
-  title: string
-  url: string
-  createdAt: string
-  commentCount: number
-}
-
-export const SCOUT_LABEL = 'scout'
-
 // An open unassigned issue, listed in Backlog for anyone to take; never a pipeline card.
 export interface BacklogIssue {
   number: number
@@ -185,14 +174,4 @@ export function backlogIssues(issues: GhIssue[]): BacklogIssue[] {
     .filter((i) => i.state === 'OPEN' && i.assignees.length === 0)
     .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ number, title, url, labels, createdAt, updatedAt, commentCount }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-}
-
-// Scout reports are kept out of the pipeline: open ones are listed on their own, closed ones dropped.
-export function splitScoutReports(issues: GhIssue[]): { issues: GhIssue[]; scoutReports: ScoutReport[] } {
-  const isReport = (i: GhIssue) => i.labels.some((l) => l.name === SCOUT_LABEL)
-  const scoutReports = issues
-    .filter((i) => isReport(i) && i.state === 'OPEN')
-    .map(({ number, title, url, createdAt, commentCount }) => ({ number, title, url, createdAt, commentCount }))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  return { issues: issues.filter((i) => !isReport(i)), scoutReports }
 }

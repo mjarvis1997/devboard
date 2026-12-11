@@ -2,7 +2,7 @@
 // What each action does: docs/devboard.md.
 import { useState } from 'react'
 import { finished, planClash } from '../../src/finished'
-import type { BoardIssue, ScoutReport, Session } from '../../src/types'
+import type { BoardIssue, Session } from '../../src/types'
 import { appLink } from './appLink'
 import { post } from './useBoard'
 
@@ -26,12 +26,12 @@ export const STOP_SERVING: Action = {
 }
 export const CLOSE_HINT = 'The skill is done: end the idle session and close its tmux window'
 
-export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: number | null, reports: ScoutReport[]): string {
+export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: number | null): string {
   if (s.verb === 'serve' && s.state !== 'ended') {
     if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
     return servingIssue === s.issue && s.state === 'idle' ? `serving #${s.issue}` : 'starting the dev servers'
   }
-  if (finished(s, issue, reports)) return 'finished: close it'
+  if (finished(s, issue)) return 'finished: close it'
   if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
   if (s.state === 'idle') return 'idle: waiting for input'
   return s.state
@@ -52,14 +52,14 @@ export function stopAction(s: Session): Action | null {
 }
 
 // A session's own stop, or Close once its skill is done: the main page's Sessions list and a cat-room server card.
-export function sessionActions(s: Session, issue: BoardIssue | undefined, reports: ScoutReport[]): Action[] {
+export function sessionActions(s: Session, issue: BoardIssue | undefined): Action[] {
   const stop = s.state !== 'ended' ? stopAction(s) : null
   if (!stop) return []
-  return [finished(s, issue, reports) ? { ...stop, label: 'Close', hint: CLOSE_HINT, danger: false } : stop]
+  return [finished(s, issue) ? { ...stop, label: 'Close', hint: CLOSE_HINT, danger: false } : stop]
 }
 
 // `canServe`: devboard.json has a dev-servers station, without which there is no Serve or Stop serving.
-export function cardActions(issue: BoardIssue, live: Session[], servingIssue: number | null, reports: ScoutReport[], canServe: boolean): Action[] {
+export function cardActions(issue: BoardIssue, live: Session[], servingIssue: number | null, canServe: boolean): Action[] {
   const n = issue.number
   const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
   const running = (verb: string) => live.some((s) => s.verb === verb)
@@ -79,7 +79,7 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: nu
   if (serving) actions.push(STOP_SERVING)
   for (const s of live) {
     const stop = s.verb === 'serve' ? null : stopAction(s)
-    if (stop) actions.push({ ...stop, ...(finished(s, issue, reports) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
+    if (stop) actions.push({ ...stop, ...(finished(s, issue) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
   }
   // A teammate's issue is theirs to launch; the server would refuse it as claimed anyway.
   return issue.teammate ? actions.filter((a) => a.path !== '/api/launch') : actions

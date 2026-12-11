@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { backlogIssues, deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
 import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { workBranch } from './traces'
 
@@ -191,20 +191,5 @@ describe('backlogIssues', () => {
     const backlog = backlogIssues([older, taken, newer, closed])
     expect(backlog.map((i) => i.number)).toEqual([2, 1])
     expect(backlog[1]).toEqual({ number: 1, title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
-  })
-})
-
-describe('splitScoutReports', () => {
-  const scout = [{ name: 'scout', color: '5319e7' }]
-
-  test('open scout reports leave the pipeline, newest first; closed ones are dropped', () => {
-    const older = issue({ number: 50, labels: scout, createdAt: '2026-10-01T00:00:00Z', commentCount: 2 })
-    const newer = issue({ number: 51, labels: scout, createdAt: '2026-10-04T00:00:00Z' })
-    const closed = issue({ number: 49, labels: scout, state: 'CLOSED' })
-    const ticket = issue({ number: 7, labels: [{ name: 'bug', color: 'f00' }] })
-    const { issues, scoutReports } = splitScoutReports([ticket, older, closed, newer])
-    expect(issues.map((i) => i.number)).toEqual([7])
-    expect(scoutReports.map((r) => r.number)).toEqual([51, 50])
-    expect(scoutReports[1]).toEqual({ number: 50, title: 'A ticket', url: older.url, createdAt: '2026-10-01T00:00:00Z', commentCount: 2 })
   })
 })

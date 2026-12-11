@@ -10,7 +10,7 @@ import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
-import { backlogIssues, deriveStage, keepRecentDone, onBoard, splitScoutReports, type GhIssue, type GhPull, type PipelineIssue, type ScoutReport } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, type GhIssue, type GhPull, type PipelineIssue } from './stage'
 import { workWorktree } from './traces'
 import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './types'
 
@@ -31,7 +31,7 @@ export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
 // This repo's per-user plan folder (docs/devboard.md#plans).
 export const PLANS_DIR = plansDir(repoRoot())
 // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
-let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: GhIssue[]; prs: GhPull[]; scoutReports: ScoutReport[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [], scoutReports: [] }
+let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: GhIssue[]; prs: GhPull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
 let stations: Stations = readStations()
 let activity: { prs: MergedPr[]; error?: string } = { prs: [] }
 let boards: BoardRef[] = []
@@ -72,7 +72,6 @@ function build(): Snapshot {
     rateLimit: pipeline.rateLimit,
     login: LOGIN,
     issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
-    scoutReports: pipeline.scoutReports,
     backlog: backlogIssues(pipeline.issues),
     sessions: registry.list(),
     sessionPrefix: config().sessionPrefix,
@@ -119,10 +118,9 @@ async function pauseGithub(e: unknown): Promise<string> {
 export async function pollGithub() {
   if (Date.now() < githubPausedUntil) return
   try {
-    const { issues: all, prs, rateLimit } = await fetchPipeline()
+    const { issues, prs, rateLimit } = await fetchPipeline()
     console.log(`GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
-    const { issues, scoutReports } = splitScoutReports(all)
-    pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues, prs, scoutReports }
+    pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues, prs }
   } catch (e) {
     // Keep the last good issues so a GitHub hiccup does not blank the board.
     pipeline = { ...pipeline, error: await pauseGithub(e) }
