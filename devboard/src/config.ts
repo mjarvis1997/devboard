@@ -275,6 +275,7 @@ function current() {
 export const config = (): Config => current().config
 export const repoRoot = (): string => current().root
 export const configFile = (): string => current().source.path
+export const configCommitted = (): boolean => current().source.committed
 export const rawConfig = (): Obj => current().raw
 
 // devboard's own files for this repo (sessions registry), apart from any lock dir; a preview keeps its own.

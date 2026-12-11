@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseBoardOptions, planStatusOptions } from './board'
-import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -104,7 +104,7 @@ const realDeps: Deps = {
         const r = await run(cmd, root)
         return { code: r.code, stdout: r.stdout }
       },
-      read: (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null),
+      read: (path) => (existsSync(resolve(root, path)) ? readFileSync(resolve(root, path), 'utf8') : null),
       readUser: (path) => {
         const file = join(homedir(), '.claude', path)
         return existsSync(file) ? readFileSync(file, 'utf8') : null
@@ -112,7 +112,7 @@ const realDeps: Deps = {
       listening: serving,
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
-      configFile: { path: configFile(), raw: rawConfig() },
+      configFile: { path: configFile(), raw: rawConfig(), committed: configCommitted() },
     }
   },
   stop: stopBoard,

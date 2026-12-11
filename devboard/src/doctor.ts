@@ -17,7 +17,7 @@ export interface DoctorDeps {
   has: (cmd: string) => boolean
   // Runs a command in the root; never throws.
   run: (cmd: string[]) => Promise<{ code: number; stdout: string }>
-  // A file under the root, or null when missing.
+  // A file by path relative to the root, or absolute; null when missing.
   read: (path: string) => string | null
   // A file under ~/.claude, or null when missing.
   readUser: (path: string) => string | null
@@ -28,8 +28,8 @@ export interface DoctorDeps {
   home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
   pluginDir: string | null
-  // The config file devboard read, and its JSON as written.
-  configFile: { path: string; raw: Record<string, unknown> }
+  // The config file devboard read, its JSON as written, and whether it is the committed one.
+  configFile: { path: string; raw: Record<string, unknown>; committed: boolean }
 }
 
 const ok = (name: string, detail?: string): Result => ({ name, status: 'ok', detail })
@@ -171,7 +171,9 @@ function repoFiles(d: DoctorDeps): Result[] {
 
 async function ignored(d: DoctorDeps): Promise<Result> {
   const r = await d.run(['git', 'check-ignore', '-q', '.claude/worktrees/x'])
-  return r.code === 0 ? ok('.claude/worktrees/ ignored') : fail('.claude/worktrees/ ignored', 'session worktrees would show as untracked', 'add .claude/worktrees/ to .gitignore')
+  // A per-user config keeps devboard's traces out of the checkout, so the ignore goes in the local exclude file.
+  const file = d.configFile.committed ? '.gitignore' : '.git/info/exclude'
+  return r.code === 0 ? ok('.claude/worktrees/ ignored') : fail('.claude/worktrees/ ignored', 'session worktrees would show as untracked', `add .claude/worktrees/ to ${file}`)
 }
 
 function serverScript(c: Config, d: DoctorDeps): Result[] {
@@ -182,6 +184,13 @@ function serverScript(c: Config, d: DoctorDeps): Result[] {
     if (!file.includes('/')) return ok(`servers: ${file}`)
     return d.read(file) !== null ? ok(`servers: ${file}`) : fail(`servers: ${file}`, 'missing', 'write it from the plugin template (templates/dev-stack.sh)')
   })
+}
+
+// Checked only when workflow.worktreeSetup starts with a script path; prose is left to the session.
+function worktreeSetupScript(c: Config, d: DoctorDeps): Result[] {
+  const file = (c.workflow?.worktreeSetup ?? '').trim().split(/\s+/)[0].replace(/[;,]$/, '')
+  if (!file.includes('/')) return []
+  return [d.read(file) !== null ? ok(`worktree setup: ${file}`) : fail(`worktree setup: ${file}`, 'missing', 'write it from the plugin template (templates/worktree-setup.sh)')]
 }
 
 interface BoardNode {
@@ -247,6 +256,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
     ...repoFiles(d),
     await ignored(d),
     ...serverScript(c, d),
+    ...worktreeSetupScript(c, d),
     ...(await github(c, d)),
   ]
 }
