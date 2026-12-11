@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import { boardsDir, registerBoard, unregisterBoard } from './boards'
 import { config, dashboardPort, repoRoot } from './config'
 import { streamSSE } from 'hono/streaming'
-import { CLAIMING, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
+import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { sessionName } from './sessions'
@@ -148,6 +148,21 @@ app.post('/api/launch', async (c) => {
   // Pick up the new assignee without waiting for the next tick.
   void pollGithub()
   return c.json({ ok: true, session: name })
+})
+
+app.post('/api/assign', async (c) => {
+  const n = issueNumber((await body(c)).issue)
+  if (n === null) return c.json({ error: 'usage: { issue: <number> }' }, 400)
+  const check = checkAssign(n, { login: LOGIN, backlog: getSnapshot().backlog })
+  if (!check.ok) return c.json({ error: check.reason }, 409)
+  try {
+    await assign(n, LOGIN!)
+  } catch (e) {
+    return c.json({ error: message(e) }, 500)
+  }
+  // Move the issue out of Backlog and into To Do now rather than on the next tick.
+  await pollGithub()
+  return c.json({ ok: true })
 })
 
 app.post('/api/stop', async (c) => {

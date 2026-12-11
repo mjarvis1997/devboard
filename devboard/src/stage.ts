@@ -98,6 +98,17 @@ export interface ScoutReport {
 
 export const SCOUT_LABEL = 'scout'
 
+// An open unassigned issue, listed in Backlog for anyone to take; never a pipeline card.
+export interface BacklogIssue {
+  number: number
+  title: string
+  url: string
+  labels: GhIssue['labels']
+  createdAt: string
+  updatedAt: string
+  commentCount: number
+}
+
 // An open PR wins (a resume in flight); otherwise the latest merged one.
 function pick(prs: GhPull[]): GhPull | null {
   const open = prs.find((pr) => pr.state === 'OPEN')
@@ -166,6 +177,14 @@ export function keepRecentDone(issues: PipelineIssue[], limit: number): Pipeline
 // An issue is on the board once it is closed or assigned to someone.
 export function onBoard(issue: GhIssue): boolean {
   return issue.state === 'CLOSED' || issue.assignees.length > 0
+}
+
+// Open unassigned issues, most recently updated first.
+export function backlogIssues(issues: GhIssue[]): BacklogIssue[] {
+  return issues
+    .filter((i) => i.state === 'OPEN' && i.assignees.length === 0)
+    .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ number, title, url, labels, createdAt, updatedAt, commentCount }))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
 // Scout reports are kept out of the pipeline: open ones are listed on their own, closed ones dropped.

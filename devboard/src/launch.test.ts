@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Session } from './sessions'
-import { checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
+import { checkAssign, checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
 import { deriveStage, type GhIssue, type GhPull, type LocalState } from './stage'
 
@@ -103,6 +103,16 @@ describe('checkLaunch: refine, promote, scout', () => {
     expect(checkLaunch('scout', null, ctx({ issue: undefined, login: null })).ok).toBe(true)
     expect(checkLaunch('scout', null, ctx({ tmuxNames: ['af-scout'] }))).toMatchObject({ ok: false, reason: 'af-scout is already running' })
     expect(checkLaunch('plan', null, ctx()).ok).toBe(false)
+  })
+})
+
+describe('checkAssign', () => {
+  const open = { number: 7, title: 'Up for grabs', url: 'u', labels: [], createdAt: '', updatedAt: '', commentCount: 0 }
+
+  test('needs a login and an issue in the backlog', () => {
+    expect(checkAssign(7, { login: 'me', backlog: [open] })).toEqual({ ok: true })
+    expect(checkAssign(7, { login: null, backlog: [open] })).toMatchObject({ ok: false, reason: expect.stringContaining('GITHUB_USERNAME is unset') })
+    expect(checkAssign(8, { login: 'me', backlog: [open] })).toMatchObject({ ok: false, reason: '#8 is not an unassigned open issue' })
   })
 })
 

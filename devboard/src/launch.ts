@@ -8,7 +8,7 @@ import { gh } from './github'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
-import type { PipelineIssue, ScoutReport } from './stage'
+import type { BacklogIssue, PipelineIssue, ScoutReport } from './stage'
 
 export type Verb = 'plan' | 'work' | 'serve' | 'refine' | 'promote' | 'scout'
 // Verbs whose launch first claims the issue for GITHUB_USERNAME.
@@ -80,6 +80,17 @@ export async function claim(issue: PipelineIssue, login: string) {
 }
 
 // `args` is the scout focus, passed through to /devboard:scout code.
+// Assigning from Backlog: only an issue the board currently lists as unassigned and open, so a stale page can't take a claim.
+export function checkAssign(issueNumber: number, ctx: { login: string | null; backlog: BacklogIssue[] }): Check {
+  if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so the issue cannot be assigned (start with devboard start)' }
+  if (!ctx.backlog.some((i) => i.number === issueNumber)) return { ok: false, reason: `#${issueNumber} is not an unassigned open issue` }
+  return { ok: true }
+}
+
+export async function assign(issue: number, login: string) {
+  await gh(['issue', 'edit', String(issue), '--add-assignee', login])
+}
+
 export async function launch(verb: Verb, issue: number | null, args = '') {
   const rest = verb === 'scout' ? (args ? [args] : []) : [String(issue)]
   const { code, stdout, stderr } = await run([LAUNCHER, verb, ...rest], undefined, launcherEnv())

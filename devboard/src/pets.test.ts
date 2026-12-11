@@ -59,6 +59,7 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     login: null,
     issues: [],
     scoutReports: [],
+    backlog: [],
     sessions: [],
     sessionPrefix: 'af',
     stations: { testdb: { holder: null, waiters: [] }, servers: { holder: null } },
