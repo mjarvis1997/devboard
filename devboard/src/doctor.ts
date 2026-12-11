@@ -7,7 +7,6 @@ import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
 
-export const SCOUT_LABEL = 'scout'
 
 export type Result = { name: string; status: 'ok' | 'fail' | 'skip'; detail?: string; fix?: string }
 
@@ -210,11 +209,6 @@ async function github(c: Config, d: DoctorDeps): Promise<Result[]> {
   out.push(['WRITE', 'MAINTAIN', 'ADMIN'].includes(repo.viewerPermission)
     ? ok('repo access', `${repo.viewerPermission} on ${nwo}`)
     : fail('repo access', `${repo.viewerPermission} on ${nwo}`, `give ${login} Write on the repo`))
-
-  const labels = json<{ name: string }[]>((await gh(['label', 'list', '--search', SCOUT_LABEL, '--json', 'name'])).stdout) ?? []
-  out.push(labels.some((l) => l.name === SCOUT_LABEL)
-    ? ok('scout label')
-    : fail('scout label', 'missing', `gh label create ${SCOUT_LABEL} --color 0E8A16 --description "Scout report"`))
 
   const rules = json<{ type: string; parameters?: { required_approving_review_count?: number } }[]>((await gh(['api', `repos/${nwo}/rules/branches/main`])).stdout) ?? []
   const review = rules.find((r) => r.type === 'pull_request')

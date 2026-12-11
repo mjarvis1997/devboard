@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Scout removed**: the skills list no longer has scout, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
 * **Ticket workflow**: the repo settings the skills read moved from `CLAUDE.md` to the `workflow` object in `devboard.json`, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
 
 ## 2026-12-10

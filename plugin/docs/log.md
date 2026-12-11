@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Scout removed**: the `scout` skill and its doc are gone, with `promote`; `/devboard:setup` no longer proposes the `scout` label, and an existing one can stay, in [repo-setup](/repo-setup.md#5-github-repo-settings) and the [workflow](/workflow.md#tracker-moments).
 * **Branch prefix**: the skills take the work branch prefix from `devboard branch prefix` (the config's `branchPrefix`, `claude/` by default) instead of hard-coding `claude/`, and `/devboard:setup` applies the bot-branches ruleset under it. A team sharing a board should commit the key or agree on one value, in [repo-setup](/repo-setup.md#2-install-devboard) and the [workflow](/workflow.md).
 * **Workflow settings**: the skills read the repo's settings from the `workflow` object of its devboard config (`devboard config workflow`), and from `CLAUDE.md`'s `## Ticket workflow` only when there is none; a new **Commit format** key (`workflow.commitFormat`) sets the commit subject rule, defaulting to the old convention. `/devboard:setup` asks for a per-user (default) or committed config and writes it with `devboard init` and `devboard config set` instead of editing `devboard.json` and `CLAUDE.md`, in [repo-setup](/repo-setup.md#3-the-workflow-settings) and the [workflow](/workflow.md#commit-messages).
 * **Setup**: `/devboard:setup` asks whether to write the standard `tracker` mapping, and renames the board's Status options only when it does; finding the board and linking the repo run either way, in [repo-setup](/repo-setup.md#2-install-devboard).
@@ -25,7 +26,7 @@
 * **Plugin hooks**: the plugin approves `Read` of its own files, so skills read them without a prompt, in [repo-setup](/repo-setup.md#1-install-the-plugin) and the [workflow](/workflow.md#limits) limits.
 * **Main ruleset**: the template allows only squash and rebase merges into `main`, in [repo-setup](/repo-setup.md#5-github-repo-settings).
 * **Repo setup**: the account sessions run as comes from each developer's devboard profile, so the **Bot** key, `.env.claude`, and its template are gone, in [repo-setup](/repo-setup.md#4-give-your-sessions-an-account) and the [workflow](/workflow.md) guardrails.
-* **Scout**: promote takes picks from every comment on a report, whoever wrote it, in [scout](/scout.md).
+* **Scout**: promote takes picks from every comment on a report, whoever wrote it, in scout.md.
 * **Repo setup**: `.env.claude` sets the machine account as committer only, so the author stays the developer, in [repo-setup](/repo-setup.md).
 
 ## 2026-10-28

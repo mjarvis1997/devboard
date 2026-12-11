@@ -12,7 +12,7 @@ sources:
 
 # OKF docs bundles
 
-A devboard repo keeps its docs as an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) v0.2 bundle in `docs/`[^okf-spec]. That gives the skills one known place to ground issues, plans, and scout findings (the **Docs** key defaults to `docs/index.md`; [repo-setup.md](./repo-setup.md#3-add-a-ticket-workflow-section-to-claudemd)), and every page says what it is and which code it documents. The spec is deliberately lenient. The devboard profile is a little stricter, so a test can catch drift in CI.
+A devboard repo keeps its docs as an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) v0.2 bundle in `docs/`[^okf-spec]. That gives the skills one known place to ground issues and plans (the **Docs** key defaults to `docs/index.md`; [repo-setup.md](./repo-setup.md#3-add-a-ticket-workflow-section-to-claudemd)), and every page says what it is and which code it documents. The spec is deliberately lenient. The devboard profile is a little stricter, so a test can catch drift in CI.
 
 # Layout
 
@@ -46,7 +46,7 @@ A README can keep the whole map at a glance as an annotated tree. Put the `okf-t
 
 # Keeping it current
 
-When a change touches what a page describes, update the page in the same change. Keep its frontmatter valid, list a new page in its folder's `index.md` (with its description), and add a bullet under today's date at the top of `log.md`. When the README has a generated tree, run `bun test/okf.ts tree` after changing a description or an index. The `work` and `no-plan` skills do this. Scout's docs category also flags pages whose `resource` is gone or whose description no longer holds.
+When a change touches what a page describes, update the page in the same change. Keep its frontmatter valid, list a new page in its folder's `index.md` (with its description), and add a bullet under today's date at the top of `log.md`. When the README has a generated tree, run `bun test/okf.ts tree` after changing a description or an index. The `work` and `no-plan` skills do this.
 
 # Migrating existing docs
 

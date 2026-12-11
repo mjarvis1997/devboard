@@ -6,7 +6,7 @@
     {
       "name": "devboard",
       "source": "./plugin",
-      "description": "Ticket workflow: issue → refine → plan → work PR → serve, plus scout"
+      "description": "Ticket workflow: issue → refine → plan → work PR → serve"
     }
   ]
 }
