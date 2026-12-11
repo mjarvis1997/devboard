@@ -9,5 +9,12 @@
     "plan-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
     "work-started": [{ "move": { "field": "Status", "option": "In Progress" } }],
     "work-ready": [{ "move": { "field": "Status", "option": "In Review" } }]
+  },
+  "workflow": {
+    "worktreeSetup": "bun install at the worktree's root.",
+    "verify": "the commands in the Testing section of CLAUDE.md, per the paths the change touches.",
+    "commitAreas": "docs/dev/claude-ticket-workflow.md#commit-messages",
+    "tryIt": "for a devboard change, bun run --cwd <worktree>/devboard preview --root <target checkout>, then open http://localhost:4310 (devboard/docs/devboard.md#previewing-a-branch).",
+    "docs": "docs/index.md, plugin/docs/index.md, and devboard/docs/index.md."
   }
 }

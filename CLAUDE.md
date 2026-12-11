@@ -4,13 +4,7 @@ devboard — Bun workspaces. `devboard/` is the package (the board and the CLI);
 
 ## Ticket workflow
 
-Repo settings for the `devboard` plugin's skills ([repo-setup.md](./plugin/docs/repo-setup.md)).
-
-- **Worktree setup**: `bun install` at the worktree's root.
-- **Verify**: the commands in [Testing](#testing), per the paths the change touches.
-- **Commit areas**: [Commit messages](./docs/dev/claude-ticket-workflow.md#commit-messages).
-- **Try it**: for a devboard change, `bun run --cwd <worktree>/devboard preview --root <target checkout>`, then open http://localhost:4310 ([Previewing a branch](./devboard/docs/devboard.md#previewing-a-branch)).
-- **Docs**: [docs/index.md](./docs/index.md), [plugin/docs/index.md](./plugin/docs/index.md), and [devboard/docs/index.md](./devboard/docs/index.md).
+The `devboard` plugin's skills read this repo's settings from the `workflow` object in [devboard.json](./devboard.json) (`devboard config workflow`; [repo-setup.md](./plugin/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## Keeping documentation current
 
