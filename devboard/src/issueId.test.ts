@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { isIssueId, issueHash, issueRef } from './issueId'
 
 describe('isIssueId', () => {
@@ -26,4 +27,10 @@ test('issueHash', () => {
   expect(issueHash('ENG-45')).toBe(issueHash('ENG-45'))
   expect(issueHash('ENG-45')).not.toBe(issueHash('ENG-46'))
   expect(Number.isInteger(issueHash('ENG-45'))).toBe(true)
+})
+
+test('the launch script checks the same shape', () => {
+  const script = readFileSync(new URL('../bin/devboard-launch.sh', import.meta.url), 'utf8')
+  const shell = new RegExp(/\[\[ \$2 =~ (\S+) \]\]/.exec(script)![1])
+  for (const s of ['38', 'ENG-45', 'proj_x-7', '0', '038', 'ENG', 'a.b-1', 'ENG-45:x', '1/2']) expect(shell.test(s)).toBe(isIssueId(s))
 })

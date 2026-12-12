@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Issue ids**: issues are named by a string issue id, a GitHub number or a tracker key like `ENG-45`, through session names, work branches, worktrees, plan files, lock files, the CLI, the API (`/api/state` issues and backlog carry `id` instead of `number`), the plan page, and the launch script; GitHub names are unchanged, in [Traces](/devboard.md#traces).
 * **Doctor**: the output is split into **Required** and **Optional** sections, and doctor exits 1 only when a Required check fails (or a configured server script is missing). The OKF bundle (either config location), the `main` ruleset, the servers station, a new test-DB line, and new bot-branches ruleset and delete-branch-on-merge lines are Optional: ✓ or a `·` info line with a `to add:` hint, in [devboard](/devboard.md#doctor).
 * **Doctor**: with a per-user config and no OKF docs bundle, the bundle check is skipped (`optional with a per-user config`) instead of failing; a committed config still fails without one, in [devboard](/devboard.md#doctor).
 * **Session hooks**: the plugin's `hooks.json` has a second `SessionStart` hook that prints the plugin's session rules into the session's context, in [devboard](/devboard.md#session-hooks).

@@ -24,7 +24,8 @@ usage() {
 
 check_verb_issue() {
   [[ $1 =~ ^(plan|work|serve|refine)$ ]] || usage
-  [[ $2 =~ ^[0-9]+$ ]] || usage
+  # An issue id, the same shape as ISSUE_ID_SOURCE in src/issueId.ts.
+  [[ $2 =~ ^([1-9][0-9]*|[A-Za-z][A-Za-z0-9_]*-[0-9]+)$ ]] || usage
 }
 
 launch() {
