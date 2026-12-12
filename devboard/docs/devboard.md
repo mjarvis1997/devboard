@@ -325,6 +325,7 @@ The workflow skills reach issues and PRs only through these commands, so they re
 | `devboard issue assign <issue> <login\|me>` | a confirmation line |
 | `devboard issue close <issue> --reason completed\|not-planned` | a confirmation line |
 | `devboard issue labels` | the tracker's labels, one per line |
+| `devboard issue states` | JSON: the board's single-select fields and their options, `{ "<field>": ["<option>", …] }` (GitHub: the project's fields, `Status` among them), for [setup's tracker mapping](#tracker) |
 | `devboard pr find <issue> [--open]` | JSON for the issue's newest work PR, found by branch (`<branchPrefix><issue>-`, as the board finds them): `number`, `url`, `state` (`open`/`closed`/`merged`), `draft`, `branch`; nothing when there is none |
 | `devboard pr create --head <b> --title <t> --body-file <f> [--draft] [--base <b>]` | `id=<pr> url=<url>`; `--base` defaults to `main` |
 | `devboard pr ready <pr> [--undo]` | a confirmation line; `--undo` turns it back to draft |
@@ -335,7 +336,7 @@ The workflow skills reach issues and PRs only through these commands, so they re
 | `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the laptop's own `gh` login |
 | `devboard auth` | `issues=<kind> as <login> code=<kind> as <login>`, the accounts the tracker and code host act as; exits 1 with the fix when either isn't authenticated |
 
-`<pr>` is whatever `pr find` or `pr create` printed, passed back as is. Exit codes: 0 done, 1 failed, 2 bad usage, and **3** when the configured tracker or code host can't do that action (`the <kind> tracker can't close` or `the <kind> code host can't ready` on stderr). On 3 a skill says so in one line, gives the user the text to apply by hand, and carries on. Reads are required of every tracker; `create`, `edit`, `comment`, `assign`, `close`, and `labels` are optional actions, declared per kind in [`src/kinds.ts`](../src/kinds.ts). Only `move`, `comment`, and `assign` can be [tracker](#tracker) moment actions. Likewise every code host finds work PRs and reads feedback, and `create`, `ready`, `edit`, `comment`, and `reply` are its optional actions.
+`<pr>` is whatever `pr find` or `pr create` printed, passed back as is. Exit codes: 0 done, 1 failed, 2 bad usage, and **3** when the configured tracker or code host can't do that action (`the <kind> tracker can't close` or `the <kind> code host can't ready` on stderr). On 3 a skill says so in one line, gives the user the text to apply by hand, and carries on. Reads are required of every tracker; `create`, `edit`, `comment`, `assign`, `close`, and `labels` are optional actions, declared per kind in [`src/kinds.ts`](../src/kinds.ts), and `states` an optional read that exits 3 the same way (`the <kind> tracker can't list its states`). Only `move`, `comment`, and `assign` can be [tracker](#tracker) moment actions. Likewise every code host finds work PRs and reads feedback, and `create`, `ready`, `edit`, `comment`, and `reply` are its optional actions.
 
 ### Tracker
 

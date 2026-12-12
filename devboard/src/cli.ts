@@ -52,6 +52,7 @@ export const USAGE = `usage: devboard <command>
   issue assign <issue> <login|me>                          add an assignee
   issue close <issue> --reason completed|not-planned       close the issue
   issue labels                  print the tracker's labels, one per line
+  issue states                  print the board's single-select fields and their options as JSON
   pr find <issue> [--open]      print the issue's newest work PR as JSON (number, url, state, draft, branch); nothing when none
   pr create --head <b> --title <t> --body-file <f|-> [--draft] [--base <b>]  open a PR (base main); print id=<pr> url=<url>
   pr ready <pr> [--undo]        mark the PR ready for review, or back to draft with --undo
@@ -258,6 +259,12 @@ async function issueCommand(rest: string[], deps: Deps): Promise<number> {
       if (args.length) break
       const labels = need(t, 'tracker', 'labels', t.labels)
       for (const l of await labels.call(t)) deps.out(l)
+      return 0
+    }
+    case 'states': {
+      if (args.length) break
+      if (!t.states) throw new HostError('unsupported', `the ${t.kind} tracker can't list its states`)
+      deps.out(JSON.stringify(await t.states(), null, 2))
       return 0
     }
   }

@@ -13,6 +13,12 @@ interface BoardNode {
   field: { options: BoardOption[] } | null
 }
 
+interface BoardField {
+  id: string
+  name: string
+  options?: { id: string; name: string }[]
+}
+
 const ok = (name: string, detail?: string): DoctorLine => ({ name, status: 'ok', detail })
 const fail = (name: string, detail: string, fix: string): DoctorLine => ({ name, status: 'fail', detail, fix })
 
@@ -45,20 +51,30 @@ export class GitHubIssueTracker implements IssueTracker {
     return projectItems.find((p) => p.title === this.c.project)?.status?.name ?? null
   }
 
+  // The configured project and its fields; not-found when the project is not visible to the token.
+  private async board(): Promise<{ owner: string; project: { title: string; number: number; id: string }; fields: BoardField[] }> {
+    const run = (args: string[]) => this.client.call(args)
+    const title = this.c.project
+    const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
+    const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
+    const project = projects.find((x) => x.title === title)
+    if (!project) throw new HostError('not-found', `project "${title}" not found for ${owner} (the token needs the project scope and access to it)`)
+    const { fields } = JSON.parse(await run(['project', 'field-list', String(project.number), '--owner', owner, '--format', 'json'])) as { fields: BoardField[] }
+    return { owner, project, fields }
+  }
+
+  async states(): Promise<Record<string, string[]>> {
+    const { fields } = await this.board()
+    return Object.fromEntries(fields.filter((f) => f.options).map((f) => [f.name, f.options!.map((o) => o.name)]))
+  }
+
   // Set a single-select field of the configured project, adding the issue to the project first if it is not on it yet.
   async move(id: IssueId, to: { field: string; option: string }): Promise<void> {
     const run = (args: string[]) => this.client.call(args)
-    const project = this.c.project
-    const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
-    const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
-    const p = projects.find((x) => x.title === project)
-    if (!p) throw new HostError('not-found', `project "${project}" not found for ${owner} (the token needs the project scope and access to it)`)
-    const { fields } = JSON.parse(await run(['project', 'field-list', String(p.number), '--owner', owner, '--format', 'json'])) as {
-      fields: { id: string; name: string; options?: { id: string; name: string }[] }[]
-    }
+    const { owner, project: p, fields } = await this.board()
     const field = fields.find((f) => f.name === to.field)
     const option = field?.options?.find((o) => o.name === to.option)
-    if (!field || !option) throw new HostError('not-found', `no "${to.option}" option on the ${project} project's ${to.field} field`)
+    if (!field || !option) throw new HostError('not-found', `no "${to.option}" option on the ${this.c.project} project's ${to.field} field`)
     const url = (await run(['issue', 'view', id, '--json', 'url', '--jq', '.url'])).trim()
     // Returns the existing item when the issue is already on the project.
     const item = JSON.parse(await run(['project', 'item-add', String(p.number), '--owner', owner, '--url', url, '--format', 'json'])) as { id: string }

@@ -53,11 +53,28 @@ describe('GitHubIssueTracker', () => {
     ])
   })
 
+  test('states lists each single-select field and its options', async () => {
+    const { t } = tracker({
+      'repo view': 'o\n',
+      'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
+      'project field-list': JSON.stringify({
+        fields: [
+          { id: 'T', name: 'Title' },
+          { id: 'F', name: 'Status', options: [{ id: 'A', name: 'Todo' }, { id: 'B', name: 'Done' }] },
+          { id: 'G', name: 'Size', options: [{ id: 'S', name: 'S' }] },
+        ],
+      }),
+    })
+    expect(await t.states()).toEqual({ Status: ['Todo', 'Done'], Size: ['S'] })
+  })
+
   test('a missing board is a not-found HostError', async () => {
     const { t } = tracker({ 'repo view': 'o\n', 'project list': JSON.stringify({ projects: [] }) })
-    const e = await t.move('7', { field: 'Status', option: 'To Do' }).catch((e) => e)
-    expect(e).toBeInstanceOf(HostError)
-    expect(e.reason).toBe('not-found')
+    for (const call of [t.move('7', { field: 'Status', option: 'To Do' }), t.states()]) {
+      const e = await call.catch((e) => e)
+      expect(e).toBeInstanceOf(HostError)
+      expect(e.reason).toBe('not-found')
+    }
   })
 
   test('state reads the configured board', async () => {
