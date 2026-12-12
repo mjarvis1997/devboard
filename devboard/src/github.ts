@@ -89,7 +89,7 @@ export async function getStatus(issue: IssueId, run: Gh = gh): Promise<string | 
   const { projectItems } = JSON.parse(await run(['issue', 'view', issue, '--json', 'projectItems'])) as {
     projectItems: { title: string; status?: { name?: string } | null }[]
   }
-  return projectItems.find((p) => p.title === config().project)?.status?.name ?? null
+  return projectItems.find((p) => p.title === config().issues.project)?.status?.name ?? null
 }
 
 // Set the issue's Status, adding it to the project first if it is not on it yet.
@@ -99,7 +99,7 @@ export function setStatus(issue: IssueId, status: Status, run: Gh = gh): Promise
 
 // Set a single-select field of the configured project, adding the issue to the project first if it is not on it yet.
 export async function setField(issue: IssueId, fieldName: string, optionName: string, run: Gh = gh): Promise<void> {
-  const project = config().project
+  const project = config().issues.project
   const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
   const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
   const p = projects.find((x) => x.title === project)

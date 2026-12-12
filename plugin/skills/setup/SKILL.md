@@ -64,7 +64,7 @@ With a per-user config, setup writes nothing into the checkout ([repo-setup.md](
 2. **The config**, written only with the CLI, never by editing the JSON by hand:
    * With no config yet, run `devboard init --project <title>` (add `--committed` if the user chose a committed file). `<title>` is the board's exact title from step 3; when step 3 skipped without finding one, ask the user for it. `init` writes every key at its default and prints the file's path.
    * Then `devboard config set <key> <value>` for each value that differs from the default: `sessionPrefix`, `port`, `claudeArgs` (a JSON array) when the user chose a pin, and `branchPrefix` when the user wants work branches under another prefix than `claude/` (ask only when they bring it up; the `devboard config` output shown in section 6 lists it either way). Nothing about the token or account: those are in each developer's profile.
-   * On a repo that already has a config, keep its other keys and change only these with `config set`; set `project` the same way when it doesn't match the board's title.
+   * On a repo that already has a config, keep its other keys and change only these with `config set`; set `issues.project` the same way when it doesn't match the board's title (an older config with a top-level `project` fails to load: replace it with `"issues": { "kind": "github", "project": "<title>" }` and `"code": { "kind": "github" }` first).
    * If the repo has a runnable app, `devboard config set stations.servers '{"lockDir": …, "up": …, "down": …, "appPort": …}'`.
    * `stations.testDb` (`'{"lockDir": …}'`) only if tests share a database.
    * `devboard config set tracker '<the standard mapping>'` when the user chose it.

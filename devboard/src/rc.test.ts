@@ -6,7 +6,7 @@ const PLUGIN = ['--plugin-dir', '/pkg/plugin']
 
 describe('rcCommand', () => {
   test("op secrets: caffeinate, op run on the profile's env file, the plugin, the repo's pin, the profile's, then the passed args", () => {
-    const c = parseConfig({ project: 'p', sessionPrefix: 'sf', port: 4301, claudeArgs: ['--model', 'm'] })
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', port: 4301, claudeArgs: ['--model', 'm'] })
     const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: ['--effort', 'low'] }
     expect(rcCommand(c, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
       cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'low', '--effort', 'high'],
@@ -16,7 +16,7 @@ describe('rcCommand', () => {
   })
 
   test('no secrets manager: the env file is loaded into the env, no caffeinate without it', () => {
-    const c = parseConfig({ project: 'p' })
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } })
     const read = (p: string) => (p === '/h/.env' ? 'GH_TOKEN=t\n' : '')
     expect(rcCommand(c, { name: 'me', envFile: '/h/.env', secrets: 'none', claudeArgs: [] }, [], () => false, read, [])).toEqual({
       cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
@@ -26,7 +26,7 @@ describe('rcCommand', () => {
 })
 
 describe('stopBoard', () => {
-  const c = parseConfig({ project: 'p', sessionPrefix: 'sf', port: 4301 })
+  const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', port: 4301 })
   // `answers` is what the port check returns, in order; the last one repeats.
   function deps(killed: boolean, answers: boolean[]) {
     const seen = { kills: [] as string[], ports: [] as number[], sleeps: [] as number[] }

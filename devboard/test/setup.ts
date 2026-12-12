@@ -8,7 +8,8 @@ for (const k of Object.keys(process.env)) if (k.startsWith('DEVBOARD_')) delete 
 
 setConfig(
   parseConfig({
-    project: 'test-project',
+    issues: { kind: 'github', project: 'test-project' },
+    code: { kind: 'github' },
     sessionPrefix: 'af',
     stations: {
       testDb: { lockDir: '/nonexistent' },

@@ -1,5 +1,6 @@
 {
-  "project": "my-app",
+  "issues": { "kind": "github", "project": "my-app" },
+  "code": { "kind": "github" },
   "sessionPrefix": "app",
   "branchPrefix": "claude/",
   "claudeArgs": ["--model", "claude-opus-5-5", "--effort", "medium"],

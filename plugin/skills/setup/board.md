@@ -26,7 +26,7 @@ gh project list --owner <owner> --format json --limit 100
 - No `devboard` on `PATH`: skip, with installing it ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard)) as the reason. `board-options` printing the usage instead of JSON means devboard is too old: skip, with upgrading it (`bun add -g @ragtag-dev/devboard`) as the reason.
 - A `gh` error about the `project` scope: skip, with the reason that the token needs the classic `project` scope.
 - A missing `devboard.json` is fine: SKILL.md step 5 creates it.
-- Pick the board from the project list: the one whose title equals `devboard.json`'s `project`. If there is no such title but others are visible, list them and ask which is the board. If none matches and `<login>` is `<owner>` (gh is logged in as the owner, not the bot), propose creating it: `gh project create --owner <owner> --title "<title>"`, with the title from `devboard.json` or the user. After a yes, create it, then carry on with section 2. It starts from GitHub's default Status options, which section 3 renames. Otherwise skip, with these admin steps (`<login>` filled in) as the reason:
+- Pick the board from the project list: the one whose title equals `devboard.json`'s `issues.project`. If there is no such title but others are visible, list them and ask which is the board. If none matches and `<login>` is `<owner>` (gh is logged in as the owner, not the bot), propose creating it: `gh project create --owner <owner> --title "<title>"`, with the title from `devboard.json` or the user. After a yes, create it, then carry on with section 2. It starts from GitHub's default Status options, which section 3 renames. Otherwise skip, with these admin steps (`<login>` filled in) as the reason:
   1. Create the board under `<owner>` (only the owner can, for a user account): `gh project create --owner <owner> --title "<title>"`, or the owner's Projects tab.
   2. Add `<login>` to the board with the **Write** role (a board Admin does this in the board's settings, under Manage access).
 
@@ -117,6 +117,6 @@ gh project item-edit --id <item id> --project-id <project id> --field-id <status
 
 Carry into SKILL.md:
 
-- the board's exact title, for `devboard.json`'s `project`;
+- the board's exact title, for `devboard.json`'s `issues.project`;
 - one issue number on the board from this repo (an item whose `repo` is `<owner>/<name>`), for the `devboard status` check after the files are written (with the mapping), or none;
 - for the report: what was renamed, added, and linked (or "already set up"), items whose Status had to be restored, by number, and anything left for the admin, such as linking the repo when this account couldn't.

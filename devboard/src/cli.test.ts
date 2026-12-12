@@ -20,7 +20,7 @@ describe('serverCommand', () => {
 
 describe('configValue', () => {
   test('dotted keys; unknown is undefined', () => {
-    const c = parseConfig({ project: 'p', claudeArgs: ['--model', 'm'], stations: { servers: { lockDir: '/l', up: 'u', down: 'd' } } })
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, claudeArgs: ['--model', 'm'], stations: { servers: { lockDir: '/l', up: 'u', down: 'd' } } })
     expect(configValue(c, 'claudeArgs')).toEqual(['--model', 'm'])
     expect(configValue(c, 'stations.servers.up')).toBe('u')
     expect(configValue(c, 'stations.testDb')).toBeNull()
@@ -33,7 +33,7 @@ describe('configValue', () => {
 function stub(
   replies: Record<string, string> = {},
   stdin: string | null = null,
-  c: Config = parseConfig({ project: 'p', stations: { servers } }),
+  c: Config = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers } }),
   host: string | null = null,
 ) {
   const calls: string[][] = []
@@ -162,7 +162,7 @@ describe('cli helpers', () => {
   })
 
   test('track runs the mapped actions; a failure goes to err and still exits 0', async () => {
-    const c = parseConfig({ project: 'p', tracker: { 'work-ready': [{ move: { option: 'Gone' } }, { comment: 'Ready.' }, { assign: 'me' }] } })
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, tracker: { 'work-ready': [{ move: { option: 'Gone' } }, { comment: 'Ready.' }, { assign: 'me' }] } })
     const s = stub({
       'repo view': 'owner\n',
       'project list': JSON.stringify({ projects: [{ title: 'test-project', number: 3, id: 'P' }] }),
@@ -182,7 +182,7 @@ describe('cli helpers', () => {
   })
 
   test('branch work and branch prefix use the configured prefix', async () => {
-    const s = stub({}, null, parseConfig({ project: 'p', branchPrefix: 'feature/' }))
+    const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'feature/' }))
     s.disk['/r/devboard.json'] = '{}'
     await cli(['branch', 'work', '24', 'A', 'ticket'], s.deps)
     await cli(['branch', 'prefix'], s.deps)
@@ -230,10 +230,10 @@ describe('cli helpers', () => {
   })
 
   test('config with no key prints the file, then the whole config', async () => {
-    const s = stub({}, null, parseConfig({ project: 'p' }))
+    const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['config'], s.deps)).toBe(0)
     expect(s.out[0]).toBe('file=/r/devboard.json')
-    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ project: 'p', sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
   })
 
   test('board-options prints the plan for the piped options, without gh', async () => {
@@ -266,13 +266,13 @@ describe('cli helpers', () => {
   })
 
   test('serving prints nothing when no lock is held', async () => {
-    const s = stub({}, null, parseConfig({ project: 'p', stations: { servers: { ...servers, lockDir: '/nonexistent' } } }))
+    const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers: { ...servers, lockDir: '/nonexistent' } } }))
     expect(await cli(['serving'], s.deps)).toBe(0)
     expect(s.out).toEqual([])
   })
 
   test('serving exits 1 without a servers station', async () => {
-    const s = stub({}, null, parseConfig({ project: 'p' }))
+    const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['serving'], s.deps)).toBe(1)
     expect(s.out).toEqual([])
   })
@@ -286,6 +286,7 @@ describe('init', () => {
     expect(await cli(['init', '--project', 'Board'], s.deps)).toBe(0)
     expect(s.out).toEqual([USER])
     expect(JSON.parse(s.disk[USER])).toEqual(defaultConfig('Board'))
+    expect(JSON.parse(s.disk[USER])).toMatchObject({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' } })
     expect(s.disk[USER].endsWith('}\n')).toBe(true)
   })
 
@@ -310,7 +311,7 @@ describe('init', () => {
 
 describe('config set', () => {
   const USER = '/h/.devboard/repos/o/r/devboard.json'
-  function withFile(raw: unknown = { project: 'p' }) {
+  function withFile(raw: unknown = { issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }) {
     const s = stub()
     s.disk[USER] = JSON.stringify(raw)
     return s
@@ -322,11 +323,17 @@ describe('config set', () => {
     expect(await cli(['config', 'set', 'workflow.verify', 'bun test'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'claudeArgs', '["--model","m"]'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'stations.servers', 'null'], s.deps)).toBe(0)
-    expect(s.disk[USER]).toBe(JSON.stringify({ project: 'p', port: 4399, workflow: { verify: 'bun test' }, claudeArgs: ['--model', 'm'], stations: { servers: null } }, null, 2) + '\n')
+    expect(s.disk[USER]).toBe(JSON.stringify({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4399, workflow: { verify: 'bun test' }, claudeArgs: ['--model', 'm'], stations: { servers: null } }, null, 2) + '\n')
+  })
+
+  test('issues.project is set in place', async () => {
+    const s = withFile()
+    expect(await cli(['config', 'set', 'issues.project', 'Board'], s.deps)).toBe(0)
+    expect(JSON.parse(s.disk[USER]).issues).toEqual({ kind: 'github', project: 'Board' })
   })
 
   test('creates a station that was null', async () => {
-    const s = withFile({ project: 'p', stations: { servers: null } })
+    const s = withFile({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers: null } })
     expect(await cli(['config', 'set', 'stations.servers', '{"lockDir":"/l","down":"d"}'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'stations.servers.up', 'bin/up'], s.deps)).toBe(0)
     expect(JSON.parse(s.disk[USER]).stations.servers).toEqual({ lockDir: '/l', down: 'd', up: 'bin/up' })
@@ -338,7 +345,7 @@ describe('config set', () => {
     expect(s.err[0]).toContain('unknown key prot')
     expect(await cli(['config', 'set', 'port', 'nope'], s.deps)).toBe(1)
     expect(s.err[1]).toBe(`${USER}: port must be a port number`)
-    expect(s.disk[USER]).toBe('{"project":"p"}')
+    expect(s.disk[USER]).toBe('{"issues":{"kind":"github","project":"p"},"code":{"kind":"github"}}')
   })
 
   test('with no config, points at init', async () => {

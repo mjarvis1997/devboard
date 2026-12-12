@@ -250,15 +250,15 @@ async function githubRequired(c: Config, d: DoctorDeps, optional: Line[]): Promi
     : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', `gh api --method PATCH repos/${nwo} -F delete_branch_on_merge=true (a repo admin)`))
 
   const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', repo.owner.login, '--format', 'json', '--limit', '100'])).stdout)
-  const project = projects?.projects.find((p) => p.title === c.project)
+  const project = projects?.projects.find((p) => p.title === c.issues.project)
   if (!project) {
-    out.push(fail('project board', `no project titled "${c.project}" visible to ${login}`, `create it under ${repo.owner.login}, give ${login} Write, then run /devboard:setup`))
+    out.push(fail('project board', `no project titled "${c.issues.project}" visible to ${login}`, `create it under ${repo.owner.login}, give ${login} Write, then run /devboard:setup`))
     return out
   }
   const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { viewerCanUpdate repositories(first: 50) { nodes { nameWithOwner } } field(name: "Status") { ... on ProjectV2SingleSelectField { options { id name color description } } } } } }'
   const node = json<{ data: { node: BoardNode } }>((await gh(['api', 'graphql', '-F', `id=${project.id}`, '-f', `query=${query}`])).stdout)?.data.node
   if (!node) return [...out, fail('project board', 'could not read the board', 'check the token has the project scope')]
-  out.push(node.viewerCanUpdate ? ok('project board', `"${c.project}" (#${project.number}), writable`) : fail('project board', 'not writable', `give ${login} Write on the board (Manage access)`))
+  out.push(node.viewerCanUpdate ? ok('project board', `"${c.issues.project}" (#${project.number}), writable`) : fail('project board', 'not writable', `give ${login} Write on the board (Manage access)`))
   out.push(node.field && !planStatusOptions(node.field.options).changes
     ? ok('board Status options')
     : fail('board Status options', 'missing or misnamed', 'run /devboard:setup (its board step renames them, keeping every item\'s Status)'))

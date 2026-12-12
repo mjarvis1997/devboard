@@ -28,6 +28,12 @@ describe('parseTracker', () => {
       expect(() => parseTracker(raw)).toThrow(message)
     }
   })
+
+  test("an action the tracker kind doesn't support is an error naming the moment and the kind", () => {
+    const raw = { 'plan-started': [{ comment: 'x' }, { move: { option: 'In Progress' } }] }
+    expect(() => parseTracker(raw, 'devboard.json', 'test', ['comment'])).toThrow('devboard.json: tracker.plan-started[1]: move is not supported by the test tracker')
+    expect(parseTracker({ filed: [{ comment: 'x' }] }, 'devboard.json', 'test', ['comment'])).toEqual({ filed: [{ comment: 'x' }] })
+  })
 })
 
 describe('runMoment', () => {

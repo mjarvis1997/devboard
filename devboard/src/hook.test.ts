@@ -24,14 +24,14 @@ async function hook(cwd: string, env: Record<string, string> = {}) {
 
 describe('devboard-hook', () => {
   test("without DEVBOARD_PORT it posts to the repo's devboard.json port, not appPort", async () => {
-    const dir = repo({ project: 'p', port: board.port, stations: { servers: { lockDir: '/l', down: 'd', appPort: 1 } } })
+    const dir = repo({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: board.port, stations: { servers: { lockDir: '/l', down: 'd', appPort: 1 } } })
     seen.length = 0
     expect(await hook(dir)).toEqual({ code: 0, stdout: '' })
     expect(seen).toEqual(['/hooks/Stop'])
   })
 
   test('DEVBOARD_PORT wins; nothing listening is still silent and exit 0', async () => {
-    const dir = repo({ project: 'p', port: 1 })
+    const dir = repo({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 1 })
     seen.length = 0
     expect(await hook(dir, { DEVBOARD_PORT: String(board.port) })).toEqual({ code: 0, stdout: '' })
     expect(seen).toEqual(['/hooks/Stop'])

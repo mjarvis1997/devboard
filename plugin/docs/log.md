@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Tracker and code host declared**: `devboard.json` needs `issues` (`kind`, and for GitHub the board's title as `project`) and `code` (`kind`) instead of a top-level `project`; `/devboard:setup` sets `issues.project`, in [repo-setup](/repo-setup.md#2-install-devboard).
 * **Setup suggests the GitHub settings**: `/devboard:setup` no longer asks about or applies the rulesets or delete-branch-on-merge, and `setup/repo.md` is gone; its report ends with one line recommending them and the commands a repo admin runs (the bot-branches template filled in with the branch prefix), left out when `devboard doctor` shows all three ✓, in [repo-setup](/repo-setup.md#5-github-repo-settings).
 * **Doctor and the docs bundle**: `devboard doctor` shows the OKF bundle as an Optional line and no longer fails without one, in [Open Knowledge Format](/okf.md).
 * **Setup by config location**: with a per-user config, `/devboard:setup` writes nothing into the checkout and makes no commit: commit areas and verify commands go inline in `workflow.commitAreas` and `workflow.verify`, there is no docs bundle, workflow page, or testing skill, and the cleanups are listed in the report instead of applied. For every config, setup no longer writes `CLAUDE.md` sections or edits the Vite config; the report states the tailnet requirement, in [repo-setup](/repo-setup.md#what-setup-writes-by-config-location) and [Docs as an OKF bundle](/repo-setup.md#6-docs-as-an-okf-bundle).

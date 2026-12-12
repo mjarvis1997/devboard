@@ -1,5 +1,6 @@
 {
-  "project": "devboard",
+  "issues": { "kind": "github", "project": "devboard" },
+  "code": { "kind": "github" },
   "sessionPrefix": "fy",
   "port": 4302,
   "claudeArgs": ["--model", "claude-opus-5-5"],
