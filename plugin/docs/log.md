@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-12
+* **No back-compat paths for old setups**: the skills read repo settings only from `devboard config workflow`, and a config with no `workflow` has every key unset; **Verify**, when unset, means asking the user once. `/devboard:setup` no longer migrates a `CLAUDE.md` `## Ticket workflow` section, the pre-profiles `.env.claude`/`envFile`/`secrets`/`bot`, or the old `factory` names, in [repo-setup](/repo-setup.md#3-the-workflow-settings).
+
 ## 2026-12-11
 * **Skills through devboard (work, no-plan, serve)**: `/devboard:work`, `/no-plan`, and `/serve` find, open, ready, edit, and comment on PRs, read review feedback in one `devboard pr feedback`, and reply inline with `devboard pr …` instead of `gh`; a write the code host can't do (exit 3) is handed to the user. [workflow](/workflow.md#launching) says a plain `claude` session acts through devboard.
 * **Skills through devboard (issue, refine, p)**: `/devboard:issue`, `/refine`, and `/p` read, claim, file, edit, and close issues with `devboard issue …`, check sessions with `devboard auth`, and find work PRs with `devboard pr find`, instead of `gh`; a write the tracker can't do (exit 3) is handed to the user to apply by hand.

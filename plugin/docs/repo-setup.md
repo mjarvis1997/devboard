@@ -10,8 +10,6 @@ tags: [setup, repo]
 
 What a repo needs so the `devboard` plugin's skills can run the [ticket workflow](./workflow.md) in it. The skills hold the workflow; everything particular to one repo (how to test it, how to run it) comes from the repo itself, through the files below.
 
-A repo set up before the plugin was renamed names skills that no longer exist in its `CLAUDE.md` and docs: run `/devboard:setup` there once after upgrading, and it offers to rewrite them.
-
 Run `/devboard:setup` at the repo's root to have Claude prepare the project board and the files below, grounded in the repo's own commands. It shows the diff before committing and lists the manual steps left, with `devboard doctor`'s report, ending with the [GitHub settings](#5-github-repo-settings) for an admin to apply. It is safe to run again, for example once the board exists. A new project can start from the [web-db-factory](#7-starting-fresh) template, which has all of this already.
 
 ## 1. The plugin comes with devboard
@@ -48,9 +46,9 @@ The app's own ports, its compose project, and its lock dir must be unique per re
 
 ### What setup writes, by config location
 
-Where the config lives also decides what setup writes into the checkout. With a **committed** config, setup writes the workflow files into the repo and commits them: `dev-stack.sh` and `worktree-setup.sh` go under `bin/dev/`, `.claude/worktrees/` goes in `.gitignore`, the OKF bundle and workflow pages go in `docs/` ([section 6](#6-docs-as-an-okf-bundle)), and the commit areas and verify commands go on a docs page and a testing skill that the `workflow` keys point at. It also applies the cleanups: old plugin entries in `.claude/settings.json`, renames of the plugin's old name, and the old-setup files.
+Where the config lives also decides what setup writes into the checkout. With a **committed** config, setup writes the workflow files into the repo and commits them: `dev-stack.sh` and `worktree-setup.sh` go under `bin/dev/`, `.claude/worktrees/` goes in `.gitignore`, the OKF bundle and workflow pages go in `docs/` ([section 6](#6-docs-as-an-okf-bundle)), and the commit areas and verify commands go on a docs page and a testing skill that the `workflow` keys point at. It also applies the cleanup of old plugin entries in `.claude/settings.json`.
 
-With a **per-user** config, setup writes nothing into the checkout and makes no commit, so a shared repo's team never sees a file they didn't ask for. The commit areas and verify commands go inline in `workflow.commitAreas` and `workflow.verify`, there is no docs bundle or workflow page, and the cleanups, an old `## Ticket workflow` section, and old launcher scripts are listed in the report as found but not changed. Setup shows `devboard config` for approval instead of a diff.
+With a **per-user** config, setup writes nothing into the checkout and makes no commit, so a shared repo's team never sees a file they didn't ask for. The commit areas and verify commands go inline in `workflow.commitAreas` and `workflow.verify`, there is no docs bundle or workflow page, and the cleanups and old launcher scripts are listed in the report as found but not changed. Setup shows `devboard config` for approval instead of a diff.
 
 For a per-user config, the scripts go in a `bin/` folder next to the per-user `devboard.json`, and the ignore goes in `.git/info/exclude`. The config names a per-user script by its absolute path, as in `"up": "/Users/me/.devboard/repos/acme/app/bin/dev-stack.sh up"`. That file is per-machine anyway, and an absolute path runs unchanged under `sh -c`, from a serve worktree, and in a worktree session, which refuses `$(…)` and variables ([workflow.md](./workflow.md#limits)). `devboard doctor` finds scripts in either place. A repo set up with `bin/dev/` scripts and a per-user config keeps working.
 
@@ -58,14 +56,14 @@ With the standard tracker mapping the board needs its Status names ([Project boa
 
 ## 3. The workflow settings
 
-The skills read repo specifics from the `workflow` object in the repo's [`devboard.json`](#2-install-devboard). They run `devboard config workflow` once and use its keys. When that exits 1, because the config has no `workflow` object or has `"workflow": null` (or there is no config), they read the older format instead: a `## Ticket workflow` section of the repo's `CLAUDE.md`, one bullet per key, named in the table's first column. A repo set up that way keeps working unchanged.
+The skills read repo specifics from the `workflow` object in the repo's [`devboard.json`](#2-install-devboard). They run `devboard config workflow` once and use its keys. A config with no `workflow` object, or `"workflow": null`, has every key unset.
 
 Every key is a string and optional: `""` or a missing key means not set, and the table says what the skills do then. The skills name the keys in bold (**Verify**, **Worktree setup**…), as the table's first column does.
 
-| Key (in `CLAUDE.md`) | `workflow` key | What it holds | When missing |
+| Key | `workflow` key | What it holds | When missing |
 | --- | --- | --- | --- |
 | **Worktree setup** | `worktreeSetup` | Commands to run at a fresh worktree's root before working in it: installing dependencies, copying gitignored env files, starting a database the tests need. Usually `worktree-setup.sh`, from the plugin's [`templates/worktree-setup.sh`](../templates/worktree-setup.sh), named as `bin/dev/worktree-setup.sh` or by absolute path depending on [the config's location](#what-setup-writes-by-config-location). Keep them plain commands or a repo script: a worktree session refuses git inside `$(…)`, variables, or heredocs ([workflow.md](./workflow.md#limits)), so finding the main checkout (`git rev-parse --git-common-dir`) belongs in the script. | Nothing is run. |
-| **Verify** | `verify` | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills follow whatever else `CLAUDE.md` says about testing, and ask once if it says nothing. |
+| **Verify** | `verify` | How to check a change: the commands per area, or a local skill to follow, and any rule such as a lock around a shared test database. | The skills ask the user once how to check the change. |
 | **Commit areas** | `commitAreas` | The `<area>` list for commit subjects and how to derive it from the staged paths. | Subjects drop the area: `#<issue>: <blurb>`. |
 | **Commit format** | `commitFormat` | The rule for a commit subject, in words. | The [Commit messages](./workflow.md#commit-messages) convention, which is also the default `devboard init` writes. |
 | **Try it** | `tryIt` | The commands for running a branch on the laptop, shown in the work PR's final comment. | The **Try it** section names only `/devboard:serve`. |
@@ -92,19 +90,9 @@ An example `workflow` object:
 }
 ```
 
-The same settings in the older `CLAUDE.md` format, which the skills still read when the config has no `workflow`:
-
-```markdown
-## Ticket workflow
-
-- **Worktree setup**: `bin/dev/worktree-setup.sh`; it fails when the main checkout has no `.env`, so stop and report then.
-- **Verify**: `bun run test` and `bun run typecheck` in the package the change touches.
-- **Commit areas**: [Commit messages](./docs/dev/claude-ticket-workflow.md#commit-messages).
-```
-
 ## 4. Give your sessions an account
 
-Which GitHub account sessions run as is each developer's choice, kept in their devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) and nowhere in the repo: `devboard.json` has no key for it, and `CLAUDE.md` names no bot. `_rc` and `devboard start` refuse to start without a profile. A machine account keeps Claude's GitHub access separate from yours and lets `main` protection apply to it. A human does these steps, once per developer, not per repo; `/devboard:setup` checks the access.
+Which GitHub account sessions run as is each developer's choice, kept in their devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles) and nowhere in the repo: `devboard.json` has no key for it. `_rc` and `devboard start` refuse to start without a profile. A machine account keeps Claude's GitHub access separate from yours and lets `main` protection apply to it. A human does these steps, once per developer, not per repo; `/devboard:setup` checks the access.
 
 1. Create a GitHub account for your sessions. Its email can be a `+` alias of yours.
 2. Invite it to the repo as a collaborator with **Write**. `_rc` accepts the invite the next time it starts there.
@@ -114,8 +102,6 @@ Which GitHub account sessions run as is each developer's choice, kept in their d
 6. Describe what the account needs in this repo in `docs/dev/claude-github.md` ([`templates/docs/dev/claude-github.md`](../templates/docs/dev/claude-github.md)).
 
 Check it with `devboard doctor`, run inside `_rc`.
-
-A repo set up before profiles has a `.env.claude` and `envFile`, `secrets`, and `bot` in `devboard.json`, which devboard now rejects. Move the `.env.claude` to your profile's env file as it is, and remove the three keys and the **Bot** line from `CLAUDE.md`.
 
 ## 5. GitHub repo settings
 
@@ -129,7 +115,7 @@ A repo admin applies the rulesets and delete-branch-on-merge; `/devboard:setup` 
 
 ## 6. Docs as an OKF bundle
 
-With a committed config, `/devboard:setup` keeps `docs/` as an [OKF](./okf.md) bundle checked by `test/docs.test.ts`, points the README and `CLAUDE.md` at `docs/index.md`, and proposes the migration for existing docs. With a per-user config the bundle is optional, and setup doesn't add one. Either way, the `work` and `no-plan` skills follow the bundle's rules (frontmatter on every page, new pages listed in their folder's `index.md`, a dated bullet at the top of `docs/log.md`) whenever `docs/index.md` declares `okf_version`, so `CLAUDE.md` needs no section for them.
+With a committed config, `/devboard:setup` keeps `docs/` as an [OKF](./okf.md) bundle checked by `test/docs.test.ts`, points the README at `docs/index.md`, and proposes the migration for existing docs. With a per-user config the bundle is optional, and setup doesn't add one. Either way, the `work` and `no-plan` skills follow the bundle's rules (frontmatter on every page, new pages listed in their folder's `index.md`, a dated bullet at the top of `docs/log.md`) whenever `docs/index.md` declares `okf_version`, so `CLAUDE.md` needs no section for them.
 
 ## 7. Starting fresh
 
