@@ -1,23 +1,25 @@
-// The workflow skills reach issues and PRs only through devboard issue/pr (docs/devboard.md#issue-and-pr-commands), so no gh command or $GITHUB_USERNAME in them.
+// The skills and repo-setup.md reach issues, PRs, and the board only through devboard (docs/devboard.md#issue-and-pr-commands), so no gh command or $GITHUB_USERNAME in them; only setup and repo-setup.md name GITHUB_USERNAME, telling each dev to export it.
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PLUGIN = new URL('../../plugin', import.meta.url).pathname
-// setup and repo-setup.md set up gh itself, so they are left out.
-const SKILLS = ['issue', 'refine', 'p', 'work', 'no-plan', 'serve']
+const SKILLS = ['issue', 'refine', 'p', 'work', 'no-plan', 'serve', 'setup']
 const GH = /(^|[\s`(])gh (issue|pr|api|label|auth|repo|project)\b/
 
+const SETS_UP_ENV = ['skills/setup/', 'docs/repo-setup.md']
+
 function ghLines(file: string, text: string): string[] {
-  return text.split('\n').flatMap((line, i) => (GH.test(line) || line.includes('GITHUB_USERNAME') ? [`${file}:${i + 1}: ${line.trim()}`] : []))
+  const env = !SETS_UP_ENV.some((p) => file.startsWith(p))
+  return text.split('\n').flatMap((line, i) => (GH.test(line) || (env && line.includes('GITHUB_USERNAME')) ? [`${file}:${i + 1}: ${line.trim()}`] : []))
 }
 
 function files(): string[] {
   const skills = SKILLS.flatMap((s) => [...new Bun.Glob('**/*.md').scanSync(join(PLUGIN, 'skills', s))].map((f) => join('skills', s, f)))
-  return [...skills, 'docs/workflow.md']
+  return [...skills, 'docs/workflow.md', 'docs/repo-setup.md']
 }
 
-test('the workflow skills use no gh command', () => {
+test('the skills and repo-setup.md use no gh command', () => {
   const list = files()
   expect(list.length).toBeGreaterThan(SKILLS.length)
   expect(list.flatMap((f) => ghLines(f, readFileSync(join(PLUGIN, f), 'utf8')))).toEqual([])
