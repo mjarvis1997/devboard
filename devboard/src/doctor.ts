@@ -61,10 +61,14 @@ function tools(d: DoctorDeps): Line[] {
   return wanted.map(([cmd, fix]) => (d.has(cmd) ? ok(`${cmd} on PATH`) : fail(`${cmd} on PATH`, 'not found', fix)))
 }
 
-// The runner's own checks (Claude Code: on PATH and logged in), then the claim's login.
+// Each runner type the profile uses runs its own checks (Claude Code: on PATH and logged in), then the claim's login.
 async function laptop(d: DoctorDeps): Promise<Line[]> {
+  const profile = 'profile' in d.profile ? d.profile.profile : null
+  const types = profile ? [...new Set(Object.values(profile.runners).map((r) => r.type))] : ['claude']
+  const runners: Line[] = []
+  for (const type of types) runners.push(...(await runnerFor(type).doctor({ has: d.has, run: d.run })))
   return [
-    ...(await runnerFor('claude').doctor({ has: d.has, run: d.run })),
+    ...runners,
     d.env.GITHUB_USERNAME ? ok('GITHUB_USERNAME', d.env.GITHUB_USERNAME) : fail('GITHUB_USERNAME', 'unset', 'export GITHUB_USERNAME=<your GitHub login> in ~/.zshrc (the devboard claim)'),
   ]
 }
@@ -144,9 +148,9 @@ export function notStated(raw: Record<string, unknown>): string[] {
   const out: string[] = []
   for (const key of configKeys()) {
     const [top, sub, leaf] = key.split('.')
-    // A station that is off has no keys to state, tracker moments are opt-in, and an absent workflow is listed once.
+    // A station that is off has no keys to state, tracker moments and runner types are opt-in, and an absent workflow is listed once.
     if (top === 'stations' && leaf && stations[sub] == null) continue
-    if (top === 'tracker' && sub) continue
+    if ((top === 'tracker' || top === 'runnerArgs') && sub) continue
     if (top === 'workflow' && raw.workflow == null) {
       if (!sub) out.push('workflow')
       continue

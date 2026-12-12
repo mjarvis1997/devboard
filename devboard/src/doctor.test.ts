@@ -30,7 +30,7 @@ const GH: Record<string, string> = {
   'api graphql': JSON.stringify({ data: { node: { viewerCanUpdate: true, repositories: { nodes: [{ nameWithOwner: 'o/r' }] }, field: { options: OPTIONS } } } }),
 }
 
-const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
+const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
 
 function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown>; committed?: boolean; ignored?: boolean } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }
@@ -190,7 +190,7 @@ describe('doctor', () => {
     expect(notStated(noWorkflow)).toEqual(['workflow'])
     expect(notStated({ ...noWorkflow, workflow: null })).toEqual(['workflow'])
     expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
-    expect(notStated({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow'])
+    expect(notStated({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'runnerArgs', 'port', 'stations.testDb', 'tracker', 'workflow'])
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 

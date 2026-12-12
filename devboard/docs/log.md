@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-12
+* **Profile runners**: a profile declares `runners` (name → `{ type, args }`), a `defaultRunner`, and a `stages` map (plan, work, serve, refine → a runner name); board launches use the stage's runner, `rc` the default, and a bare profile gets one `claude` runner. `devboard.json`'s `claudeArgs` becomes `runnerArgs`, keyed by runner type. **Release note**: a `claudeArgs` in `devboard.json` or a profile is now an error that prints its replacement, in [Profiles](/devboard.md#profiles) and [Configuration](/devboard.md#configuration).
 * **Runners**: the agent harness is reached through a runner seam (`src/runners.ts`, Claude Code in `src/runners/claude.ts`): it builds the board's and `rc`'s commands, the skill prompt, and the plugin flag, maps hook events to session states, finds the Join link, and runs doctor's Claude Code checks. The launcher takes `DEVBOARD_CMD`, `DEVBOARD_PROMPT`, `DEVBOARD_READY`, and `DEVBOARD_RUNNER` in place of `DEVBOARD_CLAUDE_ARGS`; behaviour is unchanged, in [Runners](/devboard.md#runners) and [Launching sessions](/devboard.md#launching-sessions).
 * **Workflow settings**: `workflow` always resolves, with every key at its default when the file has none, so `devboard config workflow` always prints it and doctor lists an absent one as plain `workflow`; `envFile`, `secrets`, and `bot` in `devboard.json` are now ordinary unknown keys, in [devboard](/devboard.md#configuration).
 

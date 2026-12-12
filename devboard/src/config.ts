@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { githubRepo } from './github/access'
 import { devboardHome } from './home'
-import { KINDS, type CodeConfig, type IssuesConfig } from './kinds'
+import { KINDS, RUNNER_TYPES, type CodeConfig, type IssuesConfig } from './kinds'
 import { MOMENTS, parseTracker, type Moments } from './tracker'
 
 export interface TestDbStation {
@@ -39,7 +39,8 @@ export interface Config {
   sessionPrefix: string
   // Work branches are <branchPrefix><n>-<slug>; the board finds work PRs by it.
   branchPrefix: string
-  claudeArgs: string[]
+  // Runner type → args passed to every runner of that type, before the profile runner's own.
+  runnerArgs: Record<string, string[]>
   // The dashboard's port; DEVBOARD_PORT overrides it. Unique per repo, so two boards can run side by side.
   port: number
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
@@ -66,7 +67,8 @@ export function configKeys(): string[] {
     'code.kind',
     'sessionPrefix',
     'branchPrefix',
-    'claudeArgs',
+    'runnerArgs',
+    ...RUNNER_TYPES.map((t) => `runnerArgs.${t}`),
     'port',
     'stations',
     'stations.testDb',
@@ -142,7 +144,10 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   if ('project' in raw) {
     throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
   }
-  only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
+  if ('claudeArgs' in raw) {
+    throw new ConfigError(`${label}: claudeArgs is no longer read: replace it with "runnerArgs": { "claude": ${JSON.stringify(raw.claudeArgs)} } (docs/devboard.md#configuration)`)
+  }
+  only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'runnerArgs', 'port', 'stations', 'tracker', 'workflow'], label)
   const issues = parseIssues(raw.issues, label)
   const code = parseCode(raw.code, label)
   const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
@@ -151,9 +156,13 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   const branchPrefix = str(raw, 'branchPrefix', '', label, DEFAULT_BRANCH_PREFIX)!
   // Pasted unquoted into the skills' git and gh commands, and into a regex.
   if (!/^[A-Za-z0-9._][A-Za-z0-9._\/-]*$/.test(branchPrefix)) throw new ConfigError(`${label}: branchPrefix must be non-empty letters, digits, ., _, -, and /`)
-  const claudeArgs = raw.claudeArgs ?? []
-  if (!Array.isArray(claudeArgs) || !claudeArgs.every((a) => typeof a === 'string')) {
-    throw new ConfigError(`${label}: claudeArgs must be an array of strings`)
+  const rawArgs = raw.runnerArgs ?? {}
+  if (!isObj(rawArgs)) throw new ConfigError(`${label}: runnerArgs must be an object of runner type → args`)
+  only(rawArgs, 'runnerArgs.', RUNNER_TYPES, label)
+  const runnerArgs: Record<string, string[]> = {}
+  for (const [type, args] of Object.entries(rawArgs)) {
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) throw new ConfigError(`${label}: runnerArgs.${type} must be an array of strings`)
+    runnerArgs[type] = [...args]
   }
   const port = raw.port ?? DEFAULT_PORT
   if (!isPort(port)) throw new ConfigError(`${label}: port must be a port number`)
@@ -200,7 +209,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
   }
   const workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
 
-  return Object.freeze({ issues, code, sessionPrefix, branchPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
+  return Object.freeze({ issues, code, sessionPrefix, branchPrefix, runnerArgs: Object.freeze(runnerArgs), port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
@@ -279,7 +288,7 @@ export function defaultConfig(project: string): Obj {
     code: { kind: 'github' },
     sessionPrefix: 'dev',
     branchPrefix: DEFAULT_BRANCH_PREFIX,
-    claudeArgs: [],
+    runnerArgs: {},
     port: DEFAULT_PORT,
     stations: { testDb: null, servers: null },
     tracker: {},

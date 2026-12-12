@@ -13,19 +13,19 @@ const servers = { lockDir: FIXTURES, up: 'bin/up --app', down: 'bin/down', appPo
 describe('serverCommand', () => {
   const server = expect.stringMatching(/src\/server\.ts$/)
   test('op secrets run the server under op run, and caffeinate when present', () => {
-    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, claudeArgs: [] }
+    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
     expect(serverCommand(p, () => true)).toEqual(['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'bun', 'run', server])
   })
   test('no secrets manager: Bun loads the env file, if any', () => {
-    expect(serverCommand({ name: 'me', envFile: '/h/.env', secrets: 'none', claudeArgs: [] }, () => false)).toEqual(['bun', '--env-file=/h/.env', 'run', server])
-    expect(serverCommand({ name: 'me', envFile: null, secrets: 'none', claudeArgs: [] }, () => false)).toEqual(['bun', 'run', server])
+    expect(serverCommand({ name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, () => false)).toEqual(['bun', '--env-file=/h/.env', 'run', server])
+    expect(serverCommand({ name: 'me', envFile: null, secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, () => false)).toEqual(['bun', 'run', server])
   })
 })
 
 describe('configValue', () => {
   test('dotted keys; unknown is undefined', () => {
-    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, claudeArgs: ['--model', 'm'], stations: { servers: { lockDir: '/l', up: 'u', down: 'd' } } })
-    expect(configValue(c, 'claudeArgs')).toEqual(['--model', 'm'])
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { claude: ['--model', 'm'] }, stations: { servers: { lockDir: '/l', up: 'u', down: 'd' } } })
+    expect(configValue(c, 'runnerArgs.claude')).toEqual(['--model', 'm'])
     expect(configValue(c, 'stations.servers.up')).toBe('u')
     expect(configValue(c, 'stations.testDb')).toBeNull()
     expect(configValue(c, 'stations.nope')).toBeUndefined()
@@ -249,7 +249,7 @@ describe('cli helpers', () => {
     const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['config'], s.deps)).toBe(0)
     expect(s.out[0]).toBe('file=/r/devboard.json')
-    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', runnerArgs: {}, port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
   })
 
   test('config workflow prints the defaults when the file has no workflow', async () => {
@@ -343,9 +343,9 @@ describe('config set', () => {
     const s = withFile()
     expect(await cli(['config', 'set', 'port', '4399'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'workflow.verify', 'bun test'], s.deps)).toBe(0)
-    expect(await cli(['config', 'set', 'claudeArgs', '["--model","m"]'], s.deps)).toBe(0)
+    expect(await cli(['config', 'set', 'runnerArgs.claude', '["--model","m"]'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'stations.servers', 'null'], s.deps)).toBe(0)
-    expect(s.disk[USER]).toBe(JSON.stringify({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4399, workflow: { verify: 'bun test' }, claudeArgs: ['--model', 'm'], stations: { servers: null } }, null, 2) + '\n')
+    expect(s.disk[USER]).toBe(JSON.stringify({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4399, workflow: { verify: 'bun test' }, runnerArgs: { claude: ['--model', 'm'] }, stations: { servers: null } }, null, 2) + '\n')
   })
 
   test('issues.project is set in place', async () => {
