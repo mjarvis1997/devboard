@@ -1,7 +1,7 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
-import { planStatusOptions, type BoardOption } from './board'
 import { configKeys, dashboardPort, type Config } from './config'
+import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
@@ -33,6 +33,8 @@ export interface DoctorDeps {
   pluginDir: string | null
   // The config file devboard read, its JSON as written, and whether it is the committed one.
   configFile: { path: string; raw: Record<string, unknown>; committed: boolean }
+  // The config's tracker and code host, whose own checks doctor prints.
+  hosts: (c: Config) => { issues: IssueTracker; code: CodeHost }
 }
 
 const ok = (name: string, detail?: string): Line => ({ name, status: 'ok', detail })
@@ -202,75 +204,25 @@ function worktreeSetupScript(c: Config, d: DoctorDeps): Line[] {
   return [d.read(file) !== null ? ok(`worktree setup: ${file}`) : fail(`worktree setup: ${file}`, 'missing', 'write it from the plugin template (templates/worktree-setup.sh)')]
 }
 
-interface BoardNode {
-  viewerCanUpdate: boolean
-  repositories: { nodes: { nameWithOwner: string }[] }
-  field: { options: BoardOption[] } | null
-}
-
-// Everything that needs gh as the profile's account. Skipped as a group when gh isn't authenticated here.
-async function github(c: Config, d: DoctorDeps): Promise<{ required: Line[]; optional: Line[] }> {
-  const optional: Line[] = []
-  const required = await githubRequired(c, d, optional)
-  return { required, optional }
-}
-
-// The required GitHub lines; the repo settings go onto `optional` as it reads them.
-async function githubRequired(c: Config, d: DoctorDeps, optional: Line[]): Promise<Line[]> {
-  const gh = (args: string[]) => d.run(['gh', ...args])
-  const who = await gh(['api', 'user', '-q', '.login'])
-  if (who.code !== 0) {
-    if (d.env.GH_TOKEN) return [fail('gh identity', 'GitHub rejected GH_TOKEN', 'the token is expired or revoked: make a new one and save it where the env file points')]
-    const p = 'profile' in d.profile ? d.profile.profile : null
-    const how = p?.envFile && p.secrets === 'op' ? `run inside _rc, or: op run --env-file=${p.envFile} -- devboard doctor` : 'run inside _rc'
-    return [skip('GitHub checks', `gh is not authenticated here; ${how}`)]
+// The code host's checks, then the tracker's, which run only once the code host found the account and repo.
+async function hostLines(c: Config, d: DoctorDeps): Promise<{ required: Line[]; optional: Line[] }> {
+  const p = 'profile' in d.profile ? d.profile.profile : null
+  const ctx: DoctorContext = {
+    env: d.env,
+    run: d.run,
+    branchPrefix: c.branchPrefix,
+    committer: (login) => committer(d, login),
+    notAuthenticated: p?.envFile && p.secrets === 'op' ? `run inside _rc, or: op run --env-file=${p.envFile} -- devboard doctor` : 'run inside _rc',
   }
-  const login = who.stdout.trim()
-  const out: Line[] = [ok('gh identity', login), ...committer(d, login)]
-
-  const repo = json<{ owner: { login: string }; name: string; viewerPermission: string; deleteBranchOnMerge?: boolean }>((await gh(['repo', 'view', '--json', 'owner,name,viewerPermission,deleteBranchOnMerge'])).stdout)
-  if (!repo) return [...out, fail('repo access', 'gh repo view failed', `invite ${login} as a collaborator with Write, and accept the invite as ${login}`)]
-  const nwo = `${repo.owner.login}/${repo.name}`
-  out.push(['WRITE', 'MAINTAIN', 'ADMIN'].includes(repo.viewerPermission)
-    ? ok('repo access', `${repo.viewerPermission} on ${nwo}`)
-    : fail('repo access', `${repo.viewerPermission} on ${nwo}`, `give ${login} Write on the repo`))
-
-  const rules = json<{ type: string; parameters?: { required_approving_review_count?: number } }[]>((await gh(['api', `repos/${nwo}/rules/branches/main`])).stdout) ?? []
-  const review = rules.find((r) => r.type === 'pull_request')
-  optional.push((review?.parameters?.required_approving_review_count ?? 0) >= 1
-    ? ok('main ruleset', 'PR with an approving review required')
-    : info('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (repo-setup.md#5-github-repo-settings)'))
-  // A branch name outside the prefix: the bot-branches ruleset blocks creating or updating it.
-  const probe = json<{ type: string }[]>((await gh(['api', `repos/${nwo}/rules/branches/devboard-doctor-probe`])).stdout) ?? []
-  optional.push(probe.some((r) => r.type === 'creation' || r.type === 'update')
-    ? ok('bot-branches ruleset', `only ${c.branchPrefix}* branches writable`)
-    : info('bot-branches ruleset', `branches outside ${c.branchPrefix}* are writable`, 'a repo admin applies templates/ruleset-bot-branches.json with the branch prefix (repo-setup.md#5-github-repo-settings)'))
-  optional.push(repo.deleteBranchOnMerge
-    ? ok('delete branch on merge')
-    : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', `gh api --method PATCH repos/${nwo} -F delete_branch_on_merge=true (a repo admin)`))
-
-  const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', repo.owner.login, '--format', 'json', '--limit', '100'])).stdout)
-  const project = projects?.projects.find((p) => p.title === c.issues.project)
-  if (!project) {
-    out.push(fail('project board', `no project titled "${c.issues.project}" visible to ${login}`, `create it under ${repo.owner.login}, give ${login} Write, then run /devboard:setup`))
-    return out
-  }
-  const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { viewerCanUpdate repositories(first: 50) { nodes { nameWithOwner } } field(name: "Status") { ... on ProjectV2SingleSelectField { options { id name color description } } } } } }'
-  const node = json<{ data: { node: BoardNode } }>((await gh(['api', 'graphql', '-F', `id=${project.id}`, '-f', `query=${query}`])).stdout)?.data.node
-  if (!node) return [...out, fail('project board', 'could not read the board', 'check the token has the project scope')]
-  out.push(node.viewerCanUpdate ? ok('project board', `"${c.issues.project}" (#${project.number}), writable`) : fail('project board', 'not writable', `give ${login} Write on the board (Manage access)`))
-  out.push(node.field && !planStatusOptions(node.field.options).changes
-    ? ok('board Status options')
-    : fail('board Status options', 'missing or misnamed', 'run /devboard:setup (its board step renames them, keeping every item\'s Status)'))
-  out.push(node.repositories.nodes.some((r) => r.nameWithOwner === nwo)
-    ? ok('board linked to repo')
-    : fail('board linked to repo', `${nwo} not linked`, `gh project link ${project.number} --owner ${repo.owner.login} --repo ${nwo}`))
-  return out
+  const hosts = d.hosts(c)
+  const code = await hosts.code.doctor(ctx)
+  const tracker = code.account && hosts.issues.doctor ? await hosts.issues.doctor(ctx, code.account) : []
+  return { required: [...code.required, ...tracker], optional: code.optional }
 }
 
 // Required results first, then optional. A configured server script that is missing still fails.
 export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
-  const gh = await github(c, d)
+  const gh = await hostLines(c, d)
   const required: Line[] = [
     ...tools(d),
     ...(await laptop(d)),

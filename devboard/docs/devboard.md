@@ -47,6 +47,10 @@ A merge that touches `devboard/package.json` without a new version does nothing,
 
 If a run fails, re-run it from the Actions tab: it skips a version that is already published and carries on to the tag. The Release is best-effort and never fails the run; if it is missing, create it with `gh release create v<version> --verify-tag --generate-notes`.
 
+### Upgrading
+
+- **0.28**: every `devboard.json` must declare its tracker and code host, and `project` moves into the tracker: replace `"project": "<board title>"` with `"issues": { "kind": "github", "project": "<board title>" }` and add `"code": { "kind": "github" }` ([Configuration](#configuration)). Until then devboard stops with an error that shows the change.
+
 ## Starting it
 
 Tailscale is optional. With it running, devboard also prints and links a tailnet URL for other devices; without it everything works on localhost.
@@ -139,7 +143,7 @@ GIT_COMMITTER_EMAIL=<id>+<login>@users.noreply.github.com
 
 #### Repo access
 
-Before a session starts, `rc` asks GitHub whether the profile's `GH_TOKEN` reaches the repo behind `origin` ([`src/github/access.ts`](../src/github/access.ts)), reading an `op://` token with `op read`. It prints nothing when it does. Otherwise:
+Before a session starts, `rc` asks the code host (GitHub) whether the profile's `GH_TOKEN` reaches the repo behind `origin` ([`src/github/access.ts`](../src/github/access.ts)), reading an `op://` token with `op read`. It prints nothing when it does. Otherwise:
 
 - a pending collaborator invitation for this repo is accepted, and `rc` says so. Only this repo's invitation is ever accepted;
 - with no invitation, `rc` prints the link to the repo's collaborator settings, where a repo admin invites the account in the browser. Run `rc` there again and it accepts;
@@ -183,7 +187,7 @@ Required:
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.claude/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
 - the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow (read from CLAUDE.md)`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
-- as the profile's account: the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, Write on the repo, and the board (found by title, writable, Status options, repo linked).
+- as the profile's account, from the [code host](#trackers-and-code-hosts): the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, and Write on the repo; then, from the tracker, the board (found by title, writable, Status options, repo linked).
 
 Optional:
 
@@ -196,7 +200,7 @@ Optional:
 
 A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([repo-setup.md](../../plugin/docs/repo-setup.md#what-setup-writes-by-config-location)).
 
-The GitHub checks need `gh` authenticated as the profile's account, so outside `_rc` they are skipped, as one Required line with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`), and the Optional GitHub lines are left out. doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
+The code host and tracker supply their own lines; for GitHub they need `gh` authenticated as the profile's account, so outside `_rc` they are skipped, as one Required line with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`), and the Optional GitHub lines are left out. doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
 `devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off, or no `workflow`), exits 1 with no output. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 

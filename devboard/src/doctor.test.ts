@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { defaultConfig, parseConfig } from './config'
 import { doctor, formatResults, notStated, type DoctorDeps } from './doctor'
+import { hostsFor } from './hosts'
 
 const ENV = `GH_TOKEN=op://v/i/token
 GIT_CONFIG_COUNT=3
@@ -46,6 +47,7 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
     configFile: { path: '/r/devboard.json', raw: over.raw ?? defaultConfig('Board'), committed: over.committed ?? true },
+    hosts: hostsFor,
     run: async (cmd) => {
       if (cmd[0] === 'git') return { code: over.ignored === false ? 1 : 0, stdout: '' }
       if (cmd[0] === 'claude') return { code: 0, stdout: '{ "loggedIn": true }' }
