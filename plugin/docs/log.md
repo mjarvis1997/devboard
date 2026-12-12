@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-12
+* **runnerArgs**: `/devboard:setup` offers a `runnerArgs.claude` model and effort pin in place of `claudeArgs`, which devboard no longer reads.
 * **No back-compat paths for old setups**: the skills read repo settings only from `devboard config workflow`, and a config with no `workflow` has every key unset; **Verify**, when unset, means asking the user once. `/devboard:setup` no longer migrates a `CLAUDE.md` `## Ticket workflow` section, the pre-profiles `.env.claude`/`envFile`/`secrets`/`bot`, or the old `factory` names, in [repo-setup](/repo-setup.md#3-the-workflow-settings).
 
 ## 2026-12-11
