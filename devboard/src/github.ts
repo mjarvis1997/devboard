@@ -2,6 +2,7 @@
 // the profile's GH_TOKEN (devboard start). See docs/devboard.md.
 import { config } from './config'
 import { runOk } from './exec'
+import type { IssueId } from './issueId'
 import type { Status } from './traces'
 import type { MergedPr } from './activity'
 import type { GhIssue, GhPull } from './stage'
@@ -84,20 +85,20 @@ export async function fetchMerged(since: string): Promise<MergedPr[]> {
 export type Gh = (args: string[]) => Promise<string>
 
 // The issue's Status on the configured project; null when it is not on the project or has none.
-export async function getStatus(issue: number, run: Gh = gh): Promise<string | null> {
-  const { projectItems } = JSON.parse(await run(['issue', 'view', String(issue), '--json', 'projectItems'])) as {
+export async function getStatus(issue: IssueId, run: Gh = gh): Promise<string | null> {
+  const { projectItems } = JSON.parse(await run(['issue', 'view', issue, '--json', 'projectItems'])) as {
     projectItems: { title: string; status?: { name?: string } | null }[]
   }
   return projectItems.find((p) => p.title === config().project)?.status?.name ?? null
 }
 
 // Set the issue's Status, adding it to the project first if it is not on it yet.
-export function setStatus(issue: number, status: Status, run: Gh = gh): Promise<void> {
+export function setStatus(issue: IssueId, status: Status, run: Gh = gh): Promise<void> {
   return setField(issue, 'Status', status, run)
 }
 
 // Set a single-select field of the configured project, adding the issue to the project first if it is not on it yet.
-export async function setField(issue: number, fieldName: string, optionName: string, run: Gh = gh): Promise<void> {
+export async function setField(issue: IssueId, fieldName: string, optionName: string, run: Gh = gh): Promise<void> {
   const project = config().project
   const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
   const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
@@ -109,16 +110,16 @@ export async function setField(issue: number, fieldName: string, optionName: str
   const field = fields.find((f) => f.name === fieldName)
   const option = field?.options?.find((o) => o.name === optionName)
   if (!field || !option) throw new Error(`no "${optionName}" option on the ${project} project's ${fieldName} field`)
-  const url = (await run(['issue', 'view', String(issue), '--json', 'url', '--jq', '.url'])).trim()
+  const url = (await run(['issue', 'view', issue, '--json', 'url', '--jq', '.url'])).trim()
   // Returns the existing item when the issue is already on the project.
   const item = JSON.parse(await run(['project', 'item-add', String(p.number), '--owner', owner, '--url', url, '--format', 'json'])) as { id: string }
   await run(['project', 'item-edit', '--id', item.id, '--project-id', p.id, '--field-id', field.id, '--single-select-option-id', option.id])
 }
 
-export async function commentIssue(issue: number, body: string, run: Gh = gh): Promise<void> {
-  await run(['issue', 'comment', String(issue), '--body', body])
+export async function commentIssue(issue: IssueId, body: string, run: Gh = gh): Promise<void> {
+  await run(['issue', 'comment', issue, '--body', body])
 }
 
-export async function assignIssue(issue: number, login: string, run: Gh = gh): Promise<void> {
-  await run(['issue', 'edit', String(issue), '--add-assignee', login])
+export async function assignIssue(issue: IssueId, login: string, run: Gh = gh): Promise<void> {
+  await run(['issue', 'edit', issue, '--add-assignee', login])
 }

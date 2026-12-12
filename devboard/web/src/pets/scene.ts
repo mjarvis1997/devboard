@@ -1,4 +1,5 @@
 // The /pets scene: the room model drawn as a lofi study room in three.js. What it shows: docs/devboard.md (Cat room).
+import { issueRef } from '../../../src/issueId'
 import * as THREE from 'three'
 import { isGeneric, type Cat, type Room, type StationCat } from '../../../src/pets'
 import type { Session } from '../../../src/types'
@@ -340,7 +341,7 @@ export class LofiRoom {
       }
       server.group.position.copy(SERVER_SLOTS[i])
       server.group.rotation.y = Math.PI / 2
-      server.set(s, `${s.verb ?? 'claude'}${s.issue !== null ? ` #${s.issue}` : ''}`)
+      server.set(s, `${s.verb ?? 'claude'}${s.issue !== null ? ` ${issueRef(s.issue)}` : ''}`)
     })
   }
 

@@ -1,4 +1,5 @@
 // Alerts for cats that gained a need: one meow per batch, and a browser notification per cat on localhost.
+import { issueRef } from '../../../src/issueId'
 import type { Cat, Need, Target } from '../../../src/pets'
 import { appLink } from '../appLink'
 import { meow } from './meow'
@@ -26,7 +27,7 @@ export function alertNeeds(cats: Cat[]): void {
   if (!canNotify() || Notification.permission !== 'granted') return
   for (const cat of cats) {
     if (!cat.need) continue
-    const n = new Notification(`${cat.look.name} #${cat.issue}`, {
+    const n = new Notification(`${cat.look.name} ${issueRef(cat.issue)}`, {
       body: [`${cat.look.name} ${NEED_WORDS[cat.need]}`, cat.title].filter(Boolean).join('\n'),
       tag: String(cat.issue),
     })

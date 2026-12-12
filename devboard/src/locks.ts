@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config, type Config } from './config'
+import { isIssueId } from './issueId'
 import { parseWorkBranch } from './traces'
 import type { LockEntry, Stations } from './types'
 
@@ -16,10 +17,10 @@ export function parseLockFile(text: string, prefix: string): LockEntry | null {
   if (!Number.isInteger(pid) || pid <= 0) return null
   // Fall back to a work branch under the configured prefix for runs that did not record issue= (no DEVBOARD_ISSUE, or
   // a ticket branch whose own lock scripts predate the field).
-  const issue = Number(fields.get('issue') || parseWorkBranch(fields.get('branch') ?? '', prefix)?.issue || NaN)
+  const issue = fields.get('issue') || parseWorkBranch(fields.get('branch') ?? '', prefix)?.issue
   return {
     pid,
-    issue: Number.isInteger(issue) ? issue : null,
+    issue: isIssueId(issue) ? issue : null,
     branch: fields.get('branch') || null,
     since: fields.get('since') || null,
     root: fields.get('root') || null,

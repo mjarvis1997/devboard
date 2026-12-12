@@ -5,6 +5,7 @@ import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { gh } from './github'
+import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
 import { sessionName, type Session } from './sessions'
@@ -25,39 +26,40 @@ export interface LaunchContext {
   // Whether devboard.json configures the servers station; serve needs it.
   canServe: boolean
   // The issue the dev servers are serving, from servers.lock.
-  servingIssue: number | null
+  servingIssue: IssueId | null
 }
 
 export type Check =
   | { ok: true }
   | { ok: false; reason: string; confirm?: boolean }
 
-export function checkLaunch(verb: Verb, issueNumber: number, ctx: LaunchContext, confirmed = false): Check {
-  const name = sessionName(verb, issueNumber)
+export function checkLaunch(verb: Verb, issueId: IssueId, ctx: LaunchContext, confirmed = false): Check {
+  const name = sessionName(verb, issueId)
+  const ref = issueRef(issueId)
   if (ctx.tmuxNames.includes(name)) return { ok: false, reason: `${name} is already running` }
   const issue = ctx.issue
-  if (!issue) return { ok: false, reason: `#${issueNumber} is not an open issue on the board` }
+  if (!issue) return { ok: false, reason: `${ref} is not an open issue on the board` }
 
   if (verb === 'serve') {
     if (!ctx.canServe) return { ok: false, reason: 'no dev-servers station in devboard.json, so there is nothing to serve on' }
     // Serving is last-one-wins, so replacing another issue's stack only needs a confirm.
-    if (ctx.servingIssue !== null && ctx.servingIssue !== issueNumber && !confirmed) {
-      return { ok: false, confirm: true, reason: `the dev servers are serving #${ctx.servingIssue}; serving #${issueNumber} replaces it` }
+    if (ctx.servingIssue !== null && ctx.servingIssue !== issueId && !confirmed) {
+      return { ok: false, confirm: true, reason: `the dev servers are serving ${issueRef(ctx.servingIssue)}; serving ${ref} replaces it` }
     }
     return { ok: true }
   }
 
   if (verb === 'refine' && issue.stage !== 'todo') {
-    return { ok: false, reason: `#${issueNumber} is past refining (${issue.stage})` }
+    return { ok: false, reason: `${ref} is past refining (${issue.stage})` }
   }
   if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so the claim cannot be made (start with devboard start)' }
   const others = issue.claimedBy.filter((l) => l !== ctx.login)
-  if (others.length) return { ok: false, reason: `#${issueNumber} is claimed by ${others.join(', ')}` }
-  const clash = planClash(verb, issueNumber, ctx.sessions)
-  if (clash) return { ok: false, reason: `${clash.name} is running on #${issueNumber}'s plan; stop it or let it finish first` }
+  if (others.length) return { ok: false, reason: `${ref} is claimed by ${others.join(', ')}` }
+  const clash = planClash(verb, issueId, ctx.sessions)
+  if (clash) return { ok: false, reason: `${clash.name} is running on ${ref}'s plan; stop it or let it finish first` }
   // An open work PR can be resumed or reworked from its review feedback alone.
   if (verb === 'work' && !issue.hasPlan && issue.workPr?.state !== 'OPEN') {
-    return { ok: false, reason: `no plan for #${issueNumber} on this machine; plan it here first` }
+    return { ok: false, reason: `no plan for ${ref} on this machine; plan it here first` }
   }
   return { ok: true }
 }
@@ -69,27 +71,27 @@ export async function tmuxSessions(): Promise<string[]> {
 }
 
 export async function claim(issue: PipelineIssue, login: string) {
-  if (!issue.claimedBy.includes(login)) await gh(['issue', 'edit', String(issue.number), '--add-assignee', login])
+  if (!issue.claimedBy.includes(login)) await gh(['issue', 'edit', issue.id, '--add-assignee', login])
 }
 
 // Assigning from Backlog: only an issue the board currently lists as unassigned and open, so a stale page can't take a claim.
-export function checkAssign(issueNumber: number, ctx: { login: string | null; backlog: BacklogIssue[] }): Check {
+export function checkAssign(issueId: IssueId, ctx: { login: string | null; backlog: BacklogIssue[] }): Check {
   if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so the issue cannot be assigned (start with devboard start)' }
-  if (!ctx.backlog.some((i) => i.number === issueNumber)) return { ok: false, reason: `#${issueNumber} is not an unassigned open issue` }
+  if (!ctx.backlog.some((i) => i.id === issueId)) return { ok: false, reason: `${issueRef(issueId)} is not an unassigned open issue` }
   return { ok: true }
 }
 
-export async function assign(issue: number, login: string) {
+export async function assign(issue: IssueId, login: string) {
   await gh(['issue', 'edit', String(issue), '--add-assignee', login])
 }
 
-export async function launch(verb: Verb, issue: number) {
-  const { code, stdout, stderr } = await run([LAUNCHER, verb, String(issue)], undefined, launcherEnv())
+export async function launch(verb: Verb, issue: IssueId) {
+  const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], undefined, launcherEnv())
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
 
-export async function stop(verb: Verb, issue: number) {
-  await runOk([LAUNCHER, 'stop', verb, String(issue)], launcherEnv())
+export async function stop(verb: Verb, issue: IssueId) {
+  await runOk([LAUNCHER, 'stop', verb, issue], launcherEnv())
 }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment. The Claude
@@ -118,7 +120,7 @@ export function serveWorktree(root: string | null): string | null {
 export async function stopServing(root: string | null) {
   const servers = config().stations.servers
   if (!servers) throw new Error('no dev-servers station in devboard.json')
-  const serveSession = new RegExp(`^${config().sessionPrefix}-serve-\\d+$`)
+  const serveSession = new RegExp(`^${config().sessionPrefix}-serve-(?:${ISSUE_ID_SOURCE})$`)
   for (const name of (await tmuxSessions()).filter((n) => serveSession.test(n))) {
     await run(['tmux', 'kill-session', '-t', `=${name}`])
   }

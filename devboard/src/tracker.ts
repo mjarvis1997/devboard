@@ -1,5 +1,6 @@
 // The tracker actions devboard.json maps to named workflow moments, run by `devboard track`. See docs/devboard.md#configuration.
 import { CONFIG_FILE, ConfigError } from './config'
+import { issueRef, type IssueId } from './issueId'
 
 export const MOMENTS = ['filed', 'refined', 'plan-started', 'plan-ready', 'work-started', 'work-ready'] as const
 export type Moment = (typeof MOMENTS)[number]
@@ -59,9 +60,9 @@ export function parseTracker(raw: unknown, label: string = CONFIG_FILE): Tracker
 
 // What the actions touch, stubbed in tests.
 export interface TrackerDeps {
-  move: (issue: number, field: string, option: string) => Promise<void>
-  comment: (issue: number, body: string) => Promise<void>
-  assign: (issue: number, login: string) => Promise<void>
+  move: (issue: IssueId, field: string, option: string) => Promise<void>
+  comment: (issue: IssueId, body: string) => Promise<void>
+  assign: (issue: IssueId, login: string) => Promise<void>
   // The dev's login, for `me`; gh's @me would be the session's bot account.
   username: string | undefined
 }
@@ -72,7 +73,7 @@ function describeAction(a: TrackerAction): string {
   return `assign ${a.assign}`
 }
 
-async function runAction(issue: number, a: TrackerAction, deps: TrackerDeps): Promise<string> {
+async function runAction(issue: IssueId, a: TrackerAction, deps: TrackerDeps): Promise<string> {
   if ('move' in a) {
     await deps.move(issue, a.move.field, a.move.option)
     return describeAction(a)
@@ -88,10 +89,10 @@ async function runAction(issue: number, a: TrackerAction, deps: TrackerDeps): Pr
 }
 
 // Each action in order; a failure is reported and the next one still runs.
-export async function runMoment(moment: Moment, issue: number, actions: TrackerAction[], deps: TrackerDeps): Promise<{ ok: boolean; line: string }[]> {
+export async function runMoment(moment: Moment, issue: IssueId, actions: TrackerAction[], deps: TrackerDeps): Promise<{ ok: boolean; line: string }[]> {
   const results: { ok: boolean; line: string }[] = []
   for (const a of actions) {
-    const at = `#${issue} ${moment}:`
+    const at = `${issueRef(issue)} ${moment}:`
     try {
       results.push({ ok: true, line: `${at} ${await runAction(issue, a, deps)}` })
     } catch (e) {

@@ -4,6 +4,7 @@
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { config } from './config'
+import type { IssueId } from './issueId'
 import { parseSessionName, sessionName as nameWith } from './names'
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
@@ -11,7 +12,7 @@ export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
 export interface Session {
   name: string
   verb: string | null
-  issue: number | null
+  issue: IssueId | null
   state: SessionState
   waitingOn: 'permission' | 'question' | null
   sessionId: string | null
@@ -59,7 +60,7 @@ export function remoteUrlFromTranscript(path: string): string | null {
 // How long an ended session stays listed.
 const ENDED_TTL_MS = 10 * 60 * 1000
 
-export function sessionName(verb: string, issue: number): string {
+export function sessionName(verb: string, issue: IssueId): string {
   return nameWith(config().sessionPrefix, verb, issue)
 }
 
@@ -93,8 +94,10 @@ export class Registry {
   constructor(private file?: string) {
     if (!file) return
     try {
-      // Files saved before startedAt existed fall back to the last event.
-      for (const s of JSON.parse(readFileSync(file, 'utf8')) as Session[]) this.sessions.set(s.name, { ...s, startedAt: s.startedAt ?? s.lastEventAt })
+      // Files saved before startedAt existed fall back to the last event; older ones stored the issue as a number.
+      for (const s of JSON.parse(readFileSync(file, 'utf8')) as Session[]) {
+        this.sessions.set(s.name, { ...s, issue: s.issue === null ? null : String(s.issue), startedAt: s.startedAt ?? s.lastEventAt })
+      }
     } catch {
       // No file yet, or unreadable: start empty and let reconcile adopt from tmux.
     }
@@ -122,7 +125,7 @@ export class Registry {
     return this.list().filter((s) => s.state !== 'ended')
   }
 
-  starting(verb: string, issue: number, now = new Date()) {
+  starting(verb: string, issue: IssueId, now = new Date()) {
     const name = sessionName(verb, issue)
     this.sessions.set(name, blank(name, 'starting', now))
     this.save()
@@ -142,7 +145,7 @@ export class Registry {
   }
 
   // Returns false for a hook from a session devboard did not launch (no verb or no issue), which is ignored.
-  hook(event: string, issue: number | null, verb: string, payload: HookPayload, now = new Date()): boolean {
+  hook(event: string, issue: IssueId | null, verb: string, payload: HookPayload, now = new Date()): boolean {
     if (!verb || issue === null) return false
     const name = sessionName(verb, issue)
     const session = this.sessions.get(name) ?? blank(name, 'running', now)

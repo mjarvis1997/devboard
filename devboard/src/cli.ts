@@ -9,6 +9,7 @@ import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
 import { assignIssue, commentIssue, getStatus, gh, setField, setStatus, type Gh } from './github'
+import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
@@ -146,10 +147,9 @@ function doctorProfile(): DoctorDeps['profile'] {
   }
 }
 
-function positive(arg: string | undefined): number {
-  const n = Number(arg)
-  if (!arg || !Number.isInteger(n) || n <= 0) throw new UsageError(USAGE)
-  return n
+function issueArg(arg: string | undefined): IssueId {
+  if (!isIssueId(arg)) throw new UsageError(USAGE)
+  return arg
 }
 
 // The server command line: under `op run` when the profile's secrets come from 1Password, else with its env
@@ -242,8 +242,8 @@ export function servingLine(holder: LockEntry, appPort: number, host: string | n
 }
 
 // The page highlights the card named by the hash, or with `plan` the issue's plan page; tailnet= only with a tailnet host.
-export function linkLine(issue: number, port: number, host: string | null, plan = false): string {
-  const path = plan ? planPath(issue) : `/#${issue}`
+export function linkLine(issue: IssueId, port: number, host: string | null, plan = false): string {
+  const path = plan ? planPath(issue) : `/#${encodeURIComponent(issue)}`
   return [`local=http://localhost:${port}${path}`, ...(host ? [`tailnet=http://${host}:${port}${path}`] : [])].join(' ')
 }
 
@@ -425,7 +425,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const plan = rest[0] === '--plan'
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
-      deps.out(linkLine(positive(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
+      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
       return 0
     }
     case 'board-options': {
@@ -437,7 +437,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'status': {
       if (rest.length < 1 || rest.length > 2) break
-      const issue = positive(rest[0])
+      const issue = issueArg(rest[0])
       if (rest.length === 1) {
         deps.out((await getStatus(issue, deps.gh)) ?? '')
         return 0
@@ -448,13 +448,13 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         return 1
       }
       await setStatus(issue, status, deps.gh)
-      deps.out(`#${issue} → ${status}`)
+      deps.out(`${issueRef(issue)} → ${status}`)
       return 0
     }
     case 'track': {
       if (rest.length !== 2) break
       const moment = rest[0]
-      const issue = positive(rest[1])
+      const issue = issueArg(rest[1])
       if (!isMoment(moment)) {
         deps.err(`unknown moment "${moment}"; one of: ${MOMENTS.join(', ')}`)
         return 1
@@ -472,7 +472,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'branch':
       if (rest[0] === 'work' && rest.length >= 3) {
-        deps.out(workBranch(positive(rest[1]), rest.slice(2).join(' '), deps.config().branchPrefix))
+        deps.out(workBranch(issueArg(rest[1]), rest.slice(2).join(' '), deps.config().branchPrefix))
         return 0
       }
       if (rest[0] === 'prefix' && rest.length === 1) {
@@ -492,7 +492,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         return 0
       }
       if (rest[0] === 'path' && rest.length === 2) {
-        deps.out(planFile(deps.plansDir(), positive(rest[1])))
+        deps.out(planFile(deps.plansDir(), issueArg(rest[1])))
         return 0
       }
       break

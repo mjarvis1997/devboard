@@ -71,17 +71,18 @@ function stub(
 
 describe('linkLine', () => {
   test('the board URLs with the issue in the hash; tailnet only with a host', () => {
-    expect(linkLine(7, 4300, 'mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 tailnet=http://mac.tail.ts.net:4300/#7')
-    expect(linkLine(7, 4301, null)).toBe('local=http://localhost:4301/#7')
+    expect(linkLine('7', 4300, 'mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 tailnet=http://mac.tail.ts.net:4300/#7')
+    expect(linkLine('7', 4301, null)).toBe('local=http://localhost:4301/#7')
+    expect(linkLine('ENG-45', 4301, null)).toBe('local=http://localhost:4301/#ENG-45')
   })
   test('with plan, the plan page', () => {
-    expect(linkLine(7, 4300, 'mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 tailnet=http://mac.tail.ts.net:4300/plan/7')
+    expect(linkLine('7', 4300, 'mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 tailnet=http://mac.tail.ts.net:4300/plan/7')
   })
 })
 
 describe('cli helpers', () => {
   test('argument errors exit 2 with the usage', async () => {
-    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['branch', 'prefix', 'x'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['config', '--raw'], ['config', 'a', 'b'], ['config', 'set', 'port'], ['init'], ['init', '--project'], ['init', '--committed'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', '1', '2']]) {
+    for (const args of [[], ['nope'], ['status'], ['status', 'x'], ['step', '1', '2', '3', 't'], ['branch', 'work', '5'], ['branch', 'plan', '5'], ['branch', 'prefix', 'x'], ['approach-marker', 'x'], ['plan'], ['plan', 'dir', 'x'], ['plan', 'path'], ['plan', 'path', '0'], ['plan', 'path', '038'], ['plan', 'path', '../x'], ['plan', 'path', 'ENG'], ['config', '--raw'], ['config', 'a', 'b'], ['config', 'set', 'port'], ['init'], ['init', '--project'], ['init', '--committed'], ['serving', 'x'], ['stop', 'x'], ['link'], ['link', '0'], ['link', '1', '2'], ['link', '--plan'], ['link', '--plan', '0'], ['--version', 'x'], ['plugin-dir', 'x'], ['track'], ['track', 'filed'], ['track', 'filed', '0'], ['track', 'filed', 'a.b-1'], ['track', 'filed', '1', '2']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.err).toEqual([USAGE])
@@ -149,6 +150,7 @@ describe('cli helpers', () => {
   test('track with nothing mapped prints nothing and exits 0', async () => {
     const s = stub()
     expect(await cli(['track', 'plan-ready', '252'], s.deps)).toBe(0)
+    expect(await cli(['track', 'plan-ready', 'ENG-45'], s.deps)).toBe(0)
     expect([...s.out, ...s.err, ...s.calls]).toEqual([])
   })
 
@@ -200,7 +202,8 @@ describe('cli helpers', () => {
     const s = stub()
     expect(await cli(['plan', 'dir'], s.deps)).toBe(0)
     expect(await cli(['plan', 'path', '5'], s.deps)).toBe(0)
-    expect(s.out).toEqual(['/data/devboard/plans/o/r', '/data/devboard/plans/o/r/issue-5.md'])
+    expect(await cli(['plan', 'path', 'ENG-45'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['/data/devboard/plans/o/r', '/data/devboard/plans/o/r/issue-5.md', '/data/devboard/plans/o/r/issue-ENG-45.md'])
   })
 
   test('Backlog is a status that can be set', async () => {
