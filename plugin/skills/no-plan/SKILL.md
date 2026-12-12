@@ -42,8 +42,10 @@ Commit with the subject the repo's **Commit format** gives outside a ticket. Wit
 Rebase onto the latest `main` and push as ticket.md section 5 describes, then open a ready (not draft) PR, writing the body to a scratchpad file first:
 
 ```bash
-gh pr create --base main --head <prefix><slug> --title "<short title>" --body-file <scratchpad>/pr-body.md
+devboard pr create --head <prefix><slug> --title "<short title>" --body-file <scratchpad>/pr-body.md
 ```
+
+It prints `id=<pr> url=<url>`. If it exits 3, the repo's code host can't open PRs: give the user the branch, title, and body to open it by hand.
 
 Body: one short paragraph on what changed and where, then one line on what was run to verify it. No `Closes` line, since there is no issue.
 
