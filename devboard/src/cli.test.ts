@@ -3,8 +3,9 @@ import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Dep
 import { defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 import { GitHubClient } from './github/gh'
+import { GitHubCodeHost } from './github/code'
 import { GitHubIssueTracker } from './github/issues'
-import { HostError, type IssueTracker } from './hosts'
+import { HostError, type CodeHost, type IssueTracker } from './hosts'
 
 const FIXTURES = new URL('../test/fixtures/locks', import.meta.url).pathname
 const servers = { lockDir: FIXTURES, up: 'bin/up --app', down: 'bin/down', appPort: 3000 }
@@ -49,6 +50,7 @@ function stub(
   })
   const deps: Deps = {
     tracker: () => new GitHubIssueTracker({ kind: 'github', project: 'test-project' }, client),
+    code: () => new GitHubCodeHost(client),
     config: () => c,
     tailnet: async () => host,
     out: (l) => out.push(l),
@@ -441,14 +443,85 @@ describe('devboard issue, me, and auth', () => {
     expect(s.out).toEqual(['dev'])
   })
 
-  test('auth prints the tracker account, or exits 1 when unauthenticated', async () => {
+  test('auth prints both accounts, or exits 1 when one is unauthenticated', async () => {
     const s = stub({ 'api user': 'bot\n' })
     expect(await cli(['auth'], s.deps)).toBe(0)
-    expect(s.out[0]).toBe('issues=github as bot')
+    expect(s.out[0]).toBe('issues=github as bot code=github as bot')
     const bad = stub()
     bad.deps.tracker = () => ({ ...readOnlyTracker(), whoami: async () => { throw new HostError('unauthenticated', 'HTTP 401') } })
     expect(await cli(['auth'], bad.deps)).toBe(1)
     expect(bad.err[0]).toContain('not authenticated')
+  })
+})
+
+const repo = JSON.stringify({ owner: { login: 'o' }, name: 'r' })
+const pulls = JSON.stringify([
+  { number: 3, url: 'u3', state: 'MERGED', isDraft: false, headRefName: 'claude/7-old', createdAt: '2026-01-01' },
+  { number: 9, url: 'u9', state: 'OPEN', isDraft: true, headRefName: 'claude/7-new', createdAt: '2026-02-01' },
+  { number: 5, url: 'u5', state: 'OPEN', isDraft: false, headRefName: 'claude/77-x', createdAt: '2026-03-01' },
+])
+
+describe('devboard pr', () => {
+  test('find prints the newest work PR by branch, or nothing', async () => {
+    const s = stub({ 'pr list': pulls })
+    s.disk['/r/devboard.json'] = '{}'
+    expect(await cli(['pr', 'find', '7'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out[0])).toEqual({ number: '9', url: 'u9', state: 'open', draft: true, branch: 'claude/7-new' })
+    expect(await cli(['pr', 'find', '8', '--open'], s.deps)).toBe(0)
+    expect(s.out).toHaveLength(1)
+    expect(s.calls.at(-1)).toContain('open')
+  })
+
+  test('create, ready, edit, comment, and reply', async () => {
+    const s = stub({ 'pr create': 'https://github.com/o/r/pull/12\n', 'repo view': repo }, 'B')
+    expect(await cli(['pr', 'create', '--draft', '--head', 'claude/7-x', '--title', 'T (#7)', '--body-file', '-'], s.deps)).toBe(0)
+    expect(await cli(['pr', 'ready', '12'], s.deps)).toBe(0)
+    expect(await cli(['pr', 'ready', '12', '--undo'], s.deps)).toBe(0)
+    expect(await cli(['pr', 'edit', '12', '--body-file', '-'], s.deps)).toBe(0)
+    expect(await cli(['pr', 'comment', '12', '--body-file', '-'], s.deps)).toBe(0)
+    expect(await cli(['pr', 'reply', '12', '55', '--body-file', '-'], s.deps)).toBe(0)
+    expect(s.calls.filter((c) => c[0] !== 'repo')).toEqual([
+      ['pr', 'create', '--draft', '--base', 'main', '--head', 'claude/7-x', '--title', 'T (#7)', '--body', 'B'],
+      ['pr', 'ready', '12'],
+      ['pr', 'ready', '12', '--undo'],
+      ['pr', 'edit', '12', '--body', 'B'],
+      ['pr', 'comment', '12', '--body', 'B'],
+      ['api', 'repos/o/r/pulls/12/comments/55/replies', '-f', 'body=B'],
+    ])
+    expect(s.out).toEqual(['id=12 url=https://github.com/o/r/pull/12', '12 ready for review', '12 back to draft', '12 body updated', '12 commented', '12 replied to 55'])
+  })
+
+  test('feedback prints comments, reviews, and inline comments', async () => {
+    const view = { comments: [{ author: { login: 'a' }, body: 'c', createdAt: 't1' }], reviews: [{ author: { login: 'b' }, state: 'CHANGES_REQUESTED', body: 'r', submittedAt: 't2' }] }
+    const inline = [[{ id: 55, user: { login: 'b' }, path: 'x.ts', line: 3, body: 'fix', created_at: 't3' }, { id: 56, user: { login: 'a' }, path: 'x.ts', line: 3, body: 'ok', created_at: 't4', in_reply_to_id: 55 }]]
+    const s = stub({ 'pr view': JSON.stringify(view), 'repo view': repo, 'api --paginate': JSON.stringify(inline) })
+    expect(await cli(['pr', 'feedback', '12'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out[0])).toEqual({
+      comments: [{ author: 'a', body: 'c', createdAt: 't1' }],
+      reviews: [{ author: 'b', state: 'CHANGES_REQUESTED', body: 'r', submittedAt: 't2' }],
+      inline: [
+        { id: '55', author: 'b', path: 'x.ts', line: 3, body: 'fix', createdAt: 't3' },
+        { id: '56', author: 'a', path: 'x.ts', line: 3, body: 'ok', createdAt: 't4', inReplyTo: '55' },
+      ],
+    })
+  })
+
+  test("an action the code host can't do exits 3 and says so", async () => {
+    const s = stub({}, 'b')
+    const readOnly: CodeHost = { ...new GitHubCodeHost(new GitHubClient(async () => '')), kind: 'test', actions: new Set() } as unknown as CodeHost
+    s.deps.code = () => readOnly
+    for (const args of [['pr', 'create', '--head', 'h', '--title', 't', '--body-file', '-'], ['pr', 'ready', '1'], ['pr', 'comment', '1', '--body-file', '-'], ['pr', 'reply', '1', '2', '--body-file', '-']]) {
+      expect(await cli(args, s.deps)).toBe(3)
+    }
+    expect(s.err).toEqual(["the test code host can't create", "the test code host can't ready", "the test code host can't comment", "the test code host can't reply"])
+  })
+
+  test('bad usage exits 2', async () => {
+    for (const args of [['pr'], ['pr', 'find'], ['pr', 'find', '0'], ['pr', 'create', '--title', 't', '--body-file', '-'], ['pr', 'ready'], ['pr', 'reply', '1', '--body-file', '-'], ['pr', 'feedback'], ['pr', 'ready', '1', '--draft', '--nope']]) {
+      const s = stub()
+      expect(await cli(args, s.deps)).toBe(2)
+      expect(s.calls).toEqual([])
+    }
   })
 })
 

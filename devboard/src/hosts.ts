@@ -5,7 +5,7 @@ import { GitHubClient } from './github/gh'
 import { GitHubCodeHost } from './github/code'
 import { GitHubIssueTracker } from './github/issues'
 import type { IssueId } from './issueId'
-import type { ActionName } from './kinds'
+import type { ActionName, CodeActionName } from './kinds'
 import type { Issue, Pull } from './stage'
 import type { RateLimit } from './types'
 
@@ -85,8 +85,36 @@ export interface IssueTracker {
   doctor?(ctx: DoctorContext, account: HostAccount): Promise<DoctorLine[]>
 }
 
+// A work PR as devboard pr find prints it; number is host-opaque, passed back as <pr>.
+export interface WorkPull {
+  number: string
+  url: string
+  state: 'open' | 'closed' | 'merged'
+  draft: boolean
+  branch: string
+}
+
+// A PR's review feedback: conversation comments, reviews, and inline comments, as devboard pr feedback prints it.
+export interface Feedback {
+  comments: Comment[]
+  reviews: { author: string; state: string; body: string; submittedAt: string }[]
+  inline: { id: string; author: string; path: string; line: number | null; body: string; createdAt: string; inReplyTo?: string }[]
+}
+
 export interface CodeHost {
   kind: string
+  actions: ReadonlySet<CodeActionName>
+  // The newest PR whose branch starts with <prefix><id>-, open only with open; null when there is none.
+  findWorkPull(prefix: string, id: IssueId, opts: { open: boolean }): Promise<WorkPull | null>
+  feedback(pr: string): Promise<Feedback>
+  // The account the token is, for devboard auth.
+  whoami(): Promise<string>
+  // Each present exactly when its action is in actions.
+  createPull?(pull: { head: string; base: string; title: string; body: string; draft: boolean }): Promise<{ id: string; url: string }>
+  setDraft?(pr: string, draft: boolean): Promise<void>
+  editPull?(pr: string, change: { body: string }): Promise<void>
+  commentPull?(pr: string, body: string): Promise<void>
+  replyInline?(pr: string, commentId: string, body: string): Promise<void>
   // Open and recent PRs whose branch starts with prefix.
   listWorkPulls(prefix: string): Promise<Pull[]>
   // Every PR merged on or after since (a UTC YYYY-MM-DD).

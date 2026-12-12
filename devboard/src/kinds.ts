@@ -3,6 +3,9 @@
 // move, comment, and assign can also be tracker moment actions; the rest are only CLI verbs (devboard issue).
 export type ActionName = 'move' | 'comment' | 'assign' | 'create' | 'edit' | 'close' | 'labels'
 
+// What a code host can write; reads are required of every host.
+export type CodeActionName = 'create' | 'ready' | 'edit' | 'comment' | 'reply'
+
 export interface IssuesConfig {
   kind: 'github'
   // The GitHub Projects board the tracker's move writes to.
@@ -20,7 +23,11 @@ export interface IssuesKind {
 }
 
 // Known at config load without importing implementations, so an unsupported action is a config error.
-export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, Record<string, never>> } = {
+export interface CodeKind {
+  actions: readonly CodeActionName[]
+}
+
+export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, CodeKind> } = {
   issues: { github: { actions: ['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'], keys: ['project'] } },
-  code: { github: {} },
+  code: { github: { actions: ['create', 'ready', 'edit', 'comment', 'reply'] } },
 }

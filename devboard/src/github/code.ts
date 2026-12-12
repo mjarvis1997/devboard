@@ -1,6 +1,8 @@
 // GitHub as the code host: work PRs and merged PRs for the heatmap. See docs/devboard.md#trackers-and-code-hosts.
 import type { MergedPr } from '../activity'
-import type { CodeHost, DoctorContext, DoctorLine, HostAccount } from '../hosts'
+import type { CodeHost, DoctorContext, DoctorLine, Feedback, HostAccount, WorkPull } from '../hosts'
+import type { IssueId } from '../issueId'
+import { KINDS, type CodeActionName } from '../kinds'
 import type { Pull } from '../stage'
 import type { RateLimit } from '../types'
 import { accessLines, checkAccess, githubApi, githubRepo } from './access'
@@ -23,8 +25,78 @@ const ACTIVITY_QUERY_FILE = new URL('./activity.graphql', import.meta.url).pathn
 
 export class GitHubCodeHost implements CodeHost {
   readonly kind = 'github'
+  readonly actions: ReadonlySet<CodeActionName> = new Set(KINDS.code.github.actions)
 
   constructor(private readonly client: GitHubClient) {}
+
+  // A one-off list, apart from the poll's shared request, since the skills run outside the server.
+  async findWorkPull(prefix: string, id: IssueId, { open }: { open: boolean }): Promise<WorkPull | null> {
+    const out = await this.client.call(['pr', 'list', '--state', open ? 'open' : 'all', '--limit', '200', '--json', 'number,url,state,isDraft,headRefName,createdAt'])
+    const prs = (JSON.parse(out) as { number: number; url: string; state: string; isDraft: boolean; headRefName: string; createdAt: string }[])
+      .filter((p) => p.headRefName.startsWith(`${prefix}${id}-`))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const p = prs[0]
+    if (!p) return null
+    return { number: String(p.number), url: p.url, state: p.state.toLowerCase() as WorkPull['state'], draft: p.isDraft, branch: p.headRefName }
+  }
+
+  async feedback(pr: string): Promise<Feedback> {
+    const { comments, reviews } = JSON.parse(await this.client.call(['pr', 'view', pr, '--json', 'comments,reviews'])) as {
+      comments: { author: { login: string } | null; body: string; createdAt: string }[]
+      reviews: { author: { login: string } | null; state: string; body: string; submittedAt: string }[]
+    }
+    const { owner, name } = await this.client.repoName()
+    const inline = JSON.parse(await this.client.call(['api', '--paginate', '--slurp', `repos/${owner}/${name}/pulls/${pr}/comments`])) as {
+      id: number
+      user: { login: string } | null
+      path: string
+      line: number | null
+      body: string
+      created_at: string
+      in_reply_to_id?: number
+    }[][]
+    return {
+      comments: comments.map((c) => ({ author: c.author?.login ?? '', body: c.body, createdAt: c.createdAt })),
+      reviews: reviews.map((r) => ({ author: r.author?.login ?? '', state: r.state, body: r.body, submittedAt: r.submittedAt })),
+      inline: inline.flat().map((c) => ({
+        id: String(c.id),
+        author: c.user?.login ?? '',
+        path: c.path,
+        line: c.line,
+        body: c.body,
+        createdAt: c.created_at,
+        ...(c.in_reply_to_id ? { inReplyTo: String(c.in_reply_to_id) } : {}),
+      })),
+    }
+  }
+
+  async whoami(): Promise<string> {
+    return (await this.client.call(['api', 'user', '-q', '.login'])).trim()
+  }
+
+  // gh prints the new PR's URL; its number is the last segment.
+  async createPull({ head, base, title, body, draft }: { head: string; base: string; title: string; body: string; draft: boolean }): Promise<{ id: string; url: string }> {
+    const out = await this.client.call(['pr', 'create', ...(draft ? ['--draft'] : []), '--base', base, '--head', head, '--title', title, '--body', body])
+    const url = out.trim().split('\n').at(-1)!
+    return { id: url.split('/').at(-1)!, url }
+  }
+
+  async setDraft(pr: string, draft: boolean): Promise<void> {
+    await this.client.call(['pr', 'ready', pr, ...(draft ? ['--undo'] : [])])
+  }
+
+  async editPull(pr: string, { body }: { body: string }): Promise<void> {
+    await this.client.call(['pr', 'edit', pr, '--body', body])
+  }
+
+  async commentPull(pr: string, body: string): Promise<void> {
+    await this.client.call(['pr', 'comment', pr, '--body', body])
+  }
+
+  async replyInline(pr: string, commentId: string, body: string): Promise<void> {
+    const { owner, name } = await this.client.repoName()
+    await this.client.call(['api', `repos/${owner}/${name}/pulls/${pr}/comments/${commentId}/replies`, '-f', `body=${body}`])
+  }
 
   async listWorkPulls(prefix: string): Promise<Pull[]> {
     return (await this.client.pipeline()).prs.filter((pr) => pr.headRefName.startsWith(prefix))

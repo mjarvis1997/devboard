@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **PR commands**: `devboard pr find|create|ready|edit|comment|feedback|reply` reach the code host for the skills, finding work PRs by branch rather than title, and `devboard auth` reports the code host's account too, in [Issue and PR commands](/devboard.md#issue-and-pr-commands).
 * **Issue commands**: `devboard issue view|create|edit|comment|assign|close|labels`, `devboard me`, and `devboard auth` reach the tracker for the skills, with JSON reads and exit 3 when the tracker can't do an action, in [Issue and PR commands](/devboard.md#issue-and-pr-commands); the tracker's `assign: "me"` resolves as `devboard me` does.
 * **Doctor and rc through the hosts**: doctor's account, repo access, and repo-settings lines come from the code host and its board lines from the tracker, with the same output for GitHub; `rc`'s launch access check is the code host's, in [doctor](/devboard.md#doctor). A new [Upgrading](/devboard.md#upgrading) section says what 0.28 needs in `devboard.json`.
 * **Trackers and code hosts**: the board, `devboard status`, `devboard track`, and claims reach GitHub only through an issue tracker and a code host (`src/hosts.ts`, GitHub in `src/github/`); the poll is still one GraphQL request, and `devboard status <n> <status>` says so and exits 1 when the tracker can't move issues, in [devboard](/devboard.md#trackers-and-code-hosts).
