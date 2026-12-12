@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-12
+* **Setup without gh**: `/devboard:setup` no longer reconciles a GitHub Projects board (its board step is gone): the user sets up the board's states by hand, and setup asks which state each moment moves to from `devboard issue states`, or skips the mapping and says why. The account, repo access, and repo-settings suggestions come from `devboard doctor`, whose hints the report relays with no admin commands; the empty-repo pointer and repo-setup's Starting fresh section are removed, and rulesets are imported through the repo's Settings, in [repo-setup](/repo-setup.md#2-install-devboard) and [repo-setup › GitHub repo settings](/repo-setup.md#5-github-repo-settings).
 * **runnerArgs**: `/devboard:setup` offers a `runnerArgs.claude` model and effort pin in place of `claudeArgs`, which devboard no longer reads.
 * **No back-compat paths for old setups**: the skills read repo settings only from `devboard config workflow`, and a config with no `workflow` has every key unset; **Verify**, when unset, means asking the user once. `/devboard:setup` no longer migrates a `CLAUDE.md` `## Ticket workflow` section, the pre-profiles `.env.claude`/`envFile`/`secrets`/`bot`, or the old `factory` names, in [repo-setup](/repo-setup.md#3-the-workflow-settings).
 

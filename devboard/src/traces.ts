@@ -4,7 +4,7 @@
 
 import { ISSUE_ID_SOURCE, type IssueId } from './issueId'
 
-// The Status option names setup renames a board to for the standard tracker mapping; `devboard status` checks against them.
+// The Status option names `devboard status` accepts when setting an issue's Status by hand.
 export const STATUS = { backlog: 'Backlog', todo: 'To Do', inProgress: 'In Progress', inReview: 'In Review' } as const
 export type Status = (typeof STATUS)[keyof typeof STATUS]
 

@@ -1,6 +1,6 @@
 # Setup: the docs bundle
 
-Step 5.6 of [SKILL.md](./SKILL.md), run only with a committed config: with a per-user one, setup writes no docs into the repo. The repo's `docs/` becomes, or stays, an [OKF](${CLAUDE_PLUGIN_ROOT}/docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `${CLAUDE_PLUGIN_ROOT}/templates/okf/` and `templates/docs/`.
+Step 5.7 of [SKILL.md](./SKILL.md), run only with a committed config: with a per-user one, setup writes no docs into the repo. The repo's `docs/` becomes, or stays, an [OKF](${CLAUDE_PLUGIN_ROOT}/docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `${CLAUDE_PLUGIN_ROOT}/templates/okf/` and `templates/docs/`.
 
 ## Already a bundle
 
@@ -39,8 +39,8 @@ Copy `templates/okf/okf.ts` to `test/okf.ts` and `templates/okf/docs.test.ts` to
 
 From `templates/docs/`:
 
-* `dev/claude-ticket-workflow.md`, with the commit areas from SKILL.md step 5.8;
-* `guides/dev-stack.md`, when step 5.3 wrote `bin/dev/dev-stack.sh` (a committed config; the page points at the script, so it is skipped when the script is outside the checkout), with the app name and port;
+* `dev/claude-ticket-workflow.md`, with the commit areas from SKILL.md step 5.9;
+* `guides/dev-stack.md`, when step 5.4 wrote `bin/dev/dev-stack.sh` (a committed config; the page points at the script, so it is skipped when the script is outside the checkout), with the app name and port;
 * `dev/claude-github.md`, from [account.md](./account.md).
 
 Fill in every `<…>` placeholder, and drop a page's `resource` when its target doesn't exist. List each page in its folder's `index.md`, and the folder in `docs/index.md`. Add a `docs/log.md` bullet naming them.
