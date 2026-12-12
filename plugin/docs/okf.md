@@ -56,7 +56,7 @@ When a change touches what a page describes, update the page in the same change.
 2. Add a folder `index.md` wherever a folder has pages.
 3. Add frontmatter to each page.
 4. Start `log.md` with an **Initialization** entry.
-5. Point the README at `docs/index.md`.
+5. Point the README and `CLAUDE.md` at `docs/index.md`.
 6. Add the check.
 
 [^okf-spec]: Open Knowledge Format v0.2 specification.
