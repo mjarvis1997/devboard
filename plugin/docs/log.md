@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Skills through devboard (issue, refine, p)**: `/devboard:issue`, `/refine`, and `/p` read, claim, file, edit, and close issues with `devboard issue …`, check sessions with `devboard auth`, and find work PRs with `devboard pr find`, instead of `gh`; a write the tracker can't do (exit 3) is handed to the user to apply by hand.
 * **Tracker and code host declared**: `devboard.json` needs `issues` (`kind`, and for GitHub the board's title as `project`) and `code` (`kind`) instead of a top-level `project`; `/devboard:setup` sets `issues.project`, in [repo-setup](/repo-setup.md#2-install-devboard).
 * **Setup suggests the GitHub settings**: `/devboard:setup` no longer asks about or applies the rulesets or delete-branch-on-merge, and `setup/repo.md` is gone; its report ends with one line recommending them and the commands a repo admin runs (the bot-branches template filled in with the branch prefix), left out when `devboard doctor` shows all three ✓, in [repo-setup](/repo-setup.md#5-github-repo-settings).
 * **Doctor and the docs bundle**: `devboard doctor` shows the OKF bundle as an Optional line and no longer fails without one, in [Open Knowledge Format](/okf.md).

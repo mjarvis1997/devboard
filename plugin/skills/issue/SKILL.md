@@ -1,6 +1,6 @@
 ---
 name: issue
-description: Turn a short request into a small, well-scoped GitHub issue. Grounds the ask in the code, files only what was actually asked for, and asks before committing any added scope. Creates the issue with gh and reports the URL, then stops. Use when the user runs `/devboard:issue <description>` or `/issue <description>`, or asks to file, create, or open a GitHub issue or ticket.
+description: Turn a short request into a small, well-scoped issue. Grounds the ask in the code, files only what was actually asked for, and asks before committing any added scope. Creates the issue through devboard and reports the URL, then stops. Use when the user runs `/devboard:issue <description>` or `/issue <description>`, or asks to file, create, or open a GitHub issue or ticket.
 ---
 
 # File an issue
@@ -9,7 +9,7 @@ description: Turn a short request into a small, well-scoped GitHub issue. Ground
 
 Turns a one-line request into a GitHub issue that captures exactly what was asked — no more. It is the stage before `/p <issue>`: a tight ticket keeps the plan tight, so the job here is to scope well, not to design the feature.
 
-Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)). In a session started with `_rc`, `gh` uses the profile's `GH_TOKEN` and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
+Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)). In a session started with `_rc`, devboard acts as the profile's account and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
 
 ## The rule that matters
 
@@ -22,9 +22,11 @@ Size the bias by the repo's **Scale** (a small team when it is not given): the s
 ## 1. Preconditions
 
 ```bash
-# confirm gh is authenticated (the profile's account in an _rc session, or your own login)
-gh auth status
+# the accounts devboard acts as (the profile's in an _rc session, or your own login)
+devboard auth
 ```
+
+If it exits 1, stop and report the fix it prints.
 
 ## 2. Understand the ask
 
@@ -70,11 +72,11 @@ Keep it small and single-topic. If the request is really several features, file 
 ## 6. Create and report
 
 ```bash
-gh issue create --title "<concise imperative title>" --label "<label>" --body-file <scratchpad>/issue-body.md
+devboard issue create --title "<concise imperative title>" --label "<label>" --body-file <scratchpad>/issue-body.md
 devboard track filed <n>
 ```
 
-Pick one label that fits from the repo's set (`gh label list`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem. `<n>` is the number in the URL `gh issue create` prints; `devboard track` runs what the repo's `tracker` maps to `filed`, and if it prints a failure or `devboard` is not on `PATH`, say so in one line and carry on.
+Pick one label that fits from the repo's set (`devboard issue labels`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem. `<n>` is the `id=` that `devboard issue create` prints, and the issue URL its `url=`. If it exits 3, the tracker can't file issues: give the user the title, label, and body to file by hand, and stop as usual; `devboard track` runs what the repo's `tracker` maps to `filed`, and if it prints a failure or `devboard` is not on `PATH`, say so in one line and carry on.
 
 Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Plan**, once the issue is assigned (assigning puts it on the board).
 
