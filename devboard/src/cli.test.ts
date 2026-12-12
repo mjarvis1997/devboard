@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
-import { defaultConfig, parseConfig, type Config } from './config'
+import { DEFAULT_COMMIT_FORMAT, defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 import { GitHubClient } from './github/gh'
 import { GitHubCodeHost } from './github/code'
@@ -241,7 +241,6 @@ describe('cli helpers', () => {
     const s = stub()
     expect(await cli(['config', '--raw', 'stations.testDb.lockDir'], s.deps)).toBe(1)
     expect(await cli(['config', 'nope'], s.deps)).toBe(1)
-    expect(await cli(['config', 'workflow'], s.deps)).toBe(1)
     expect(await cli(['config', 'stations.testDb'], s.deps)).toBe(1)
     expect([...s.out, ...s.err]).toEqual([])
   })
@@ -250,7 +249,13 @@ describe('cli helpers', () => {
     const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['config'], s.deps)).toBe(0)
     expect(s.out[0]).toBe('file=/r/devboard.json')
-    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: null })
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', claudeArgs: [], port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
+  })
+
+  test('config workflow prints the defaults when the file has no workflow', async () => {
+    const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
+    expect(await cli(['config', 'workflow'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out[0])).toMatchObject({ verify: '', commitFormat: DEFAULT_COMMIT_FORMAT })
   })
 
   test('board-options prints the plan for the piped options, without gh', async () => {

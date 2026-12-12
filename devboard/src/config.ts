@@ -45,8 +45,7 @@ export interface Config {
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
   // Moment → actions for `devboard track`; a moment not in it runs nothing.
   tracker: Moments
-  // null when the file has no workflow object: the skills then read CLAUDE.md's ## Ticket workflow.
-  workflow: Workflow | null
+  workflow: Workflow
 }
 
 export const CONFIG_FILE = 'devboard.json'
@@ -82,9 +81,6 @@ export function configKeys(): string[] {
 }
 
 export class ConfigError extends Error {}
-
-// A session's token and identity come from the user's profile now, not the repo.
-const MOVED_KEYS = ['envFile', 'secrets', 'bot']
 
 type Obj = Record<string, unknown>
 
@@ -143,10 +139,6 @@ function parseCode(v: unknown, label: string): CodeConfig {
 
 export function parseConfig(raw: unknown, env: Record<string, string | undefined> = process.env, label: string = CONFIG_FILE): Config {
   if (!isObj(raw)) throw new ConfigError(`${label}: must be a JSON object`)
-  const moved = MOVED_KEYS.filter((k) => k in raw)
-  if (moved.length) {
-    throw new ConfigError(`${label}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
-  }
   if ('project' in raw) {
     throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
   }
@@ -197,18 +189,16 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
 
   const tracker = parseTracker(raw.tracker, label, issues.kind, KINDS.issues[issues.kind].actions)
 
-  let workflow: Workflow | null = null
-  if (raw.workflow != null) {
-    const w = raw.workflow
-    if (!isObj(w)) throw new ConfigError(`${label}: workflow must be an object`)
-    only(w, 'workflow.', WORKFLOW_KEYS, label)
-    const read = (k: keyof Workflow, fallback: string) => {
-      const v = w[k] ?? fallback
-      if (typeof v !== 'string') throw new ConfigError(`${label}: workflow.${k} must be a string`)
-      return v
-    }
-    workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
+  // An absent (or null) workflow is every key at its default.
+  const w = raw.workflow ?? {}
+  if (!isObj(w)) throw new ConfigError(`${label}: workflow must be an object`)
+  only(w, 'workflow.', WORKFLOW_KEYS, label)
+  const read = (k: keyof Workflow, fallback: string) => {
+    const v = w[k] ?? fallback
+    if (typeof v !== 'string') throw new ConfigError(`${label}: workflow.${k} must be a string`)
+    return v
   }
+  const workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
 
   return Object.freeze({ issues, code, sessionPrefix, branchPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
