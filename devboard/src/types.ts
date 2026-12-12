@@ -1,6 +1,7 @@
 // The /api/state shape, shared with the page (web/). Keep this file free of Bun/Node imports.
 import type { MergedPr } from './activity'
 import type { IssueId } from './issueId'
+import type { RunnerSupports } from './runners'
 import type { Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
 
@@ -53,6 +54,8 @@ export interface Snapshot {
   // Open unassigned issues, most recently updated first; never in `issues`.
   backlog: BacklogIssue[]
   sessions: Session[]
+  // What each runner type supports, so the page shows a session's Join link or its tmux fallback.
+  runners: Record<string, RunnerSupports>
   // devboard.json's sessionPrefix, for session names the page builds.
   sessionPrefix: string
   // devboard.json's branchPrefix, for telling work PRs apart in the page.

@@ -6,7 +6,7 @@ import { dirname } from 'node:path'
 import { config } from './config'
 import type { IssueId } from './issueId'
 import { parseSessionName, sessionName as nameWith } from './names'
-import { runnerFor } from './runners'
+import { hasRunner, runnerFor } from './runners'
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
 
@@ -17,8 +17,10 @@ export interface Session {
   state: SessionState
   waitingOn: 'permission' | 'question' | null
   sessionId: string | null
-  // The session's Join link, from its runner.
-  remoteUrl: string | null
+  // The runner type the session runs; hook events and the Join link are read through it.
+  runner: string
+  // The session's Join link, from its runner; null when it has none (yet) or its runner has no Join link.
+  joinUrl: string | null
   lastEvent: string | null
   lastEventAt: string
   startedAt: string
@@ -39,8 +41,24 @@ export function sessionName(verb: string, issue: IssueId): string {
 
 const parseName = (name: string) => parseSessionName(config().sessionPrefix, name)
 
-function blank(name: string, state: SessionState, now: Date): Session {
-  return { name, ...parseName(name), state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: now.toISOString(), startedAt: now.toISOString() }
+// Sessions from before runners existed, and ones adopted from tmux, are Claude Code's.
+const DEFAULT_RUNNER = 'claude'
+
+function blank(name: string, state: SessionState, now: Date, runner = DEFAULT_RUNNER): Session {
+  return { name, ...parseName(name), runner, state, waitingOn: null, sessionId: null, joinUrl: null, lastEvent: null, lastEventAt: now.toISOString(), startedAt: now.toISOString() }
+}
+
+// A saved session as an older version wrote it: no startedAt or runner, remoteUrl for joinUrl, the issue as a number.
+type SavedSession = Omit<Session, 'issue' | 'startedAt' | 'runner' | 'joinUrl'> & { issue: IssueId | number | null; startedAt?: string; runner?: string; joinUrl?: string | null; remoteUrl?: string | null }
+
+function fromSaved({ remoteUrl, ...s }: SavedSession): Session {
+  return {
+    ...s,
+    issue: s.issue === null ? null : String(s.issue),
+    startedAt: s.startedAt ?? s.lastEventAt,
+    runner: s.runner ?? DEFAULT_RUNNER,
+    joinUrl: s.joinUrl ?? remoteUrl ?? null,
+  }
 }
 
 export class Registry {
@@ -51,10 +69,7 @@ export class Registry {
   constructor(private file?: string) {
     if (!file) return
     try {
-      // Files saved before startedAt existed fall back to the last event; older ones stored the issue as a number.
-      for (const s of JSON.parse(readFileSync(file, 'utf8')) as Session[]) {
-        this.sessions.set(s.name, { ...s, issue: s.issue === null ? null : String(s.issue), startedAt: s.startedAt ?? s.lastEventAt })
-      }
+      for (const s of JSON.parse(readFileSync(file, 'utf8')) as SavedSession[]) this.sessions.set(s.name, fromSaved(s))
     } catch {
       // No file yet, or unreadable: start empty and let reconcile adopt from tmux.
     }
@@ -82,9 +97,9 @@ export class Registry {
     return this.list().filter((s) => s.state !== 'ended')
   }
 
-  starting(verb: string, issue: IssueId, now = new Date()) {
+  starting(verb: string, issue: IssueId, now = new Date(), runner = DEFAULT_RUNNER) {
     const name = sessionName(verb, issue)
-    this.sessions.set(name, blank(name, 'starting', now))
+    this.sessions.set(name, blank(name, 'starting', now, runner))
     this.save()
   }
 
@@ -102,16 +117,19 @@ export class Registry {
   }
 
   // Returns false for a hook from a session devboard did not launch (no verb or no issue), which is ignored.
-  hook(event: string, issue: IssueId | null, verb: string, payload: HookPayload, now = new Date()): boolean {
+  // `runner` is the hook's X-Devboard-Runner; without a known one, the session's stored runner reads the event.
+  hook(event: string, issue: IssueId | null, verb: string, payload: HookPayload, now = new Date(), runner: string | null = null): boolean {
     if (!verb || issue === null) return false
     const name = sessionName(verb, issue)
     const session = this.sessions.get(name) ?? blank(name, 'running', now)
-    const runner = runnerFor('claude')
+    const type = runner && hasRunner(runner) ? runner : hasRunner(session.runner) ? session.runner : DEFAULT_RUNNER
+    const r = runnerFor(type)
     this.sessions.set(name, {
       ...session,
-      ...runner.nextState(event, payload),
+      ...r.nextState(event, payload),
+      runner: type,
       sessionId: payload.session_id ?? session.sessionId,
-      remoteUrl: session.remoteUrl ?? runner.joinUrl(payload),
+      joinUrl: session.joinUrl ?? (r.supports.join ? r.joinUrl(payload) : null),
       lastEvent: event,
       lastEventAt: now.toISOString(),
     })

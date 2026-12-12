@@ -44,6 +44,15 @@ const builtIn = (): Record<string, Runner> => ({ claude: new ClaudeRunner() })
 
 let runners: Record<string, Runner> | null = null
 
+export function hasRunner(type: string): boolean {
+  return Object.hasOwn((runners ??= builtIn()), type)
+}
+
+// What each runner type supports, for the board.
+export function runnerSupports(): Record<string, RunnerSupports> {
+  return Object.fromEntries(Object.entries((runners ??= builtIn())).map(([type, r]) => [type, r.supports]))
+}
+
 export function runnerFor(type: string): Runner {
   const r = (runners ??= builtIn())[type]
   if (!r) throw new Error(`unknown runner type ${type}`)

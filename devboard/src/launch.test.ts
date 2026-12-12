@@ -55,7 +55,7 @@ describe('checkLaunch', () => {
   })
 
   test('refuses a re-plan beside a live work session, and work beside a plan session that is not idle', () => {
-    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: '42', state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
+    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: '42', state, waitingOn: null, sessionId: null, runner: 'claude', joinUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
     const ready = issue({ assignees: [me] }, true)
     expect(checkLaunch('plan', '42', ctx({ issue: ready, sessions: [session('work', 'starting')] }))).toMatchObject({ ok: false, reason: "af-work-42 is running on #42's plan; stop it or let it finish first" })
     expect(checkLaunch('work', '42', ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)

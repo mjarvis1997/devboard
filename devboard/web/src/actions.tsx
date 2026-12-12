@@ -5,6 +5,7 @@ import { finished, planClash } from '../../src/finished'
 import { issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
 import { appLink } from './appLink'
+import { copyText, useSupports } from './runners'
 import { post } from './useBoard'
 
 export interface Action {
@@ -16,7 +17,7 @@ export interface Action {
   danger?: boolean
 }
 
-const STOP_HINT = 'End the Claude session and close its tmux window; work already pushed is kept'
+const STOP_HINT = 'End the session and close its tmux window; work already pushed is kept'
 // One stop for a serve: its session, the dev servers, and the serve worktree go together.
 export const STOP_SERVING: Action = {
   label: 'Stop serving',
@@ -154,12 +155,17 @@ export function Actions({ actions, lead }: { actions: Action[]; lead?: React.Rea
   )
 }
 
-const JOIN_HINT = 'Open this session in the Claude app (Remote Control) to answer prompts or follow up'
+const joinHint = (app: string) => `Open this session in the ${app} to answer prompts or follow up`
 
-const NO_URL_HINT = "No Remote Control URL yet: it comes from the session's hook events, so it shows after its next one (a branch preview devboard never gets them)"
+const NO_URL_HINT = "No Join link yet: it comes from the session's hook events, so it shows after its next one (a branch preview devboard never gets them)"
 
-// Without a URL, a disabled Join that says why.
-export function JoinButton({ url }: { url: string | null }) {
+const JOIN_CLASS = 'inline-block rounded bg-sky-700 px-2 py-0.5 text-xs font-medium text-white hover:bg-sky-600'
+
+// A session's Join: its runner's app link (disabled, saying why, until the link is known), or a copy of its tmux attach command when the runner has no app.
+export function JoinButton({ session }: { session: Session }) {
+  const supports = useSupports(session)
+  if (!supports?.join) return <AttachButton name={session.name} />
+  const url = session.joinUrl
   if (!url)
     return (
       <Tip text={NO_URL_HINT}>
@@ -167,10 +173,27 @@ export function JoinButton({ url }: { url: string | null }) {
       </Tip>
     )
   return (
-    <Tip text={JOIN_HINT}>
-      <a {...appLink(url)} className="inline-block rounded bg-sky-700 px-2 py-0.5 text-xs font-medium text-white hover:bg-sky-600">
+    <Tip text={joinHint(supports.join.app)}>
+      <a {...appLink(url)} className={JOIN_CLASS}>
         Join
       </a>
+    </Tip>
+  )
+}
+
+function AttachButton({ name }: { name: string }) {
+  const command = `tmux attach -t ${name}`
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    await copyText(command)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <Tip text={copied ? `Copied: ${command}` : `Copy ${command}, to answer prompts or follow up in a terminal on this machine`}>
+      <button type="button" onClick={copy} className={JOIN_CLASS}>
+        {copied ? 'Copied' : 'Join'}
+      </button>
     </Tip>
   )
 }

@@ -8,6 +8,7 @@ import { streamSSE } from 'hono/streaming'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
+import { activeProfile, runnerForStage } from './profiles'
 import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
 import { isIssueId, issueRef, type IssueId } from './issueId'
@@ -78,7 +79,8 @@ app.get('/api/events', (c) => {
 app.post('/hooks/:event', async (c) => {
   const issue = c.req.header('x-devboard-issue')
   const payload = await c.req.json().catch(() => ({}))
-  if (registry.hook(c.req.param('event'), isIssueId(issue) ? issue : null, c.req.header('x-devboard-verb') ?? '', payload)) {
+  const runner = c.req.header('x-devboard-runner') || null
+  if (registry.hook(c.req.param('event'), isIssueId(issue) ? issue : null, c.req.header('x-devboard-verb') ?? '', payload, new Date(), runner)) {
     refresh()
   }
   return c.text('ok')
@@ -127,7 +129,7 @@ app.post('/api/launch', async (c) => {
     // Replacing another issue's stack (confirmed above): stop it whole, session and worktree too.
     const serving = snap.stations.servers?.holder
     if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
-    registry.starting(v, n)
+    registry.starting(v, n, new Date(), runnerForStage(activeProfile(), v).type)
     refresh()
     await launch(v, n)
     registry.launched(name)

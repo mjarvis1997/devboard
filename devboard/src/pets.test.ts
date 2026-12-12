@@ -34,7 +34,8 @@ function session(verb: string, issue: number, over: Partial<Session> = {}): Sess
     state: 'running',
     waitingOn: null,
     sessionId: null,
-    remoteUrl: `https://claude.ai/code/session_${verb}${issue}`,
+    runner: 'claude',
+    joinUrl: `https://claude.ai/code/session_${verb}${issue}`,
     lastEvent: null,
     lastEventAt: new Date().toISOString(),
     startedAt: '2026-10-04T00:00:00Z',
@@ -60,6 +61,7 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     issues: [],
     backlog: [],
     sessions: [],
+    runners: { claude: { join: { app: 'Claude app' }, question: true } },
     sessionPrefix: 'af',
     branchPrefix: 'claude/',
     stations: { testdb: { holder: null, waiters: [] }, servers: { holder: null } },
@@ -248,7 +250,7 @@ describe('click targets', () => {
   })
 
   test('a need without a remote URL falls back to the stage PR or issue', () => {
-    const s = [session('work', 2, { state: 'waiting', waitingOn: 'permission', remoteUrl: null })]
+    const s = [session('work', 2, { state: 'waiting', waitingOn: 'permission', joinUrl: null })]
     expect(target(issue(2, 'working', { workPr: pr(20) }), s)).toEqual({ kind: 'pr', url: 'https://github.com/o/r/pull/20' })
     expect(target(issue(2, 'todo'), s)).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/2' })
   })

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code hook: forward the hook payload (stdin) to a local devboard, tagged with the
-# session's DEVBOARD_ISSUE/DEVBOARD_VERB. A no-op when nothing is listening. See docs/devboard.md.
+# session's DEVBOARD_ISSUE/DEVBOARD_VERB/DEVBOARD_RUNNER. A no-op when nothing is listening. See docs/devboard.md.
 #
 #   devboard-hook SessionStart < payload.json
 # Never print to stdout and always exit 0: a PermissionRequest/PreToolUse hook's stdout and
@@ -20,6 +20,7 @@ curl --silent --max-time 1 \
   -H 'Content-Type: application/json' \
   -H "X-Devboard-Issue: ${DEVBOARD_ISSUE:-}" \
   -H "X-Devboard-Verb: ${DEVBOARD_VERB:-}" \
+  -H "X-Devboard-Runner: ${DEVBOARD_RUNNER:-}" \
   --data-binary @- \
   "http://127.0.0.1:${port:-4300}/hooks/${1:-unknown}" \
   >/dev/null 2>&1 || true

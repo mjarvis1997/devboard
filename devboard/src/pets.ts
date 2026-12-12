@@ -107,9 +107,9 @@ export function activeVerb(sessions: Session[]): string | null {
 
 export type Target = { kind: 'session' | 'pr' | 'plan' | 'issue'; url: string }
 
-// The need's session if it has a Claude app URL, else the plan page or the stage PR, else the issue.
+// The need's session if it has a Join link, else the plan page or the stage PR, else the issue.
 export function clickTarget(issue: BoardIssue | undefined, need: IssueNeed | null, issueUrl: string | null): Target | null {
-  if (need?.session?.remoteUrl) return { kind: 'session', url: need.session.remoteUrl }
+  if (need?.session?.joinUrl) return { kind: 'session', url: need.session.joinUrl }
   if (issue?.stage === 'plan_review' && issue.hasPlan) return { kind: 'plan', url: planPath(issue.id) }
   if ((issue?.stage === 'working' || issue?.stage === 'work_review') && issue.workPr) return { kind: 'pr', url: issue.workPr.url }
   const url = issue?.url ?? issueUrl
