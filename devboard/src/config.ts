@@ -5,7 +5,8 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { githubRepo } from './access'
 import { devboardHome } from './home'
-import { MOMENTS, parseTracker, type Tracker } from './tracker'
+import { KINDS, type CodeConfig, type IssuesConfig } from './hosts'
+import { MOMENTS, parseTracker, type Moments } from './tracker'
 
 export interface TestDbStation {
   lockDir: string
@@ -33,7 +34,8 @@ export interface Workflow {
 }
 
 export interface Config {
-  project: string
+  issues: IssuesConfig
+  code: CodeConfig
   sessionPrefix: string
   // Work branches are <branchPrefix><n>-<slug>; the board finds work PRs by it.
   branchPrefix: string
@@ -42,7 +44,7 @@ export interface Config {
   port: number
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
   // Moment → actions for `devboard track`; a moment not in it runs nothing.
-  tracker: Tracker
+  tracker: Moments
   // null when the file has no workflow object: the skills then read CLAUDE.md's ## Ticket workflow.
   workflow: Workflow | null
 }
@@ -58,7 +60,11 @@ const SERVERS_KEYS = ['lockDir', 'up', 'down', 'appPort', 'serveWorktreePrefix']
 // Every dotted key this version knows, for config set and doctor's not-stated list. A function: tracker.ts imports this module.
 export function configKeys(): string[] {
   return [
-    'project',
+    'issues',
+    'issues.kind',
+    'issues.project',
+    'code',
+    'code.kind',
     'sessionPrefix',
     'branchPrefix',
     'claudeArgs',
@@ -110,14 +116,43 @@ export function expand(value: string, env: Record<string, string | undefined>, k
   })
 }
 
+function kindOf(v: Obj, at: string, known: Record<string, unknown>, label: string): string {
+  const kind = v.kind
+  if (typeof kind !== 'string' || !Object.hasOwn(known, kind)) {
+    throw new ConfigError(`${label}: ${at}.kind must be one of ${Object.keys(known).join(', ')}`)
+  }
+  return kind
+}
+
+function parseIssues(v: unknown, label: string): IssuesConfig {
+  if (v === undefined) throw new ConfigError(`${label}: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/devboard.md#configuration)`)
+  if (!isObj(v)) throw new ConfigError(`${label}: issues must be an object`)
+  const kind = kindOf(v, 'issues', KINDS.issues, label)
+  const keys = KINDS.issues[kind].keys
+  only(v, 'issues.', ['kind', ...keys], label)
+  return Object.freeze({ kind, ...Object.fromEntries(keys.map((k) => [k, str(v, k, 'issues.', label)])) }) as IssuesConfig
+}
+
+function parseCode(v: unknown, label: string): CodeConfig {
+  if (v === undefined) throw new ConfigError(`${label}: code is required: add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
+  if (!isObj(v)) throw new ConfigError(`${label}: code must be an object`)
+  const kind = kindOf(v, 'code', KINDS.code, label)
+  only(v, 'code.', ['kind'], label)
+  return Object.freeze({ kind }) as CodeConfig
+}
+
 export function parseConfig(raw: unknown, env: Record<string, string | undefined> = process.env, label: string = CONFIG_FILE): Config {
   if (!isObj(raw)) throw new ConfigError(`${label}: must be a JSON object`)
   const moved = MOVED_KEYS.filter((k) => k in raw)
   if (moved.length) {
     throw new ConfigError(`${label}: ${moved.join(', ')} ${moved.length > 1 ? 'are' : 'is'} no longer read: remove ${moved.length > 1 ? 'them' : 'it'}, and move the env file to a profile (docs/devboard.md#profiles)`)
   }
-  only(raw, '', ['project', 'sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
-  const project = str(raw, 'project', '', label)!
+  if ('project' in raw) {
+    throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
+  }
+  only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations', 'tracker', 'workflow'], label)
+  const issues = parseIssues(raw.issues, label)
+  const code = parseCode(raw.code, label)
   const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
   // Used in tmux session names and a regex, so keep it to plain characters.
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(sessionPrefix)) throw new ConfigError(`${label}: sessionPrefix must be letters, digits, and _`)
@@ -160,7 +195,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
     }
   }
 
-  const tracker = parseTracker(raw.tracker, label)
+  const tracker = parseTracker(raw.tracker, label, issues.kind, KINDS.issues[issues.kind].actions)
 
   let workflow: Workflow | null = null
   if (raw.workflow != null) {
@@ -175,7 +210,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
     workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
   }
 
-  return Object.freeze({ project, sessionPrefix, branchPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
+  return Object.freeze({ issues, code, sessionPrefix, branchPrefix, claudeArgs: [...claudeArgs], port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
@@ -250,7 +285,8 @@ export function loadConfig(root: string, env: Env = process.env, home: string = 
 // What devboard init writes: every key at its default, stations off.
 export function defaultConfig(project: string): Obj {
   return {
-    project,
+    issues: { kind: 'github', project },
+    code: { kind: 'github' },
     sessionPrefix: 'dev',
     branchPrefix: DEFAULT_BRANCH_PREFIX,
     claudeArgs: [],

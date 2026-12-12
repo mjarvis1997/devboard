@@ -6,7 +6,7 @@ export const MOMENTS = ['filed', 'refined', 'plan-started', 'plan-ready', 'work-
 export type Moment = (typeof MOMENTS)[number]
 
 export type TrackerAction = { move: { field: string; option: string } } | { comment: string } | { assign: string }
-export type Tracker = Partial<Record<Moment, TrackerAction[]>>
+export type Moments = Partial<Record<Moment, TrackerAction[]>>
 
 export function isMoment(s: string): s is Moment {
   return (MOMENTS as readonly string[]).includes(s)
@@ -27,9 +27,10 @@ function nonEmpty(v: unknown, at: string, label: string): string {
   return v
 }
 
-function parseAction(raw: unknown, at: string, label: string): TrackerAction {
+function parseAction(raw: unknown, at: string, label: string, kind: string, supported: readonly string[]): TrackerAction {
   if (!isObj(raw) || Object.keys(raw).length !== 1) fail(at, 'must be an object with one of move, comment, assign', label)
   const [key] = Object.keys(raw)
+  if (['move', 'comment', 'assign'].includes(key) && !supported.includes(key)) throw new ConfigError(`${label}: ${at}: ${key} is not supported by the ${kind} tracker`)
   const v = raw[key]
   switch (key) {
     case 'move': {
@@ -46,14 +47,15 @@ function parseAction(raw: unknown, at: string, label: string): TrackerAction {
   fail(at, `has unknown action ${key}; one of move, comment, assign`, label)
 }
 
-export function parseTracker(raw: unknown, label: string = CONFIG_FILE): Tracker {
+// supported: the actions the configured tracker kind can run; any other is a config error.
+export function parseTracker(raw: unknown, label: string = CONFIG_FILE, kind = 'github', supported: readonly string[] = ['move', 'comment', 'assign']): Moments {
   if (raw === undefined) return {}
   if (!isObj(raw)) fail('tracker', 'must be an object', label)
-  const tracker: Tracker = {}
+  const tracker: Moments = {}
   for (const [moment, actions] of Object.entries(raw)) {
     if (!isMoment(moment)) fail('tracker', `has unknown moment ${moment}; one of ${MOMENTS.join(', ')}`, label)
     if (!Array.isArray(actions)) fail(`tracker.${moment}`, 'must be an array of actions', label)
-    tracker[moment] = actions.map((a, i) => parseAction(a, `tracker.${moment}[${i}]`, label))
+    tracker[moment] = actions.map((a, i) => parseAction(a, `tracker.${moment}[${i}]`, label, kind, supported))
   }
   return tracker
 }

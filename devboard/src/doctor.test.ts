@@ -55,7 +55,7 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
   }
 }
 
-const c = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', up: 'bin/dev/dev-stack.sh up', down: 'bin/dev/dev-stack.sh down' } } })
+const c = parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/l', up: 'bin/dev/dev-stack.sh up', down: 'bin/dev/dev-stack.sh down' } } })
 const failing = async (d: DoctorDeps) => (await doctor(c, d)).filter((r) => r.status === 'fail').map((r) => r.name)
 
 describe('doctor', () => {
@@ -95,7 +95,7 @@ describe('doctor', () => {
   })
 
   test('no servers station and no test DB give two info lines and no failure', async () => {
-    const results = await doctor(parseConfig({ project: 'Board' }), deps())
+    const results = await doctor(parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' } }), deps())
     expect(results.filter((r) => r.name === 'dev servers' || r.name === 'test DB')).toMatchObject([
       { name: 'dev servers', status: 'info', group: 'optional' },
       { name: 'test DB', status: 'info', group: 'optional' },
@@ -110,7 +110,7 @@ describe('doctor', () => {
   })
 
   test('server scripts may be absolute paths outside the checkout', async () => {
-    const abs = parseConfig({ project: 'Board', stations: { servers: { lockDir: '/l', up: '/h/.devboard/repos/o/r/bin/dev-stack.sh up', down: '/h/.devboard/repos/o/r/bin/dev-stack.sh down' } } })
+    const abs = parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/l', up: '/h/.devboard/repos/o/r/bin/dev-stack.sh up', down: '/h/.devboard/repos/o/r/bin/dev-stack.sh down' } } })
     expect((await doctor(abs, deps({ files: { '/h/.devboard/repos/o/r/bin/dev-stack.sh': '#!/bin/sh' } }))).filter((r) => r.status === 'fail')).toEqual([])
     expect((await doctor(abs, deps())).filter((r) => r.status === 'fail').map((r) => r.name)).toEqual(['servers: /h/.devboard/repos/o/r/bin/dev-stack.sh'])
   })
@@ -188,7 +188,7 @@ describe('doctor', () => {
     expect(notStated(noWorkflow)).toEqual(['workflow (read from CLAUDE.md)'])
     expect(notStated({ ...noWorkflow, workflow: null })).toEqual(['workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
-    expect(notStated({ project: 'Board', stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
+    expect(notStated({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'claudeArgs', 'port', 'stations.testDb', 'tracker', 'workflow (read from CLAUDE.md)'])
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 

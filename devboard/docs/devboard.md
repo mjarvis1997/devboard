@@ -232,10 +232,14 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
 
 The committed file wins when it exists, and the per-user file is then ignored; the two are never merged. `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists. Defaults stay in code, so a file that leaves a key out gets its default and a release that adds a key doesn't break an older file; [`devboard doctor`](#doctor) lists the keys a file doesn't state. With neither file, or an invalid one, devboard stops with an error naming the file and the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. `envFile`, `secrets`, and `bot`, which older versions read, are errors that say to remove them: the token and identity come from your [profile](#profiles). [`devboard.example.json`](../devboard.example.json) is a full example.
 
+`issues` and `code` are required: they declare the issue tracker (issues, the board, its moves, comments, and assignees) and the code host (PRs, accounts, and repo settings) the repo uses. Each is an object with a `kind`; `github` is the only kind of either for now, and the GitHub tracker also needs `project`, the board's title. A file without either is an error that shows what to add. A top-level `project`, which older versions read, is an error that says to move it into `issues`.
+
 ```jsonc
 {
-  // GitHub project the tracker's move actions set fields on; the board doesn't read it; required
-  "project": "my-app",
+  // the issue tracker; required. project: the GitHub project the tracker's move actions set fields on; the board doesn't read it
+  "issues": { "kind": "github", "project": "my-app" },
+  // the code host: PRs, accounts, and repo settings; required
+  "code": { "kind": "github" },
   // tmux session names: <prefix>-<verb>-<issue>; default "dev"
   "sessionPrefix": "app",
   // work branches are <branchPrefix><id>-<slug>, the prefix used as written; letters, digits, ., _, -, and /; default "claude/"
@@ -305,17 +309,17 @@ The skills never set a project field by name. At each workflow moment they run `
 
 Each action is an object with one key:
 
-- `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
+- `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `issues.project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
 - `comment`: `"<text>"` comments the text on the issue, as is.
 - `assign`: `"<login>"` adds an assignee; `"me"` is `$GITHUB_USERNAME`, the dev, not `gh`'s `@me`, which in a session is often the bot account.
 
-Unknown moments, unknown action keys, and empty strings are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
+Unknown moments, unknown action keys, empty strings, and an action the configured tracker kind can't run (`tracker.plan-started[0]: move is not supported by the <kind> tracker`) are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
 
 The standard mapping, which `/devboard:setup` offers and this repo uses, keeps a GitHub board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `work-ready` → `In Review`, each a `move` on `Status`. `plan-ready` has no action, so the issue stays `In Progress` while its plan waits for approval: `In Review` means finished work that waits for review, as on an agile board.
 
 ### Project board
 
-devboard finds the board by exact title among the repo owner's projects: the title must equal `project`, case included. The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); only the [tracker](#tracker)'s `move` actions write to it. With the standard mapping its Status field needs the options `Backlog`, `To Do`, `In Progress`, and `In Review`, matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed ([`STATUS`](../src/traces.ts)). Other options, such as `Done`, are ignored. `/devboard:setup` makes those changes, when it writes the standard mapping, as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)). `devboard status <n> [<status>]` prints or sets an issue's Status by hand.
+devboard finds the board by exact title among the repo owner's projects: the title must equal `issues.project`, case included. The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); only the [tracker](#tracker)'s `move` actions write to it. With the standard mapping its Status field needs the options `Backlog`, `To Do`, `In Progress`, and `In Review`, matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed ([`STATUS`](../src/traces.ts)). Other options, such as `Done`, are ignored. `/devboard:setup` makes those changes, when it writes the standard mapping, as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)). `devboard status <n> [<status>]` prints or sets an issue's Status by hand.
 
 ## Happy path
 

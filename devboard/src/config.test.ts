@@ -2,14 +2,16 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { KINDS } from './hosts'
 import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, userConfigFile } from './config'
 
 const env = { TMPDIR: '/var/tmp/' }
 
 describe('parseConfig', () => {
-  test('defaults: only project is required, no stations', () => {
-    expect(parseConfig({ project: 'p' }, env)).toEqual({
-      project: 'p',
+  test('defaults: only issues and code are required, no stations', () => {
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env)).toEqual({
+      issues: { kind: 'github', project: 'p' },
+      code: { kind: 'github' },
       sessionPrefix: 'dev',
       branchPrefix: 'claude/',
       claudeArgs: [],
@@ -21,22 +23,22 @@ describe('parseConfig', () => {
   })
 
   test('branchPrefix: a custom value is kept, as written', () => {
-    expect(parseConfig({ project: 'p', branchPrefix: 'feature/' }, env).branchPrefix).toBe('feature/')
-    expect(parseConfig({ project: 'p', branchPrefix: 'jarvis-' }, env).branchPrefix).toBe('jarvis-')
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'feature/' }, env).branchPrefix).toBe('feature/')
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'jarvis-' }, env).branchPrefix).toBe('jarvis-')
     expect(defaultConfig('p').branchPrefix).toBe('claude/')
     expect(configKeys()).toContain('branchPrefix')
   })
 
   test('null stations are the same as omitted', () => {
-    expect(parseConfig({ project: 'p', stations: { testDb: null, servers: null } }, env).stations).toEqual({ testDb: null, servers: null })
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: null, servers: null } }, env).stations).toEqual({ testDb: null, servers: null })
   })
 
   test('a null workflow is the same as omitted', () => {
-    expect(parseConfig({ project: 'p', workflow: null }, env).workflow).toBeNull()
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: null }, env).workflow).toBeNull()
   })
 
   test('a partial workflow fills the rest with defaults', () => {
-    expect(parseConfig({ project: 'p', workflow: { verify: 'bun test' } }, env).workflow).toEqual({
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: { verify: 'bun test' } }, env).workflow).toEqual({
       worktreeSetup: '',
       verify: 'bun test',
       commitAreas: '',
@@ -50,13 +52,14 @@ describe('parseConfig', () => {
 
   test("defaultConfig parses to every key's default", () => {
     const c = parseConfig(defaultConfig('p'), env)
-    expect(c).toEqual({ ...parseConfig({ project: 'p' }, env), workflow: parseConfig({ project: 'p', workflow: {} }, env).workflow })
+    expect(c).toEqual({ ...parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env), workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: {} }, env).workflow })
   })
 
   test("a full config, with lock dirs expanded and station defaults filled", () => {
     const c = parseConfig(
       {
-        project: 'my-app',
+        issues: { kind: 'github', project: 'my-app' },
+        code: { kind: 'github' },
         sessionPrefix: 'af',
         claudeArgs: ['--model', 'm'],
         stations: {
@@ -74,24 +77,24 @@ describe('parseConfig', () => {
   test('errors name the bad key', () => {
     const bad: [unknown, string][] = [
       [[], 'must be a JSON object'],
-      [{}, 'project must be'],
-      [{ project: 'p', sesionPrefix: 'x' }, 'unknown key sesionPrefix'],
-      [{ project: 'p', sessionPrefix: 'a-b' }, 'sessionPrefix must be'],
-      [{ project: 'p', branchPrefix: '' }, 'branchPrefix must be'],
-      [{ project: 'p', branchPrefix: '/x' }, 'branchPrefix must be'],
-      [{ project: 'p', branchPrefix: '-x' }, 'branchPrefix must be'],
-      [{ project: 'p', branchPrefix: 'a b' }, 'branchPrefix must be'],
-      [{ project: 'p', branchPrefix: 1 }, 'branchPrefix must be'],
-      [{ project: 'p', claudeArgs: '--model m' }, 'claudeArgs must be'],
-      [{ project: 'p', port: '4301' }, 'port must be a port number'],
-      [{ project: 'p', port: 70000 }, 'port must be a port number'],
-      [{ project: 'p', stations: { db: {} } }, 'unknown key stations.db'],
-      [{ project: 'p', stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],
-      [{ project: 'p', stations: { servers: { lockDir: '/x' } } }, 'stations.servers.down must be'],
-      [{ project: 'p', stations: { servers: { lockDir: '/x', down: 'd', appPort: '3000' } } }, 'stations.servers.appPort must be'],
-      [{ project: 'p', workflow: 'x' }, 'workflow must be an object'],
-      [{ project: 'p', workflow: { verfy: 'x' } }, 'unknown key workflow.verfy'],
-      [{ project: 'p', workflow: { verify: 1 } }, 'workflow.verify must be a string'],
+      [{}, 'issues is required'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sesionPrefix: 'x' }, 'unknown key sesionPrefix'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'a-b' }, 'sessionPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: '' }, 'branchPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: '/x' }, 'branchPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: '-x' }, 'branchPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'a b' }, 'branchPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 1 }, 'branchPrefix must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, claudeArgs: '--model m' }, 'claudeArgs must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: '4301' }, 'port must be a port number'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 70000 }, 'port must be a port number'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { db: {} } }, 'unknown key stations.db'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/x' } } }, 'stations.servers.down must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/x', down: 'd', appPort: '3000' } } }, 'stations.servers.appPort must be'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: 'x' }, 'workflow must be an object'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: { verfy: 'x' } }, 'unknown key workflow.verfy'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: { verify: 1 } }, 'workflow.verify must be a string'],
     ]
     for (const [raw, message] of bad) expect(() => parseConfig(raw, env)).toThrow(message)
   })
@@ -99,18 +102,52 @@ describe('parseConfig', () => {
 
 describe('parseConfig, tracker', () => {
   test('the tracker key is parsed into moment → actions', () => {
-    const c = parseConfig({ project: 'p', tracker: { filed: [{ move: { field: 'Status', option: 'Backlog' } }] } }, env)
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, tracker: { filed: [{ move: { field: 'Status', option: 'Backlog' } }] } }, env)
     expect(c.tracker).toEqual({ filed: [{ move: { field: 'Status', option: 'Backlog' } }] })
-    expect(() => parseConfig({ project: 'p', tracker: { done: [] } }, env)).toThrow('tracker has unknown moment done')
+    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, tracker: { done: [] } }, env)).toThrow('tracker has unknown moment done')
+  })
+})
+
+describe('parseConfig, issues and code', () => {
+  const code = { kind: 'github' }
+  const issues = { kind: 'github', project: 'p' }
+  test('both are required, with an error naming the fix', () => {
+    expect(() => parseConfig({ code }, env)).toThrow('devboard.json: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/devboard.md#configuration)')
+    expect(() => parseConfig({ issues }, env)).toThrow('devboard.json: code is required: add "code": { "kind": "github" } (docs/devboard.md#configuration)')
+  })
+
+  test('an unknown kind lists the known ones; a kind\'s keys are checked', () => {
+    expect(() => parseConfig({ issues: { kind: 'linear' }, code }, env)).toThrow('devboard.json: issues.kind must be one of github')
+    expect(() => parseConfig({ issues, code: { kind: 'gitlab' } }, env)).toThrow('devboard.json: code.kind must be one of github')
+    expect(() => parseConfig({ issues: { kind: 'github' }, code }, env)).toThrow('devboard.json: issues.project must be a non-empty string')
+    expect(() => parseConfig({ issues: { ...issues, team: 't' }, code }, env)).toThrow('devboard.json: unknown key issues.team')
+    expect(() => parseConfig({ issues, code: { kind: 'github', host: 'h' } }, env)).toThrow('devboard.json: unknown key code.host')
+  })
+
+  test('a top-level project is an error that says where it moved', () => {
+    expect(() => parseConfig({ project: 'Board' }, env)).toThrow(
+      'devboard.json: project is no longer read: replace it with "issues": { "kind": "github", "project": "Board" } and add "code": { "kind": "github" } (docs/devboard.md#configuration)',
+    )
+  })
+
+  test("a moment's action the tracker kind can't run is an error", () => {
+    KINDS.issues.test = { actions: ['comment'], keys: [] }
+    try {
+      const tracker = { 'plan-started': [{ comment: 'x' }, { move: { option: 'In Progress' } }] }
+      expect(() => parseConfig({ issues: { kind: 'test' }, code, tracker }, env)).toThrow('devboard.json: tracker.plan-started[1]: move is not supported by the test tracker')
+      expect(parseConfig({ issues: { kind: 'test' }, code, tracker: { filed: [{ comment: 'x' }] } }, env).issues).toEqual({ kind: 'test' } as never)
+    } finally {
+      delete KINDS.issues.test
+    }
   })
 })
 
 describe('parseConfig, keys that moved to the profile', () => {
   test('envFile, secrets, and bot are errors that name the keys and the fix', () => {
-    expect(() => parseConfig({ project: 'p', envFile: '.env.claude', secrets: 'op', bot: 'b' }, env)).toThrow(
+    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, envFile: '.env.claude', secrets: 'op', bot: 'b' }, env)).toThrow(
       'devboard.json: envFile, secrets, bot are no longer read: remove them, and move the env file to a profile (docs/devboard.md#profiles)',
     )
-    expect(() => parseConfig({ project: 'p', bot: 'b' }, env)).toThrow('devboard.json: bot is no longer read: remove it')
+    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, bot: 'b' }, env)).toThrow('devboard.json: bot is no longer read: remove it')
   })
 })
 
@@ -147,30 +184,30 @@ describe('loadConfig', () => {
     const { root, env, user } = dirs()
     writeFileSync(user, '{ "project": ')
     expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: not valid JSON`)
-    writeFileSync(user, '{ "project": "u", "port": "x" }')
+    writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" }, "port": "x" }')
     expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: port must be`)
-    writeFileSync(user, '{ "project": "u" }')
+    writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" } }')
     const l = readConfig(root, env, '/h', origin)
-    expect(l.config.project).toBe('u')
+    expect(l.config.issues.project).toBe('u')
     expect(l.source).toEqual({ path: user, committed: false })
-    expect(l.raw).toEqual({ project: 'u' })
+    expect(l.raw).toEqual({ issues: { kind: 'github', project: 'u' }, code: { kind: 'github' } })
   })
 
   test('the committed file wins over the per-user one', () => {
     const { root, env, user } = dirs()
-    writeFileSync(user, '{ "project": "u" }')
-    writeFileSync(join(root, 'devboard.json'), '{ "project": "c" }')
+    writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" } }')
+    writeFileSync(join(root, 'devboard.json'), '{ "issues": { "kind": "github", "project": "c" }, "code": { "kind": "github" } }')
     const l = readConfig(root, env, '/h', origin)
-    expect(l.config.project).toBe('c')
+    expect(l.config.issues.project).toBe('c')
     expect(l.source).toEqual({ path: join(root, 'devboard.json'), committed: true })
   })
 })
 
 describe('dashboardPort', () => {
   test('DEVBOARD_PORT wins over the config port', () => {
-    const c = parseConfig({ project: 'p', port: 4301 }, env)
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4301 }, env)
     expect(dashboardPort(c, {})).toBe(4301)
     expect(dashboardPort(c, { DEVBOARD_PORT: '4310' })).toBe(4310)
-    expect(dashboardPort(parseConfig({ project: 'p' }, env), {})).toBe(4300)
+    expect(dashboardPort(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env), {})).toBe(4300)
   })
 })
