@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-12
+* **Runners**: the Harness layer and the Open list say Claude Code is devboard's only runner today, behind the runner seam, in [Purpose](/purpose.md).
+
 ## 2026-12-11
 * **Scout removed**: the skills list no longer has scout, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).
 * **Ticket workflow**: the repo settings the skills read moved from `CLAUDE.md` to the `workflow` object in `devboard.json`, in [Claude ticket workflow](/dev/claude-ticket-workflow.md).

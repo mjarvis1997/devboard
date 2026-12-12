@@ -50,7 +50,7 @@ If a run fails, re-run it from the Actions tab: it skips a version that is alrea
 ### Upgrading
 
 - **0.28**: every `devboard.json` must declare its tracker and code host, and `project` moves into the tracker: replace `"project": "<board title>"` with `"issues": { "kind": "github", "project": "<board title>" }` and add `"code": { "kind": "github" }` ([Configuration](#configuration)). Until then devboard stops with an error that shows the change.
-- **0.29**: `claudeArgs` is gone. In `devboard.json`, replace `"claudeArgs": [...]` with `"runnerArgs": { "claude": [...] }` ([Configuration](#configuration)); in a profile in `~/.devboard/profiles.json`, with `"runners": { "claude": { "type": "claude", "args": [...] } }` ([Profiles](#profiles)). Until then devboard stops with an error that shows the change.
+- **0.31**: `claudeArgs` is gone. In `devboard.json`, replace `"claudeArgs": [...]` with `"runnerArgs": { "claude": [...] }` ([Configuration](#configuration)); in a profile in `~/.devboard/profiles.json`, with `"runners": { "claude": { "type": "claude", "args": [...] } }` ([Profiles](#profiles)). Until then devboard stops with an error that shows the change.
 
 ## Starting it
 
