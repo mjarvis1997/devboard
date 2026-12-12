@@ -13,7 +13,7 @@ Base everything on the repo's real code, scripts, and docs. Never invent a comma
 
 ## 1. Survey
 
-Read the README, any existing `CLAUDE.md`, `.claude/settings.json`, the repo's config (`devboard config`, which prints the file it read, committed or per-user, or fails when there is none), `.env.claude`, `.gitignore` and `.git/info/exclude`, package manifests, CI config, `docs/`, and scripts folders. Note:
+Read the README, any existing `CLAUDE.md`, `.claude/settings.json`, the repo's config (`devboard config`, which prints the file it read, committed or per-user, or fails when there is none), `.gitignore` and `.git/info/exclude`, package manifests, CI config, `docs/`, and scripts folders. Note:
 
 * how the repo installs dependencies, tests, typechecks, lints, and runs the app, and which ports it uses;
 * its top-level areas or packages;
@@ -21,7 +21,6 @@ Read the README, any existing `CLAUDE.md`, `.claude/settings.json`, the repo's c
 * whether tests share a database;
 * whether it already has a background dev-stack script and a worktree setup script.
 
-* **Old names**: the plugin used to be called `factory`. If the repo's `CLAUDE.md` or `docs/` mention `/factory:` or "the `factory` plugin", list the places, and offer to rewrite them to `/devboard:` and "the `devboard` plugin" with the rest of the diff in step 6.
 * **Template repo**: if `scripts/init.ts` exists (it deletes itself once run), the repo was made from web-db-factory and not initialised. Ask for the app name, ports, session prefix, and board title, run `bun run init` with them, and continue.
 * **Empty repo** (no app yet): say that [web-db-factory](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#7-starting-fresh) starts a Bun + React + Prisma + Postgres app with all of this done, and ask whether to stop there or set up only the workflow files.
 
@@ -60,7 +59,7 @@ Follow [account.md](./account.md). It only reads and proposes. Setup never chang
 
 With a per-user config, setup writes nothing into the checkout ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#what-setup-writes-by-config-location)): skip the cleanups in 5.1, the docs in 5.6, the page in 5.8, and the skill in 5.9, and collect what was found for the report's **Found, not changed**. Only the per-user config, its scripts folder, and `.git/info/exclude` change.
 
-1. **`.claude/settings.json`**: never add the plugin's entries; the plugin comes with devboard (repo-setup.md section 1). With a committed config, remove `extraKnownMarketplaces.ragtag` and `enabledPlugins["factory@ragtag"]` when they are there, drop a parent object left empty, and delete the file when nothing else is left in it, remove any `devboard-hook` entries from the repo's own `hooks` block too, and apply the `/factory:` renames from step 1. With a per-user config, list these and the `/factory:` places for the report instead.
+1. **`.claude/settings.json`**: never add the plugin's entries; the plugin comes with devboard (repo-setup.md section 1). With a committed config, remove `extraKnownMarketplaces.ragtag` and `enabledPlugins["factory@ragtag"]` when they are there, drop a parent object left empty, and delete the file when nothing else is left in it, and remove any `devboard-hook` entries from the repo's own `hooks` block too. With a per-user config, list these for the report instead.
 2. **The config**, written only with the CLI, never by editing the JSON by hand:
    * With no config yet, run `devboard init --project <title>` (add `--committed` if the user chose a committed file). `<title>` is the board's exact title from step 3; when step 3 skipped without finding one, ask the user for it. `init` writes every key at its default and prints the file's path.
    * Then `devboard config set <key> <value>` for each value that differs from the default: `sessionPrefix`, `port`, `claudeArgs` (a JSON array) when the user chose a pin, and `branchPrefix` when the user wants work branches under another prefix than `claude/` (ask only when they bring it up; the `devboard config` output shown in section 6 lists it either way). Nothing about the token or account: those are in each developer's profile.
@@ -79,7 +78,7 @@ With a per-user config, setup writes nothing into the checkout ([repo-setup.md](
 4. **Tailnet**: change nothing. When the repo has `stations.servers`, the report states that the frontend dev server must listen on all interfaces and accept `.ts.net` hosts, so a served branch opens from a phone.
 5. **Ignore `.claude/worktrees/`**, unless `git check-ignore -q .claude/worktrees/x` already passes: with a committed config, add it to `.gitignore`; with a per-user one, to the file `git rev-parse --git-path info/exclude` prints (create it if missing), so the checkout stays unchanged.
 6. **Docs**, with a committed config only: follow [docs.md](./docs.md). It covers the OKF bundle or its migration, the check test, and the workflow docs from `templates/docs/`.
-7. **Workflow settings**: `devboard config set workflow.<key> "<value>"` for each key in repo-setup.md's [table](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings). Fill each key from what the repo actually has, and leave a key at `""` rather than guess. `workflow.docs` is `docs/index.md` when the repo has the bundle. Leave `workflow.commitFormat` at its default unless the repo already follows another rule. Write no `## Ticket workflow` section, and no other section of `CLAUDE.md`: the plugin carries the session rules ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#1-the-plugin-comes-with-devboard)). When the repo's `CLAUDE.md` already has a `## Ticket workflow` section, move its bullets into `workflow` with `config set`. With a committed config, offer to delete the section as part of the diff in step 6; if the user keeps it, run `devboard config set workflow null` instead: the skills read `CLAUDE.md` only when the config has no `workflow`, and `init` writes one. With a per-user config, leave the section in place and list it for the report: the config's `workflow` wins, so it is never read.
+7. **Workflow settings**: `devboard config set workflow.<key> "<value>"` for each key in repo-setup.md's [table](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings). Fill each key from what the repo actually has, and leave a key at `""` rather than guess. `workflow.docs` is `docs/index.md` when the repo has the bundle. Leave `workflow.commitFormat` at its default unless the repo already follows another rule. Write nothing into `CLAUDE.md`: the plugin carries the session rules ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#1-the-plugin-comes-with-devboard)).
 8. **Commit areas**: if the repo has several packages or top-level areas, write the area list, how to derive the area from `git diff --cached --name-only`, and joining several areas with `/` ([Commit messages](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#commit-messages)). With a committed config, fill in the "Commit messages" section of `docs/dev/claude-ticket-workflow.md` and point `workflow.commitAreas` at it; with a per-user one, put the rule itself in `workflow.commitAreas`. A single-area repo leaves the key at `""`.
 9. **Testing**: if verifying takes more than a command or two, list the test, typecheck, and lint commands per area and when to run them. With a committed config, write them to `.claude/skills/testing/SKILL.md` and point `workflow.verify` at it; with a per-user one, put the list itself in `workflow.verify`.
 
@@ -104,7 +103,7 @@ Mention the `workflow` keys you left at `""`, and why.
 
 When the repo has `stations.servers`, add: the frontend dev server must listen on all interfaces and accept `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch opens from a phone.
 
-With a per-user config, end with **Found, not changed**: the cleanups from 5.1 (old plugin entries, `devboard-hook` entries, `/factory:` places), the old-setup items from account.md, an existing `## Ticket workflow` section, and old `claude-remote.sh` scripts or aliases, each with where it is.
+With a per-user config, end with **Found, not changed**: the cleanups from 5.1 (old plugin entries, `devboard-hook` entries) and old `claude-remote.sh` scripts or aliases, each with where it is.
 
 End the report with the GitHub settings ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#5-github-repo-settings)), as one line and the commands, unless doctor's Optional lines `main ruleset`, `bot-branches ruleset`, and `delete branch on merge` are all ✓. Fill in `<owner>/<repo>`; leave out the command for a line that is already ✓. Write nothing to the repo or the scratchpad for it.
 

@@ -4,7 +4,7 @@
 
 Implements the plan `/p <issue>` wrote to this laptop's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
 
-The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
+The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## 1. Preconditions
 

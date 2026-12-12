@@ -30,7 +30,6 @@ The diff can be large, so keep it mechanical and show a summary (pages moved, pa
    Change no prose except links that must move.
 3. **Index**: `docs/index.md` gets the `okf_version: "0.2"` frontmatter and a `# Section` per folder. It replaces the README's docs map. If the README had a tree of the docs, keep one: put the `okf-tree` markers from `okf.ts` where the tree was and run `bun test/okf.ts tree`. Order each folder's index like the old tree, since the generated tree follows index order. Otherwise the map becomes one line linking `docs/index.md`. Each folder gets an `index.md` that lists its pages with their descriptions, as `* [Title](file.md) - description`. A `README.md` inside `docs/` that already lists a folder becomes that folder's `index.md`.
 4. **Log**: `docs/log.md` starts with `## <today>` and an **Initialization** bullet.
-5. **`CLAUDE.md`**: point "Finding documentation" (or its equivalent) and **Docs** at `docs/index.md`.
 
 ## The check
 

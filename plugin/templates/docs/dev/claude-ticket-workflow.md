@@ -2,7 +2,6 @@
 type: Guide
 title: Claude ticket workflow
 description: How this repo uses the devboard plugin's ticket workflow, and its commit message areas.
-resource: ../../CLAUDE.md
 tags: [dev, claude, workflow]
 ---
 

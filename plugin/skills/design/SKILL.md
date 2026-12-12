@@ -7,7 +7,7 @@ description: Draw two to four distinct directions for a UI element on a design c
 
 `/devboard:design <element and goal>`
 
-The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, or GitHub write, and no code edit. That makes it the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it. Where it sits in the flow is in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#design-step); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys, or, when it exits 1, the `## Ticket workflow` section of the repo's `CLAUDE.md` ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
+The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, or GitHub write, and no code edit. That makes it the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it. Where it sits in the flow is in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#design-step); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
 
 ## When a caller runs it
 
