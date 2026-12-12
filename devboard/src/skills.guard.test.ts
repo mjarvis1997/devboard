@@ -28,7 +28,7 @@ test('the check catches a gh command', () => {
 })
 
 // Repo settings live only in devboard.json's workflow (plugin/docs/repo-setup.md#3-the-workflow-settings), never a CLAUDE.md section.
-const NO_TICKET_WORKFLOW = ['skills', 'templates']
+const NO_TICKET_WORKFLOW = ['skills', 'docs', 'templates']
 
 function ticketWorkflowLines(file: string, text: string): string[] {
   return text.split('\n').flatMap((line, i) => (line.includes('Ticket workflow') ? [`${file}:${i + 1}: ${line.trim()}`] : []))
