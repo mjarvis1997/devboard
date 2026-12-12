@@ -4,7 +4,7 @@ import { defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 import { GitHubClient } from './github/gh'
 import { GitHubIssueTracker } from './github/issues'
-import type { IssueTracker } from './hosts'
+import { HostError, type IssueTracker } from './hosts'
 
 const FIXTURES = new URL('../test/fixtures/locks', import.meta.url).pathname
 const servers = { lockDir: FIXTURES, up: 'bin/up --app', down: 'bin/down', appPort: 3000 }
@@ -58,7 +58,8 @@ function stub(
     stop: async () => { throw new Error('not in this test') },
     pluginDir: () => '/pkg/plugin',
     plansDir: () => '/data/devboard/plans/o/r',
-    username: () => 'dev',
+    me: async () => 'dev',
+    readFile: (path) => disk[path] ?? '',
     configFile: () => '/r/devboard.json',
     files: () => ({
       committed: '/r/devboard.json',
@@ -153,7 +154,7 @@ describe('cli helpers', () => {
 
   test("status on a tracker that can't move says so and exits 1", async () => {
     const s = stub()
-    const readOnly: IssueTracker = { kind: 'test', actions: new Set(), listIssues: async () => [], state: async () => 'Open' }
+    const readOnly = readOnlyTracker()
     s.deps.tracker = () => readOnly
     expect(await cli(['status', '252', 'In Progress'], s.deps)).toBe(1)
     expect(s.err).toEqual(["the test tracker can't move issues"])
@@ -366,6 +367,88 @@ describe('config set', () => {
     const s = stub()
     expect(await cli(['config', 'set', 'port', '1'], s.deps)).toBe(1)
     expect(s.err[0]).toContain('run devboard init')
+  })
+})
+
+function readOnlyTracker(): IssueTracker {
+  return {
+    kind: 'test',
+    actions: new Set(),
+    listIssues: async () => [],
+    view: async () => { throw new Error('not in this test') },
+    whoami: async () => 'bot',
+    state: async () => 'Open',
+  }
+}
+
+describe('devboard issue, me, and auth', () => {
+  test('view prints the issue as tracker-neutral JSON', async () => {
+    const raw = { number: 40, title: 'T', body: 'B', url: 'u', state: 'OPEN', labels: [{ name: 'bug' }], assignees: [{ login: 'dev' }], comments: [{ author: { login: 'bot' }, body: 'hi', createdAt: 'c' }] }
+    const s = stub({ 'issue view': JSON.stringify(raw) })
+    expect(await cli(['issue', 'view', '40'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out[0])).toEqual({ id: '40', title: 'T', body: 'B', url: 'u', state: 'open', labels: ['bug'], assignees: ['dev'], comments: [{ author: 'bot', body: 'hi', createdAt: 'c' }] })
+  })
+
+  test('create reads the body from stdin and prints id= url=', async () => {
+    const s = stub({ 'issue create': 'https://github.com/o/r/issues/41\n' }, 'the body')
+    expect(await cli(['issue', 'create', '--title', 'New', '--label', 'bug', '--body-file', '-'], s.deps)).toBe(0)
+    expect(s.calls).toEqual([['issue', 'create', '--title', 'New', '--body', 'the body', '--label', 'bug']])
+    expect(s.out).toEqual(['id=41 url=https://github.com/o/r/issues/41'])
+  })
+
+  test('edit, comment, assign me, and close', async () => {
+    const s = stub()
+    s.disk['/tmp/b.md'] = 'text'
+    expect(await cli(['issue', 'edit', '7', '--body-file', '/tmp/b.md'], s.deps)).toBe(0)
+    expect(await cli(['issue', 'comment', '7', '--body-file', '/tmp/b.md'], s.deps)).toBe(0)
+    expect(await cli(['issue', 'assign', '7', 'me'], s.deps)).toBe(0)
+    expect(await cli(['issue', 'close', '7', '--reason', 'not-planned'], s.deps)).toBe(0)
+    expect(s.calls).toEqual([
+      ['issue', 'edit', '7', '--body', 'text'],
+      ['issue', 'comment', '7', '--body', 'text'],
+      ['issue', 'edit', '7', '--add-assignee', 'dev'],
+      ['issue', 'close', '7', '--reason', 'not planned'],
+    ])
+    expect(s.out).toEqual(['#7 body updated', '#7 commented', '#7 assigned dev', '#7 closed (not-planned)'])
+  })
+
+  test('labels prints one per line', async () => {
+    const s = stub({ 'label list': JSON.stringify([{ name: 'bug' }, { name: 'scout' }]) })
+    expect(await cli(['issue', 'labels'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['bug', 'scout'])
+  })
+
+  test("an action the tracker can't do exits 3 and says so", async () => {
+    const s = stub({}, 'b')
+    s.deps.tracker = readOnlyTracker
+    for (const args of [['issue', 'create', '--title', 't', '--body-file', '-'], ['issue', 'close', '7', '--reason', 'completed'], ['issue', 'labels'], ['issue', 'assign', '7', 'x']]) {
+      expect(await cli(args, s.deps)).toBe(3)
+    }
+    expect(s.err).toEqual(["the test tracker can't create", "the test tracker can't close", "the test tracker can't labels", "the test tracker can't assign"])
+  })
+
+  test('bad usage exits 2', async () => {
+    for (const args of [['issue'], ['issue', 'view'], ['issue', 'view', '1', '2'], ['issue', 'create', '--body-file', '-'], ['issue', 'close', '7'], ['issue', 'close', '7', '--reason', 'wontfix'], ['issue', 'edit', '7'], ['issue', 'edit', '7', '--body-file', '-'], ['issue', 'labels', 'x'], ['issue', 'view', '7', '--nope'], ['me', 'x'], ['auth', 'x']]) {
+      const s = stub()
+      expect(await cli(args, s.deps)).toBe(2)
+      expect(s.calls).toEqual([])
+    }
+  })
+
+  test('me prints the dev login', async () => {
+    const s = stub()
+    expect(await cli(['me'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['dev'])
+  })
+
+  test('auth prints the tracker account, or exits 1 when unauthenticated', async () => {
+    const s = stub({ 'api user': 'bot\n' })
+    expect(await cli(['auth'], s.deps)).toBe(0)
+    expect(s.out[0]).toBe('issues=github as bot')
+    const bad = stub()
+    bad.deps.tracker = () => ({ ...readOnlyTracker(), whoami: async () => { throw new HostError('unauthenticated', 'HTTP 401') } })
+    expect(await cli(['auth'], bad.deps)).toBe(1)
+    expect(bad.err[0]).toContain('not authenticated')
   })
 })
 

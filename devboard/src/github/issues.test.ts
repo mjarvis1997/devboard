@@ -14,8 +14,21 @@ function tracker(replies: Record<string, string> = {}) {
 }
 
 describe('GitHubIssueTracker', () => {
-  test('supports move, comment, and assign', () => {
-    expect([...tracker().t.actions]).toEqual(['move', 'comment', 'assign'])
+  test('supports every action', () => {
+    expect([...tracker().t.actions]).toEqual(['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'])
+  })
+
+  test('create parses the number from the URL gh prints', async () => {
+    const { t, calls } = tracker({ 'issue create': 'Creating issue in o/r\n\nhttps://github.com/o/r/issues/12\n' })
+    expect(await t.create({ title: 'T', body: 'B' })).toEqual({ id: '12', url: 'https://github.com/o/r/issues/12' })
+    expect(calls).toEqual([['issue', 'create', '--title', 'T', '--body', 'B']])
+  })
+
+  test('close maps the reason to gh\'s wording', async () => {
+    const { t, calls } = tracker()
+    await t.close('7', 'completed')
+    await t.close('7', 'not-planned')
+    expect(calls.map((c) => c.at(-1))).toEqual(['completed', 'not planned'])
   })
 
   test('comment and assign', async () => {

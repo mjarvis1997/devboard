@@ -8,7 +8,7 @@ import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitte
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { codeHost, hostsFor, issueTracker, type IssueTracker } from './hosts'
+import { codeHost, HostError, hostsFor, issueTracker, type IssueTracker } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
@@ -45,6 +45,15 @@ export const USAGE = `usage: devboard <command>
   board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
   track <moment> <issue>        run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})
+  issue view <issue>            print the issue as JSON (id, title, body, url, state, labels, assignees, comments)
+  issue create --title <t> [--label <l>] --body-file <f|->  file an issue; print id=<id> url=<url>
+  issue edit <issue> --body-file <f|->                     replace the issue's body
+  issue comment <issue> --body-file <f|->                  comment on the issue
+  issue assign <issue> <login|me>                          add an assignee
+  issue close <issue> --reason completed|not-planned       close the issue
+  issue labels                  print the tracker's labels, one per line
+  me                            print your login on the tracker (the claim's "me")
+  auth                          print the account the tracker and code host act as; exit 1 with the fix when one can't
   branch work <issue> <title…>  print the work branch name, <branchPrefix><issue>-<slug>
   branch prefix                 print the config's branchPrefix (claude/ without a devboard.json)
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
@@ -70,8 +79,10 @@ export interface Deps {
   pluginDir: () => string | null
   // This repo's plan folder, created.
   plansDir: () => string
-  // $GITHUB_USERNAME, the dev's login.
-  username: () => string | undefined
+  // The dev's login on the tracker: devboard me.
+  me: () => Promise<string>
+  // A --body-file that is not -.
+  readFile: (path: string) => string
   // The file the loaded config came from.
   configFile: () => string
   // The repo's two config locations and file access, for init and config set; never reads the config itself.
@@ -120,7 +131,8 @@ const realDeps: Deps = {
   stop: stopBoard,
   pluginDir,
   plansDir: () => ensurePlansDir(repoRoot()),
-  username: () => process.env.GITHUB_USERNAME || undefined,
+  me: () => githubUsername(),
+  readFile: (path) => readFileSync(path, 'utf8'),
   configFile,
   files: () => {
     const root = findRepoRoot()
@@ -145,6 +157,114 @@ function doctorProfile(): DoctorDeps['profile'] {
     return { profile, text }
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+// The flags in rest that take a value, and the bare flags in bools; anything else starting with -- is a usage error.
+export function parseFlags(rest: string[], values: string[], bools: string[] = []): { args: string[]; flags: Record<string, string>; on: Set<string> } {
+  const args: string[] = []
+  const flags: Record<string, string> = {}
+  const on = new Set<string>()
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (values.includes(a)) {
+      if (i + 1 >= rest.length || a in flags) throw new UsageError(USAGE)
+      flags[a] = rest[++i]
+    } else if (bools.includes(a)) on.add(a)
+    else if (a.startsWith('--')) throw new UsageError(USAGE)
+    else args.push(a)
+  }
+  return { args, flags, on }
+}
+
+// --body-file's text: stdin for -, else the file.
+async function bodyFile(path: string | undefined, deps: Deps): Promise<string> {
+  if (path === undefined) throw new UsageError(USAGE)
+  if (path !== '-') return deps.readFile(path)
+  const text = await deps.stdin()
+  if (text === null) throw new UsageError('--body-file - reads the body from stdin, and nothing was piped')
+  return text
+}
+
+// The tracker's or code host's method for an optional action; an unsupported HostError (exit 3) when it lacks it.
+export function need<F>(host: { kind: string; actions: ReadonlySet<string> }, side: 'tracker' | 'code host', action: string, fn: F | undefined): F {
+  if (!fn || !host.actions.has(action)) throw new HostError('unsupported', `the ${host.kind} ${side} can't ${action}`)
+  return fn
+}
+
+// `devboard issue <verb>`: the tracker side of the skills. See docs/devboard.md#issue-and-pr-commands.
+async function issueCommand(rest: string[], deps: Deps): Promise<number> {
+  const [verb, ...more] = rest
+  const t = deps.tracker()
+  const { args, flags } = parseFlags(more, ['--title', '--label', '--body-file', '--reason'])
+  const one = () => {
+    if (args.length !== 1) throw new UsageError(USAGE)
+    return issueArg(args[0])
+  }
+  switch (verb) {
+    case 'view':
+      deps.out(JSON.stringify(await t.view(one()), null, 2))
+      return 0
+    case 'create': {
+      if (args.length || !flags['--title']) break
+      const create = need(t, 'tracker', 'create', t.create)
+      const body = await bodyFile(flags['--body-file'], deps)
+      const { id, url } = await create.call(t, { title: flags['--title'], body, label: flags['--label'] })
+      deps.out(`id=${id} url=${url}`)
+      return 0
+    }
+    case 'edit': {
+      const id = one()
+      const edit = need(t, 'tracker', 'edit', t.edit)
+      await edit.call(t, id, { body: await bodyFile(flags['--body-file'], deps) })
+      deps.out(`${issueRef(id)} body updated`)
+      return 0
+    }
+    case 'comment': {
+      const id = one()
+      const comment = need(t, 'tracker', 'comment', t.comment)
+      await comment.call(t, id, await bodyFile(flags['--body-file'], deps))
+      deps.out(`${issueRef(id)} commented`)
+      return 0
+    }
+    case 'assign': {
+      if (args.length !== 2) break
+      const id = issueArg(args[0])
+      const assign = need(t, 'tracker', 'assign', t.assign)
+      const login = args[1] === 'me' ? await deps.me() : args[1]
+      await assign.call(t, id, login)
+      deps.out(`${issueRef(id)} assigned ${login}`)
+      return 0
+    }
+    case 'close': {
+      const id = one()
+      const reason = flags['--reason']
+      if (reason !== 'completed' && reason !== 'not-planned') break
+      const close = need(t, 'tracker', 'close', t.close)
+      await close.call(t, id, reason)
+      deps.out(`${issueRef(id)} closed (${reason})`)
+      return 0
+    }
+    case 'labels': {
+      if (args.length) break
+      const labels = need(t, 'tracker', 'labels', t.labels)
+      for (const l of await labels.call(t)) deps.out(l)
+      return 0
+    }
+  }
+  throw new UsageError(USAGE)
+}
+
+// `devboard auth`: who each side acts as; exit 1 with the fix when one is not authenticated.
+async function auth(deps: Deps): Promise<number> {
+  const t = deps.tracker()
+  try {
+    deps.out(`issues=${t.kind} as ${await t.whoami()}`)
+    return 0
+  } catch (e) {
+    if (!(e instanceof HostError) || e.reason !== 'unauthenticated') throw e
+    deps.err(`the ${t.kind} tracker is not authenticated here: run inside _rc, or give gh a token (gh auth login, or GH_TOKEN)`)
+    return 1
   }
 }
 
@@ -473,12 +593,22 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         move: (n, field, option) => t!.move!(n, { field, option }),
         comment: (n, body) => t!.comment!(n, body),
         assign: (n, login) => t!.assign!(n, login),
-        username: deps.username(),
+        // Resolved only when an action assigns "me", so other moments never look it up.
+        username: actions.some((a) => 'assign' in a && a.assign === 'me') ? await deps.me().catch(() => undefined) : undefined,
       })
       for (const r of results) (r.ok ? deps.out : deps.err)(r.line)
       // Action failures are reported, never fatal, so a skill carries on.
       return 0
     }
+    case 'issue':
+      return issueCommand(rest, deps)
+    case 'me':
+      if (rest.length) break
+      deps.out(await deps.me())
+      return 0
+    case 'auth':
+      if (rest.length) break
+      return auth(deps)
     case 'branch':
       if (rest[0] === 'work' && rest.length >= 3) {
         deps.out(workBranch(issueArg(rest[1]), rest.slice(2).join(' '), deps.config().branchPrefix))
@@ -527,13 +657,14 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
   throw new UsageError(USAGE)
 }
 
-// main with errors turned into exit codes: 2 and the usage for bad arguments, 1 for anything else.
+// main with errors turned into exit codes: 2 and the usage for bad arguments, 3 for an action the tracker or code host can't do, 1 for anything else.
 export async function cli(args: string[], deps: Deps = realDeps): Promise<number> {
   try {
     return await main(args, deps)
   } catch (e) {
     deps.err(e instanceof Error ? e.message : String(e))
-    return e instanceof UsageError ? 2 : 1
+    if (e instanceof UsageError) return 2
+    return e instanceof HostError && e.reason === 'unsupported' ? 3 : 1
   }
 }
 

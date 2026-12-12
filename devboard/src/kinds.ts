@@ -1,6 +1,7 @@
 // The tracker and code host kinds devboard.json can declare, and what each supports; read at config load. See docs/devboard.md#configuration.
 
-export type ActionName = 'move' | 'comment' | 'assign'
+// move, comment, and assign can also be tracker moment actions; the rest are only CLI verbs (devboard issue).
+export type ActionName = 'move' | 'comment' | 'assign' | 'create' | 'edit' | 'close' | 'labels'
 
 export interface IssuesConfig {
   kind: 'github'
@@ -20,6 +21,6 @@ export interface IssuesKind {
 
 // Known at config load without importing implementations, so an unsupported action is a config error.
 export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, Record<string, never>> } = {
-  issues: { github: { actions: ['move', 'comment', 'assign'], keys: ['project'] } },
+  issues: { github: { actions: ['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'], keys: ['project'] } },
   code: { github: {} },
 }
