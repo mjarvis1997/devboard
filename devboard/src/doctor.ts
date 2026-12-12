@@ -149,7 +149,7 @@ export function notStated(raw: Record<string, unknown>): string[] {
     if (top === 'stations' && leaf && stations[sub] == null) continue
     if (top === 'tracker' && sub) continue
     if (top === 'workflow' && raw.workflow == null) {
-      if (!sub) out.push('workflow (read from CLAUDE.md)')
+      if (!sub) out.push('workflow')
       continue
     }
     if (!has(key)) out.push(key)
@@ -199,7 +199,7 @@ function testDb(c: Config): Line {
 
 // Checked only when workflow.worktreeSetup starts with a script path; prose is left to the session.
 function worktreeSetupScript(c: Config, d: DoctorDeps): Line[] {
-  const file = (c.workflow?.worktreeSetup ?? '').trim().split(/\s+/)[0].replace(/[;,]$/, '')
+  const file = (c.workflow.worktreeSetup).trim().split(/\s+/)[0].replace(/[;,]$/, '')
   if (!file.includes('/')) return []
   return [d.read(file) !== null ? ok(`worktree setup: ${file}`) : fail(`worktree setup: ${file}`, 'missing', 'write it from the plugin template (templates/worktree-setup.sh)')]
 }

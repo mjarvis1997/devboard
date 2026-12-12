@@ -18,7 +18,16 @@ describe('parseConfig', () => {
       port: 4300,
       stations: { testDb: null, servers: null },
       tracker: {},
-      workflow: null,
+      workflow: {
+        worktreeSetup: '',
+        verify: '',
+        commitAreas: '',
+        commitFormat: DEFAULT_COMMIT_FORMAT,
+        tryIt: '',
+        docs: '',
+        scale: '',
+        serveNotes: '',
+      },
     })
   })
 
@@ -33,8 +42,10 @@ describe('parseConfig', () => {
     expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: null, servers: null } }, env).stations).toEqual({ testDb: null, servers: null })
   })
 
-  test('a null workflow is the same as omitted', () => {
-    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: null }, env).workflow).toBeNull()
+  test('a null workflow is the same as omitted: every key at its default', () => {
+    const omitted = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env).workflow
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: null }, env).workflow).toEqual(omitted)
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: {} }, env).workflow).toEqual(omitted)
   })
 
   test('a partial workflow fills the rest with defaults', () => {
@@ -52,7 +63,7 @@ describe('parseConfig', () => {
 
   test("defaultConfig parses to every key's default", () => {
     const c = parseConfig(defaultConfig('p'), env)
-    expect(c).toEqual({ ...parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env), workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: {} }, env).workflow })
+    expect(c).toEqual(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env))
   })
 
   test("a full config, with lock dirs expanded and station defaults filled", () => {
@@ -142,12 +153,9 @@ describe('parseConfig, issues and code', () => {
   })
 })
 
-describe('parseConfig, keys that moved to the profile', () => {
-  test('envFile, secrets, and bot are errors that name the keys and the fix', () => {
-    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, envFile: '.env.claude', secrets: 'op', bot: 'b' }, env)).toThrow(
-      'devboard.json: envFile, secrets, bot are no longer read: remove them, and move the env file to a profile (docs/devboard.md#profiles)',
-    )
-    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, bot: 'b' }, env)).toThrow('devboard.json: bot is no longer read: remove it')
+describe('parseConfig, profile keys', () => {
+  test('envFile is an unknown key in devboard.json', () => {
+    expect(() => parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, envFile: '.env.claude' }, env)).toThrow('unknown key envFile')
   })
 })
 

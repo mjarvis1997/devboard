@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-12
+* **Workflow settings**: `workflow` always resolves, with every key at its default when the file has none, so `devboard config workflow` always prints it and doctor lists an absent one as plain `workflow`; `envFile`, `secrets`, and `bot` in `devboard.json` are now ordinary unknown keys, in [devboard](/devboard.md#configuration).
+
 ## 2026-12-11
 * **PR commands**: `devboard pr find|create|ready|edit|comment|feedback|reply` reach the code host for the skills, finding work PRs by branch rather than title, and `devboard auth` reports the code host's account too, in [Issue and PR commands](/devboard.md#issue-and-pr-commands).
 * **Issue commands**: `devboard issue view|create|edit|comment|assign|close|labels`, `devboard me`, and `devboard auth` reach the tracker for the skills, with JSON reads and exit 3 when the tracker can't do an action, in [Issue and PR commands](/devboard.md#issue-and-pr-commands); the tracker's `assign: "me"` resolves as `devboard me` does.
