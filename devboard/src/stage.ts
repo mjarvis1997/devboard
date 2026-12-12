@@ -11,7 +11,7 @@ export type Stage =
   | 'work_review'
   | 'done'
 
-export interface GhIssue {
+export interface Issue {
   number: number
   title: string
   url: string
@@ -24,7 +24,7 @@ export interface GhIssue {
   updatedAt: string
 }
 
-export interface GhPull {
+export interface Pull {
   number: number
   url: string
   headRefName: string
@@ -39,7 +39,7 @@ export interface GhPull {
 export interface PrRef {
   number: number
   url: string
-  state: GhPull['state']
+  state: Pull['state']
   isDraft: boolean
 }
 
@@ -70,8 +70,8 @@ export interface PipelineIssue {
   id: IssueId
   title: string
   url: string
-  labels: GhIssue['labels']
-  assignees: GhIssue['assignees']
+  labels: Issue['labels']
+  assignees: Issue['assignees']
   updatedAt: string
   stage: Stage
   waitingOnHuman: boolean
@@ -93,14 +93,14 @@ export interface BacklogIssue {
   id: IssueId
   title: string
   url: string
-  labels: GhIssue['labels']
+  labels: Issue['labels']
   createdAt: string
   updatedAt: string
   commentCount: number
 }
 
 // An open PR wins (a resume in flight); otherwise the latest merged one.
-function pick(prs: GhPull[]): GhPull | null {
+function pick(prs: Pull[]): Pull | null {
   const open = prs.find((pr) => pr.state === 'OPEN')
   if (open) return open
   const merged = prs.filter((pr) => pr.state === 'MERGED')
@@ -108,11 +108,11 @@ function pick(prs: GhPull[]): GhPull | null {
   return merged[0] ?? null
 }
 
-export function workPrFor(issue: IssueId, prs: GhPull[], prefix: string): GhPull | null {
+export function workPrFor(issue: IssueId, prs: Pull[], prefix: string): Pull | null {
   return pick(prs.filter((pr) => parseWorkBranch(pr.headRefName, prefix)?.issue === issue))
 }
 
-function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage {
+function stageOf(issue: Issue, work: Pull | null, local: LocalState): Stage {
   if (issue.state === 'CLOSED') return 'done'
   if (work?.state === 'MERGED') return 'done'
   if (work?.state === 'OPEN') return work.isDraft ? 'working' : 'work_review'
@@ -125,11 +125,11 @@ function stageOf(issue: GhIssue, work: GhPull | null, local: LocalState): Stage 
   return 'todo'
 }
 
-function ref(pr: GhPull | null): PrRef | null {
+function ref(pr: Pull | null): PrRef | null {
   return pr && { number: pr.number, url: pr.url, state: pr.state, isDraft: pr.isDraft }
 }
 
-export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState, prefix: string): PipelineIssue {
+export function deriveStage(issue: Issue, prs: Pull[], local: LocalState, prefix: string): PipelineIssue {
   const work = workPrFor(String(issue.number), prs, prefix)
   const stage = stageOf(issue, work, local)
   const steps = local.plan?.steps
@@ -165,12 +165,12 @@ export function keepRecentDone(issues: PipelineIssue[], limit: number): Pipeline
 }
 
 // An issue is on the board once it is closed or assigned to someone.
-export function onBoard(issue: GhIssue): boolean {
+export function onBoard(issue: Issue): boolean {
   return issue.state === 'CLOSED' || issue.assignees.length > 0
 }
 
 // Open unassigned issues, most recently updated first.
-export function backlogIssues(issues: GhIssue[]): BacklogIssue[] {
+export function backlogIssues(issues: Issue[]): BacklogIssue[] {
   return issues
     .filter((i) => i.state === 'OPEN' && i.assignees.length === 0)
     .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ id: String(number), title, url, labels, createdAt, updatedAt, commentCount }))

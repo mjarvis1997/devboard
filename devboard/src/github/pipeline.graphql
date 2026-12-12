@@ -1,5 +1,5 @@
 # The devboard poll: open issues, recently closed issues, and recent PRs (filtered to claude/* in code).
-# One request per poll; see docs/dev/devboard.md. Paste into https://docs.github.com/en/graphql/overview/explorer to iterate.
+# One request per poll; see devboard/docs/devboard.md. Paste into https://docs.github.com/en/graphql/overview/explorer to iterate.
 fragment IssueFields on Issue {
   number
   title

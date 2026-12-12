@@ -1,7 +1,7 @@
 // `devboard rc`: a Claude Code session as one of your profiles, steerable from the Claude app, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
 import { readFileSync } from 'node:fs'
-import { accessLines, checkAccess, githubApi, githubRepo } from './access'
+import { accessLines, checkAccess, githubApi, githubRepo } from './github/access'
 import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'

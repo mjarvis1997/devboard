@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
 import { defaultConfig, parseConfig, type Config } from './config'
 import pkg from '../package.json'
+import { GitHubClient } from './github/gh'
+import { GitHubIssueTracker } from './github/issues'
+import type { IssueTracker } from './hosts'
 
 const FIXTURES = new URL('../test/fixtures/locks', import.meta.url).pathname
 const servers = { lockDir: FIXTURES, up: 'bin/up --app', down: 'bin/down', appPort: 3000 }
@@ -40,11 +43,12 @@ function stub(
   const disk: Record<string, string> = {}
   const out: string[] = []
   const err: string[] = []
+  const client = new GitHubClient(async (args) => {
+    calls.push(args)
+    return replies[args.slice(0, 2).join(' ')] ?? ''
+  })
   const deps: Deps = {
-    gh: async (args) => {
-      calls.push(args)
-      return replies[args.slice(0, 2).join(' ')] ?? ''
-    },
+    tracker: () => new GitHubIssueTracker({ kind: 'github', project: 'test-project' }, client),
     config: () => c,
     tailnet: async () => host,
     out: (l) => out.push(l),
@@ -145,6 +149,16 @@ describe('cli helpers', () => {
     expect(await cli(['status', '252', 'In Progress'], s.deps)).toBe(0)
     expect(s.calls.at(-1)).toEqual(['project', 'item-edit', '--id', 'I', '--project-id', 'P', '--field-id', 'F', '--single-select-option-id', 'O'])
     expect(s.out).toEqual(['#252 → In Progress'])
+  })
+
+  test("status on a tracker that can't move says so and exits 1", async () => {
+    const s = stub()
+    const readOnly: IssueTracker = { kind: 'test', actions: new Set(), listIssues: async () => [], state: async () => 'Open' }
+    s.deps.tracker = () => readOnly
+    expect(await cli(['status', '252', 'In Progress'], s.deps)).toBe(1)
+    expect(s.err).toEqual(["the test tracker can't move issues"])
+    expect(await cli(['status', '252'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['Open'])
   })
 
   test('track with nothing mapped prints nothing and exits 0', async () => {
