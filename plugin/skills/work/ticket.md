@@ -11,24 +11,28 @@ The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/doc
 Stop and report if any of these fail. Do not work around them.
 
 ```bash
-gh auth status
 command -v devboard
+devboard auth
 ```
 
-If `devboard` is not on `PATH`, point at [repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard).
+If `devboard` is not on `PATH`, point at [repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard). If `devboard auth` exits 1, report the fix it prints.
+
+Issues and PRs are reached only through `devboard issue …` and `devboard pr …` ([devboard.md › Issue and PR commands](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#issue-and-pr-commands)). When one that writes (`pr create`, `pr ready`, `pr edit`, `pr comment`, `pr reply`) exits 3, the repo's code host can't do it: say so in one line, give the user the text and what to do by hand, and carry on.
 
 A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works. The rules are the same for both: push only `<prefix>*` branches, never merge, never push `main`, even when the account could.
 
 Run `devboard branch prefix` on its own and use the printed value, written `<prefix>` below: the config's `branchPrefix`, `claude/` by default. Every branch and `--head` below is built from it.
 
+`devboard pr find <issue> --open` prints the issue's open work PR as JSON (`number`, `url`, `draft`, `branch`), or nothing when there is none; `<pr>` below is its `number`.
+
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. Read the whole plan.
 
-- **No file at `<plan>`, and no open work PR** (`gh pr list --head '<prefix><issue>-' --state open`): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
+- **No file at `<plan>`, and no open work PR** (`devboard pr find <issue> --open` prints nothing): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
 - **No file at `<plan>`, but a work PR is open**: resume without the plan, see [Without the plan](#without-the-plan).
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
-- **A work PR already exists** (`gh pr list --head '<prefix><issue>-' --state open`, or the plan already has ✅ steps): this is a resume, see section 6.
+- **A work PR already exists** (`devboard pr find <issue> --open` prints one, or the plan already has ✅ steps): this is a resume, see section 6.
 
-Then claim the issue. If it is assigned only to others (`gh issue view <issue> --json assignees`, without `$GITHUB_USERNAME`), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
+Then claim the issue. If it is assigned only to others (the `assignees` from `devboard issue view <issue>` are not empty and do not include the login `devboard me` prints), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
 ```bash
 devboard track work-started <issue>
@@ -76,10 +80,12 @@ Resolve conflicts in the rebase rather than merging `main` in; if resolving one 
 After the first step is pushed, open the PR (draft, since more steps follow). Write the body to a scratchpad file first so the markdown survives quoting.
 
 ```bash
-gh pr create --draft --base main --head <prefix><issue>-<slug> \
+devboard pr create --draft --head <prefix><issue>-<slug> \
   --title "<issue title> (#<issue>)" \
   --body-file <scratchpad>/pr-body.md
 ```
+
+It prints `id=<pr> url=<url>`.
 
 The body is a short summary, not the plan: the plan stays on the laptop and is never copied to GitHub. PR body shape:
 
@@ -91,7 +97,7 @@ Closes #<issue>
 <anything the reviewer must know up front, e.g. schema pushed, a decision taken, a step that could not be completed as planned; leave out when there is nothing>
 ```
 
-`Closes #<issue>` is what links the PR to the issue and closes it when the PR merges into `main`. Update the summary as later steps land if it no longer describes the branch.
+`Closes #<issue>` is what links the PR to the issue and closes it when the PR merges into `main`. Update the summary with `devboard pr edit <pr> --body-file <scratchpad>/pr-body.md` as later steps land if it no longer describes the branch.
 
 The terminal line per step is `#<issue> step <n>/<total> done: <title>`, plus the PR link on the first one. Progress shows on the devboard card and plan page from the ticks; no comment goes on the PR per step.
 
@@ -100,8 +106,8 @@ The terminal line per step is `#<issue> step <n>/<total> done: <title>`, plus th
 When every step is ✅ (or blocked and noted):
 
 1. Run the final checks as [SKILL.md](./SKILL.md) describes. The plan file stays where it is.
-2. Rebase and push as in section 5, then mark the PR ready: `gh pr ready <pr>`, and fire `devboard track work-ready <issue>`. Leave the PR draft and `work-ready` unfired if any step is blocked.
-3. Post a final PR comment listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or tailnet URL), then the repo's **Try it** commands for running it on the laptop, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**.
+2. Rebase and push as in section 5, then mark the PR ready: `devboard pr ready <pr>`, and fire `devboard track work-ready <issue>`. Leave the PR draft and `work-ready` unfired if any step is blocked.
+3. Post a final PR comment (`devboard pr comment <pr> --body-file <file>`) listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or tailnet URL), then the repo's **Try it** commands for running it on the laptop, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**.
 4. Tell the user in one line, #<issue> ready for review: <PR url>, with the URL bare so it is clickable, plus any blocked step. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the issue's card and name **Serve**.
    Before that, if the dev stack is already serving this issue, refresh it to the pushed commit as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes, and add a link to the page the change is on ([Linking the page](../serve/SKILL.md#linking-the-page)), tailnet and localhost, instead of naming **Serve**.
 5. Leave the worktree with `ExitWorktree` using `action: "remove"`. The branch is on GitHub, so the local copy is disposable; the tool will ask for `discard_changes: true` because the commits are not on `main`, and that is expected.
@@ -112,12 +118,10 @@ Then stop. Do not merge and do not touch `main`. Merging is the user's approval:
 
 If a work branch and PR already exist (section 1), recreate the worktree from the remote branch, run the **Worktree setup** commands, find the first step without ✅ in `<plan>`, read the PR's review feedback (below) for anything the reviewer asked for since, and continue from there. Review feedback on the PR takes priority over unfinished steps: address it first, reply on the threads you addressed, then carry on.
 
-Review feedback lives in three places, and `gh pr view --comments` misses the inline ones, so read all three:
+Review feedback lives in three places: conversation comments, reviews, and inline comments on the diff. One command reads all three, as JSON with `comments`, `reviews`, and `inline` (each inline comment with its `id`, `path`, `line`, and `inReplyTo` when it is a reply):
 
 ```bash
-gh pr view <pr> --comments
-gh api 'repos/{owner}/{repo}/pulls/<pr>/reviews'
-gh api 'repos/{owner}/{repo}/pulls/<pr>/comments'
+devboard pr feedback <pr>
 ```
 
 ### Without the plan
@@ -128,8 +132,8 @@ A work PR opened from a plan on another laptop can still be resumed here. There 
 
 When the PR is already ready for review (every step ✅), the resume is a rework of the reviewer's feedback:
 
-1. Turn the PR back to draft with `gh pr ready <pr> --undo` before anything else, so the board shows it as being worked.
+1. Turn the PR back to draft with `devboard pr ready <pr> --undo` before anything else, so the board shows it as being worked.
 2. Address the feedback newer than the last push. A change the user asks for in the session counts as review feedback too. When a piece of feedback, on the PR or given in the session, is about [look and feel and leaves the answer open](../design/SKILL.md#when-a-caller-runs-it), run the [design step](../design/SKILL.md) before changing code and build the direction it returns; the session waits on that question, and the PR is already back in draft. Feedback that already names the fix is just done. If the design step says it cannot publish, address the feedback as you would without it. Feedback that would change the plan's scope needs the user, as in [SKILL.md](./SKILL.md); ask rather than redesign.
 3. Commit with the blurb `address review: <summary>` in the repo's **Commit format** (by default `#<issue>: (<area>) address review: <summary>`), one commit per distinct fix, verifying per **Verify**.
-4. Rebase and push as in section 5, reply on each inline thread you addressed (`gh api 'repos/{owner}/{repo}/pulls/<pr>/comments/<id>/replies' -f body=...`), and post one PR comment listing what changed, naming any direction picked in the design step with its canvas link (private to its owner unless they share it), and ending with the same **Try it** section as the final comment in section 6. Leave resolving threads to the reviewer.
-5. Finish as in section 6: final checks, `gh pr ready <pr>`, `devboard track work-ready <issue>`, refresh a running `serve-<issue>` stack, one terminal line `#<issue> review addressed: <PR url>` plus the links to the changed page when the stack is up, then `ExitWorktree`.
+4. Rebase and push as in section 5, reply on each inline thread you addressed (`devboard pr reply <pr> <id> --body-file <file>`), and post one PR comment (`devboard pr comment <pr> --body-file <file>`) listing what changed, naming any direction picked in the design step with its canvas link (private to its owner unless they share it), and ending with the same **Try it** section as the final comment in section 6. Leave resolving threads to the reviewer.
+5. Finish as in section 6: final checks, `devboard pr ready <pr>`, `devboard track work-ready <issue>`, refresh a running `serve-<issue>` stack, one terminal line `#<issue> review addressed: <PR url>` plus the links to the changed page when the stack is up, then `ExitWorktree`.

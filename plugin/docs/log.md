@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-11
+* **Skills through devboard (work, no-plan, serve)**: `/devboard:work`, `/no-plan`, and `/serve` find, open, ready, edit, and comment on PRs, read review feedback in one `devboard pr feedback`, and reply inline with `devboard pr …` instead of `gh`; a write the code host can't do (exit 3) is handed to the user. [workflow](/workflow.md#launching) says a plain `claude` session acts through devboard.
 * **Skills through devboard (issue, refine, p)**: `/devboard:issue`, `/refine`, and `/p` read, claim, file, edit, and close issues with `devboard issue …`, check sessions with `devboard auth`, and find work PRs with `devboard pr find`, instead of `gh`; a write the tracker can't do (exit 3) is handed to the user to apply by hand.
 * **Tracker and code host declared**: `devboard.json` needs `issues` (`kind`, and for GitHub the board's title as `project`) and `code` (`kind`) instead of a top-level `project`; `/devboard:setup` sets `issues.project`, in [repo-setup](/repo-setup.md#2-install-devboard).
 * **Setup suggests the GitHub settings**: `/devboard:setup` no longer asks about or applies the rulesets or delete-branch-on-merge, and `setup/repo.md` is gone; its report ends with one line recommending them and the commands a repo admin runs (the bot-branches template filled in with the branch prefix), left out when `devboard doctor` shows all three ✓, in [repo-setup](/repo-setup.md#5-github-repo-settings).

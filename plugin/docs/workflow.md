@@ -69,7 +69,7 @@ Examples:
 
 ## Launching
 
-Start `claude` at the repo root, or click a stage's button on devboard, which launches the skill in a tmux session (`devboard start`; [devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md)). Its sessions are answered in the Claude app like any Remote Control session. Sessions started with `_rc` or from devboard act as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles), which may be a machine account; a plain `claude` session also works, with `gh` and `git` acting as your own account, and the skills follow the same "never merge, never push `main`" rules regardless.
+Start `claude` at the repo root, or click a stage's button on devboard, which launches the skill in a tmux session (`devboard start`; [devboard.md](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md)). Its sessions are answered in the Claude app like any Remote Control session. Sessions started with `_rc` or from devboard act as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#profiles), which may be a machine account; a plain `claude` session also works, with the skills acting through devboard as the account your own `gh` and `git` use, and the skills follow the same "never merge, never push `main`" rules regardless.
 
 ### Handing off
 
