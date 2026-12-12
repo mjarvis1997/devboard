@@ -14,28 +14,36 @@ import {
 describe('branches', () => {
   const P = 'claude/'
   test('work branches round-trip, with odd titles slugged', () => {
-    expect(workBranch(252, 'Extract devboard', P)).toBe('claude/252-extract-devboard')
-    expect(workBranch(7, '  Fix: "upload" path (iOS) — again!  ', P)).toBe('claude/7-fix-upload-path-ios-again')
-    const long = workBranch(9, 'a very long title that keeps going well past the forty character limit', P)
+    expect(workBranch('252', 'Extract devboard', P)).toBe('claude/252-extract-devboard')
+    expect(workBranch('7', '  Fix: "upload" path (iOS) — again!  ', P)).toBe('claude/7-fix-upload-path-ios-again')
+    const long = workBranch('9', 'a very long title that keeps going well past the forty character limit', P)
     expect(parseWorkBranch(long, P)?.slug.length).toBeLessThanOrEqual(40)
     expect(long.endsWith('-')).toBe(false)
-    for (const [n, title] of [[1, 'x'], [42, 'Extract devboard'], [1234, 'Ünïcode & symbols']] as const) {
+    for (const [n, title] of [['1', 'x'], ['42', 'Extract devboard'], ['1234', 'Ünïcode & symbols'], ['ENG-45', 'Fix login']] as const) {
       expect(parseWorkBranch(workBranch(n, title, P), P)).toEqual({ issue: n, slug: slugify(title) })
     }
-    expect(() => workBranch(1, '!!!', P)).toThrow()
+    expect(() => workBranch('1', '!!!', P)).toThrow()
   })
 
   test('other prefixes are used as written, and matched literally', () => {
     for (const prefix of ['feature/', 'jarvis-', 'a.b/']) {
-      expect(parseWorkBranch(workBranch(24, 'A ticket', prefix), prefix)).toEqual({ issue: 24, slug: 'a-ticket' })
+      expect(parseWorkBranch(workBranch('24', 'A ticket', prefix), prefix)).toEqual({ issue: '24', slug: 'a-ticket' })
     }
-    expect(workBranch(24, 'A ticket', 'jarvis-')).toBe('jarvis-24-a-ticket')
+    expect(workBranch('24', 'A ticket', 'jarvis-')).toBe('jarvis-24-a-ticket')
     expect(parseWorkBranch('axb/24-x', 'a.b/')).toBeNull()
     expect(parseWorkBranch('claude/24-x', 'feature/')).toBeNull()
   })
 
+  test('a tracker key parses out of the branch, and a numeric id still stops at its first dash', () => {
+    expect(workBranch('ENG-45', 'Fix login', P)).toBe('claude/ENG-45-fix-login')
+    expect(parseWorkBranch('claude/ENG-45-fix-login', P)).toEqual({ issue: 'ENG-45', slug: 'fix-login' })
+    expect(parseWorkBranch('claude/12-34-foo', P)).toEqual({ issue: '12', slug: '34-foo' })
+    expect(parseWorkBranch('claude/038-x', P)).toBeNull()
+  })
+
   test('the plan page path', () => {
-    expect(planPath(42)).toBe('/plan/42')
+    expect(planPath('42')).toBe('/plan/42')
+    expect(planPath('ENG-45')).toBe('/plan/ENG-45')
   })
 })
 

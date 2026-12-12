@@ -1,6 +1,7 @@
 // The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog.
 // What each part means: docs/devboard.md.
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
+import { issueRef } from '../../src/issueId'
 import { waitingRows } from '../../src/waiting'
 import { Actions, JoinButton, STOP_SERVING, sessionActions, sessionLabel, sessionTone } from './actions'
 import { ActivityButton } from './Activity'
@@ -59,7 +60,7 @@ function Pipeline({ board }: { board: Snapshot }) {
               </h3>
               <div className="space-y-2">
                 {issues.map((i) => (
-                  <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
+                  <Card key={i.id} issue={i} live={live.filter((s) => s.issue === i.id)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
                 ))}
               </div>
             </div>
@@ -82,7 +83,7 @@ function Teammates({ board }: { board: Snapshot }) {
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {theirs.map((i) => (
-            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
+            <Card key={i.id} issue={i} live={live.filter((s) => s.issue === i.id)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
           ))}
         </div>
       )}
@@ -102,7 +103,7 @@ function RecentlyCompleted({ board }: { board: Snapshot }) {
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {done.map((i) => (
-            <Card key={i.number} issue={i} live={live.filter((s) => s.issue === i.number)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
+            <Card key={i.id} issue={i} live={live.filter((s) => s.issue === i.id)} servingIssue={servingIssue} canServe={board.stations.servers !== null} />
           ))}
         </div>
       )}
@@ -125,13 +126,13 @@ function Backlog({ board }: { board: Snapshot }) {
               const assign = {
                 label: 'Assign to me',
                 path: '/api/assign',
-                body: { issue: i.number },
+                body: { issue: i.id },
                 hint: 'Assign this issue to you on GitHub; it moves into your To Do lane',
               }
               return (
-                <div key={i.number} className="rounded-md bg-zinc-900 p-2 text-sm ring-1 ring-zinc-800">
+                <div key={i.id} className="rounded-md bg-zinc-900 p-2 text-sm ring-1 ring-zinc-800">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <Link href={i.url}>#{i.number}</Link>
+                    <Link href={i.url}>{issueRef(i.id)}</Link>
                     <span className="min-w-0 break-words text-zinc-200">{i.title}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -152,7 +153,7 @@ function Backlog({ board }: { board: Snapshot }) {
 function Holder({ entry }: { entry: LockEntry }) {
   return (
     <span>
-      {entry.issue !== null ? <span className="font-semibold">#{entry.issue}</span> : <span className="italic">someone's terminal</span>}{' '}
+      {entry.issue !== null ? <span className="font-semibold">{issueRef(entry.issue)}</span> : <span className="italic">someone's terminal</span>}{' '}
       <span className="text-zinc-400">
         {entry.branch} · since {entry.since}
       </span>
@@ -214,7 +215,7 @@ function Sessions({ board }: { board: Snapshot }) {
       {board.sessions.length === 0 && <p className="text-zinc-500">No sessions.</p>}
       <ul className="space-y-2">
         {board.sessions.map((s) => {
-          const issue = board.issues.find((i) => i.number === s.issue)
+          const issue = board.issues.find((i) => i.id === s.issue)
           return (
             <li key={s.name}>
               <div className="flex flex-wrap items-baseline gap-x-2">

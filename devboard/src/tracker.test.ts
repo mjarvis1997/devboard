@@ -47,7 +47,7 @@ describe('runMoment', () => {
 
   test('runs in order, and a failure does not stop the next action', async () => {
     const { d, calls } = deps('dev')
-    const r = await runMoment('plan-started', 18, [{ move: { field: 'Status', option: 'Gone' } }, { move: { field: 'Status', option: 'In Progress' } }, { comment: 'hi' }, { assign: 'other' }], d)
+    const r = await runMoment('plan-started', '18', [{ move: { field: 'Status', option: 'Gone' } }, { move: { field: 'Status', option: 'In Progress' } }, { comment: 'hi' }, { assign: 'other' }], d)
     expect(r).toEqual([
       { ok: false, line: '#18 plan-started: Status → Gone failed: no such option' },
       { ok: true, line: '#18 plan-started: Status → In Progress' },
@@ -59,9 +59,9 @@ describe('runMoment', () => {
 
   test('me is $GITHUB_USERNAME, and an error when it is unset', async () => {
     const a = deps('mj')
-    expect(await runMoment('work-started', 3, [{ assign: 'me' }], a.d)).toEqual([{ ok: true, line: '#3 work-started: assigned mj' }])
+    expect(await runMoment('work-started', '3', [{ assign: 'me' }], a.d)).toEqual([{ ok: true, line: '#3 work-started: assigned mj' }])
     const b = deps()
-    const [r] = await runMoment('work-started', 3, [{ assign: 'me' }], b.d)
+    const [r] = await runMoment('work-started', '3', [{ assign: 'me' }], b.d)
     expect(r.ok).toBe(false)
     expect(r.line).toContain('GITHUB_USERNAME')
     expect(b.calls).toEqual([])

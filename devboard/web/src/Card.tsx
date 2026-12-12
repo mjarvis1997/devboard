@@ -1,5 +1,6 @@
 // The board's issue card, shared by the board page and the cat room. What it shows: docs/devboard.md (Pipeline).
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { ISSUE_ID_SOURCE, issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
 import { planPath } from '../../src/traces'
 import { Actions, JoinButton, cardActions, sessionLabel, sessionTone } from './actions'
@@ -48,9 +49,9 @@ function StepBar({ done, total, active }: { done: number; total: number; active:
 }
 
 // The issue a skill's hand-off link names (`devboard link`, `/#<issue>`), or null.
-function hashIssue(): number | null {
-  const m = /^#(\d+)$/.exec(window.location.hash)
-  return m ? Number(m[1]) : null
+function hashIssue(): IssueId | null {
+  const m = new RegExp(`^#(${ISSUE_ID_SOURCE})$`).exec(window.location.hash)
+  return m ? m[1] : null
 }
 
 function subscribeHash(onChange: () => void) {
@@ -79,7 +80,7 @@ export function Card({
 }: {
   issue: BoardIssue
   live: Session[]
-  servingIssue: number | null
+  servingIssue: IssueId | null
   canServe: boolean
   lead?: React.ReactNode
 }) {
@@ -87,7 +88,7 @@ export function Card({
   const bar = issue.stepsTotal !== null && issue.stage === 'working'
   // A refine session asks questions, so its card needs a way into it, not just the Sessions list.
   const joinUrl = live.find((s) => s.state !== 'ended' && s.remoteUrl)?.remoteUrl
-  const highlighted = useSyncExternalStore(subscribeHash, hashIssue) === issue.number
+  const highlighted = useSyncExternalStore(subscribeHash, hashIssue) === issue.id
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -96,7 +97,7 @@ export function Card({
   return (
     <div ref={ref} className={`rounded-md bg-zinc-900 p-2 text-sm ${highlighted ? 'ring-2 ring-sky-400' : 'ring-1 ring-zinc-800'}`}>
       <div className="flex items-start gap-2">
-        <Link href={issue.url}>#{issue.number}</Link>
+        <Link href={issue.url}>{issueRef(issue.id)}</Link>
         <span className="min-w-0 flex-1 break-words text-zinc-200">{issue.title}</span>
         {issue.assignees.map((a) => (
           <img key={a.login} src={a.avatarUrl} alt={a.login} title={`claimed by ${a.login}`} className="h-5 w-5 rounded-full" />
@@ -112,7 +113,7 @@ export function Card({
       {bar && <StepBar done={issue.stepsDone ?? 0} total={issue.stepsTotal ?? 0} active={live.some((s) => s.state === 'running')} />}
       {(issue.hasPlan || issue.workPr || issue.completedAt) && (
         <div className="mt-1 flex gap-3 text-xs">
-          {issue.hasPlan && <Link href={planPath(issue.number)}>plan</Link>}
+          {issue.hasPlan && <Link href={planPath(issue.id)}>plan</Link>}
           {issue.workPr && <Link href={issue.workPr.url}>work #{issue.workPr.number}</Link>}
           {issue.completedAt && <span className="ml-auto text-zinc-500">completed {ago(issue.completedAt)}</span>}
         </div>

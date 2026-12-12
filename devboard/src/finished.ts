@@ -1,4 +1,5 @@
 // Whether a session's skill has done its job (shared by both devboard pages). Keep this file free of Bun/Node imports.
+import type { IssueId } from './issueId'
 import type { BoardIssue, Session, Stage } from './types'
 
 // Stages that mean a plan or work skill has done its job; its idle session can be closed.
@@ -7,7 +8,7 @@ export const WORK_DONE: Stage[] = ['work_review', 'done']
 
 // The live session that launching `verb` on the issue would clash with: a plan and a work session both edit the plan
 // file. An idle plan session has written its plan, so work can start beside it.
-export function planClash(verb: string, issue: number, live: Session[]): Session | undefined {
+export function planClash(verb: string, issue: IssueId, live: Session[]): Session | undefined {
   const on = live.filter((s) => s.issue === issue && s.state !== 'ended')
   if (verb === 'plan') return on.find((s) => s.verb === 'work')
   if (verb === 'work') return on.find((s) => s.verb === 'plan' && s.state !== 'idle')

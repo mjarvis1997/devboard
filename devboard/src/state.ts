@@ -50,14 +50,14 @@ export function isTeammate(issue: PipelineIssue, login: string | null): boolean 
 // Each on-board issue's stage, from the last poll plus this machine's plan files and live sessions.
 function pipelineIssues(live: Session[]): PipelineIssue[] {
   const issues = pipeline.issues.filter(onBoard).map((i) => {
-    const plan = readPlan(PLANS_DIR, i.number)
-    const planSession = live.find((s) => s.verb === 'plan' && s.issue === i.number)
+    const plan = readPlan(PLANS_DIR, String(i.number))
+    const planSession = live.find((s) => s.verb === 'plan' && s.issue === String(i.number))
     return deriveStage(i, pipeline.prs, {
       plan: plan?.summary ?? null,
       planUpdatedAt: plan?.updatedAt ?? null,
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
-      workSession: live.some((s) => s.verb === 'work' && s.issue === i.number),
-      workTree: existsSync(join(repoRoot(), workWorktree(i.number))),
+      workSession: live.some((s) => s.verb === 'work' && s.issue === String(i.number)),
+      workTree: existsSync(join(repoRoot(), workWorktree(String(i.number)))),
     }, config().branchPrefix)
   })
   return keepRecentDone(issues, RECENT_DONE)

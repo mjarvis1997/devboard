@@ -22,85 +22,85 @@ const them = { login: 'them', avatarUrl: '' }
 
 describe('checkLaunch', () => {
   test('a free To Do issue can be planned', () => {
-    expect(checkLaunch('plan', 42, ctx())).toEqual({ ok: true })
+    expect(checkLaunch('plan', '42', ctx())).toEqual({ ok: true })
   })
 
   test('refuses when the tmux session already exists', () => {
-    expect(checkLaunch('plan', 42, ctx({ tmuxNames: ['af-plan-42'] }))).toMatchObject({ ok: false, reason: 'af-plan-42 is already running' })
+    expect(checkLaunch('plan', '42', ctx({ tmuxNames: ['af-plan-42'] }))).toMatchObject({ ok: false, reason: 'af-plan-42 is already running' })
   })
 
   test('refuses an issue that is not on the board', () => {
-    expect(checkLaunch('plan', 42, ctx({ issue: undefined })).ok).toBe(false)
+    expect(checkLaunch('plan', '42', ctx({ issue: undefined })).ok).toBe(false)
   })
 
   test('refuses when another login has claimed it', () => {
-    const r = checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [them] }) }))
+    const r = checkLaunch('plan', '42', ctx({ issue: issue({ assignees: [them] }) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is claimed by them' })
   })
 
   test('allows resuming or re-planning your own claim', () => {
-    expect(checkLaunch('work', 42, ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
-    expect(checkLaunch('plan', 42, ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
+    expect(checkLaunch('work', '42', ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
+    expect(checkLaunch('plan', '42', ctx({ issue: issue({ assignees: [me] }, true) })).ok).toBe(true)
   })
 
   test('refuses work without a plan file on this machine, unless a work PR is open; Work on a plan ready to work is allowed', () => {
-    const r = checkLaunch('work', 42, ctx({ issue: issue({}) }))
+    const r = checkLaunch('work', '42', ctx({ issue: issue({}) }))
     expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; plan it here first' })
     const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [] }
     const pr = (state: GhPull['state']): GhPull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
     const noPlan = NONE
-    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan, P) })).ok).toBe(true)
-    expect(checkLaunch('work', 42, ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan, P) })).ok).toBe(false)
-    expect(checkLaunch('work', 42, ctx({ issue: issue({}, true) })).ok).toBe(true)
+    expect(checkLaunch('work', '42', ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan, P) })).ok).toBe(true)
+    expect(checkLaunch('work', '42', ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan, P) })).ok).toBe(false)
+    expect(checkLaunch('work', '42', ctx({ issue: issue({}, true) })).ok).toBe(true)
   })
 
   test('refuses a re-plan beside a live work session, and work beside a plan session that is not idle', () => {
-    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: 42, state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
+    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: '42', state, waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
     const ready = issue({ assignees: [me] }, true)
-    expect(checkLaunch('plan', 42, ctx({ issue: ready, sessions: [session('work', 'starting')] }))).toMatchObject({ ok: false, reason: "af-work-42 is running on #42's plan; stop it or let it finish first" })
-    expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)
-    expect(checkLaunch('work', 42, ctx({ issue: ready, sessions: [session('plan', 'idle')] })).ok).toBe(true)
-    expect(checkLaunch('plan', 42, ctx({ issue: ready, sessions: [session('work', 'ended')] })).ok).toBe(true)
+    expect(checkLaunch('plan', '42', ctx({ issue: ready, sessions: [session('work', 'starting')] }))).toMatchObject({ ok: false, reason: "af-work-42 is running on #42's plan; stop it or let it finish first" })
+    expect(checkLaunch('work', '42', ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)
+    expect(checkLaunch('work', '42', ctx({ issue: ready, sessions: [session('plan', 'idle')] })).ok).toBe(true)
+    expect(checkLaunch('plan', '42', ctx({ issue: ready, sessions: [session('work', 'ended')] })).ok).toBe(true)
   })
 
   test('refuses plan/work without GITHUB_USERNAME', () => {
-    expect(checkLaunch('plan', 42, ctx({ login: null })).ok).toBe(false)
+    expect(checkLaunch('plan', '42', ctx({ login: null })).ok).toBe(false)
   })
 
   test('serve needs no claim, and asks to confirm replacing another issue\'s stack', () => {
     const claimed = issue({ assignees: [them] })
-    expect(checkLaunch('serve', 42, ctx({ issue: claimed, login: null })).ok).toBe(true)
-    expect(checkLaunch('serve', 42, ctx({ servingIssue: 42 })).ok).toBe(true)
-    expect(checkLaunch('serve', 42, ctx({ servingIssue: 7 }))).toMatchObject({ ok: false, confirm: true })
-    expect(checkLaunch('serve', 42, ctx({ servingIssue: 7 }), true).ok).toBe(true)
+    expect(checkLaunch('serve', '42', ctx({ issue: claimed, login: null })).ok).toBe(true)
+    expect(checkLaunch('serve', '42', ctx({ servingIssue: '42' })).ok).toBe(true)
+    expect(checkLaunch('serve', '42', ctx({ servingIssue: '7' }))).toMatchObject({ ok: false, confirm: true })
+    expect(checkLaunch('serve', '42', ctx({ servingIssue: '7' }), true).ok).toBe(true)
   })
 
   test('serve is refused without a dev-servers station', () => {
-    expect(checkLaunch('serve', 42, ctx({ canServe: false }))).toMatchObject({ ok: false, reason: expect.stringContaining('no dev-servers station') })
+    expect(checkLaunch('serve', '42', ctx({ canServe: false }))).toMatchObject({ ok: false, reason: expect.stringContaining('no dev-servers station') })
   })
 })
 
 describe('checkLaunch: refine', () => {
 
   test('refine a To Do issue, claim rules as for plan', () => {
-    expect(checkLaunch('refine', 42, ctx()).ok).toBe(true)
-    expect(checkLaunch('refine', 42, ctx({ issue: issue({ assignees: [them] }) }))).toMatchObject({ ok: false, reason: '#42 is claimed by them' })
-    expect(checkLaunch('refine', 42, ctx({ login: null })).ok).toBe(false)
+    expect(checkLaunch('refine', '42', ctx()).ok).toBe(true)
+    expect(checkLaunch('refine', '42', ctx({ issue: issue({ assignees: [them] }) }))).toMatchObject({ ok: false, reason: '#42 is claimed by them' })
+    expect(checkLaunch('refine', '42', ctx({ login: null })).ok).toBe(false)
   })
 
   test('refuses refining an issue past To Do', () => {
-    const r = checkLaunch('refine', 42, ctx({ issue: issue({}, true) }))
+    const r = checkLaunch('refine', '42', ctx({ issue: issue({}, true) }))
     expect(r).toMatchObject({ ok: false, reason: '#42 is past refining (plan_review)' })
   })
 })
 
 describe('checkAssign', () => {
-  const open = { number: 7, title: 'Up for grabs', url: 'u', labels: [], createdAt: '', updatedAt: '', commentCount: 0 }
+  const open = { id: '7', title: 'Up for grabs', url: 'u', labels: [], createdAt: '', updatedAt: '', commentCount: 0 }
 
   test('needs a login and an issue in the backlog', () => {
-    expect(checkAssign(7, { login: 'me', backlog: [open] })).toEqual({ ok: true })
-    expect(checkAssign(7, { login: null, backlog: [open] })).toMatchObject({ ok: false, reason: expect.stringContaining('GITHUB_USERNAME is unset') })
-    expect(checkAssign(8, { login: 'me', backlog: [open] })).toMatchObject({ ok: false, reason: '#8 is not an unassigned open issue' })
+    expect(checkAssign('7', { login: 'me', backlog: [open] })).toEqual({ ok: true })
+    expect(checkAssign('7', { login: null, backlog: [open] })).toMatchObject({ ok: false, reason: expect.stringContaining('GITHUB_USERNAME is unset') })
+    expect(checkAssign('8', { login: 'me', backlog: [open] })).toMatchObject({ ok: false, reason: '#8 is not an unassigned open issue' })
   })
 })
 

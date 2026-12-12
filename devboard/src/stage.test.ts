@@ -81,25 +81,25 @@ describe('deriveStage', () => {
   })
 
   test('changes requested on a ready work PR, but not while its draft is reworked', () => {
-    const ready = deriveStage(issue(), [pr(workBranch(42, 'x', P), { reviewDecision: 'CHANGES_REQUESTED' })], NONE, P)
+    const ready = deriveStage(issue(), [pr(workBranch('42', 'x', P), { reviewDecision: 'CHANGES_REQUESTED' })], NONE, P)
     expect(ready.stage).toBe('work_review')
     expect(ready.changesRequested).toBe(true)
-    const draft = deriveStage(issue(), [pr(workBranch(42, 'x', P), { isDraft: true, reviewDecision: 'CHANGES_REQUESTED' })], NONE, P)
+    const draft = deriveStage(issue(), [pr(workBranch('42', 'x', P), { isDraft: true, reviewDecision: 'CHANGES_REQUESTED' })], NONE, P)
     expect(draft.stage).toBe('working')
     expect(draft.changesRequested).toBe(false)
   })
 
   test('merge conflict on an open work PR, draft or ready; not while UNKNOWN or once merged', () => {
-    const draft = deriveStage(issue(), [pr(workBranch(42, 'x', P), { isDraft: true, mergeable: 'CONFLICTING' })], NONE, P)
+    const draft = deriveStage(issue(), [pr(workBranch('42', 'x', P), { isDraft: true, mergeable: 'CONFLICTING' })], NONE, P)
     expect(draft.stage).toBe('working')
     expect(draft.mergeConflict).toBe(true)
-    expect(deriveStage(issue(), [pr(workBranch(42, 'x', P), { mergeable: 'CONFLICTING' })], NONE, P).mergeConflict).toBe(true)
-    expect(deriveStage(issue(), [pr(workBranch(42, 'x', P), { mergeable: 'UNKNOWN' })], NONE, P).mergeConflict).toBe(false)
-    expect(deriveStage(issue(), [pr(workBranch(42, 'x', P), { ...merged(), mergeable: 'CONFLICTING' })], NONE, P).mergeConflict).toBe(false)
+    expect(deriveStage(issue(), [pr(workBranch('42', 'x', P), { mergeable: 'CONFLICTING' })], NONE, P).mergeConflict).toBe(true)
+    expect(deriveStage(issue(), [pr(workBranch('42', 'x', P), { mergeable: 'UNKNOWN' })], NONE, P).mergeConflict).toBe(false)
+    expect(deriveStage(issue(), [pr(workBranch('42', 'x', P), { ...merged(), mergeable: 'CONFLICTING' })], NONE, P).mergeConflict).toBe(false)
   })
 
   test('draft work PR is working, with progress from the plan ticks', () => {
-    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket', P), { isDraft: true })], withPlan(plan(2, 3)), P)
+    const s = deriveStage(issue(), [pr(workBranch('42', 'a ticket', P), { isDraft: true })], withPlan(plan(2, 3)), P)
     expect(s.stage).toBe('working')
     expect(s.stepsDone).toBe(2)
     expect(s.stepsTotal).toBe(3)
@@ -107,21 +107,21 @@ describe('deriveStage', () => {
   })
 
   test('ready work PR is work review, waiting on a human', () => {
-    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket', P))], withPlan(plan(3, 3)), P)
+    const s = deriveStage(issue(), [pr(workBranch('42', 'a ticket', P))], withPlan(plan(3, 3)), P)
     expect(s.stage).toBe('work_review')
     expect(s.waitingOnHuman).toBe(true)
     expect(s.needsApproachChoice).toBe(false)
   })
 
   test('merged work PR is done, completed when it merged, and keeps its plan', () => {
-    const s = deriveStage(issue(), [pr(workBranch(42, 'a ticket', P), merged('2026-10-02T00:00:00Z'))], withPlan(plan(3, 3)), P)
+    const s = deriveStage(issue(), [pr(workBranch('42', 'a ticket', P), merged('2026-10-02T00:00:00Z'))], withPlan(plan(3, 3)), P)
     expect(s.stage).toBe('done')
     expect(s.completedAt).toBe('2026-10-02T00:00:00Z')
     expect(s.hasPlan).toBe(true)
   })
 
   test('closed issue is done, whatever its PRs and plan, completed when it closed', () => {
-    const s = deriveStage(issue({ state: 'CLOSED', closedAt: '2026-10-02T00:00:00Z' }), [pr(workBranch(42, 'x', P))], withPlan(plan(0, 2)), P)
+    const s = deriveStage(issue({ state: 'CLOSED', closedAt: '2026-10-02T00:00:00Z' }), [pr(workBranch('42', 'x', P))], withPlan(plan(0, 2)), P)
     expect(s.stage).toBe('done')
     expect(s.waitingOnHuman).toBe(false)
     expect(s.completedAt).toBe('2026-10-02T00:00:00Z')
@@ -136,13 +136,13 @@ describe('deriveStage', () => {
       deriveStage(issue({ number, state: 'CLOSED', closedAt: `2026-10-0${day}T00:00:00Z` }), [], NONE, P)
     const todo = deriveStage(issue({ number: 1 }), [], NONE, P)
     const kept = keepRecentDone([closed(10, 1), todo, closed(11, 3), closed(12, 2)], 2)
-    expect(kept.map((i) => i.number)).toEqual([1, 11, 12])
+    expect(kept.map((i) => i.id)).toEqual(['1', '11', '12'])
   })
 
   test("other issues' PRs and non-ticket branches, old plan branches included, are ignored", () => {
     const s = deriveStage(issue(), [
       pr(`${P}plan-42`),
-      pr(workBranch(4, 'other', P)),
+      pr(workBranch('4', 'other', P)),
       pr(`${P}issue-skill`),
       pr('feature/42-x'),
     ], NONE, P)
@@ -151,15 +151,15 @@ describe('deriveStage', () => {
   })
 
   test('a configured prefix finds its own work PRs and ignores the default', () => {
-    const custom = pr(workBranch(42, 'x', 'feature/'), { isDraft: true })
+    const custom = pr(workBranch('42', 'x', 'feature/'), { isDraft: true })
     expect(deriveStage(issue(), [custom], NONE, 'feature/').workPr?.number).toBe(custom.number)
     expect(deriveStage(issue(), [custom], NONE, P).workPr).toBeNull()
-    expect(deriveStage(issue(), [pr(workBranch(42, 'x', P))], NONE, 'feature/').workPr).toBeNull()
+    expect(deriveStage(issue(), [pr(workBranch('42', 'x', P))], NONE, 'feature/').workPr).toBeNull()
   })
 
   test('resume: the open work PR wins over an earlier merged one', () => {
-    const open = pr(workBranch(42, 'x', P), { isDraft: true })
-    const s = deriveStage(issue(), [pr(workBranch(42, 'x', P), merged()), open], NONE, P)
+    const open = pr(workBranch('42', 'x', P), { isDraft: true })
+    const s = deriveStage(issue(), [pr(workBranch('42', 'x', P), merged()), open], NONE, P)
     expect(s.stage).toBe('working')
     expect(s.workPr?.number).toBe(open.number)
   })
@@ -189,7 +189,7 @@ describe('backlogIssues', () => {
     const taken = issue({ number: 3, assignees: alice })
     const closed = issue({ number: 4, state: 'CLOSED' })
     const backlog = backlogIssues([older, taken, newer, closed])
-    expect(backlog.map((i) => i.number)).toEqual([2, 1])
-    expect(backlog[1]).toEqual({ number: 1, title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
+    expect(backlog.map((i) => i.id)).toEqual(['2', '1'])
+    expect(backlog[1]).toEqual({ id: '1', title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
   })
 })

@@ -4,7 +4,7 @@ import type { BoardIssue, LockEntry, PrRef, Session, Snapshot, Stage } from './t
 
 function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): BoardIssue {
   return {
-    number,
+    id: String(number),
     title: `Ticket ${number}`,
     url: `https://github.com/o/r/issues/${number}`,
     labels: [],
@@ -30,7 +30,7 @@ function session(verb: string, issue: number, over: Partial<Session> = {}): Sess
   return {
     name: `af-${verb}-${issue}`,
     verb,
-    issue,
+    issue: String(issue),
     state: 'running',
     waitingOn: null,
     sessionId: null,
@@ -43,7 +43,7 @@ function session(verb: string, issue: number, over: Partial<Session> = {}): Sess
 }
 
 function lock(issue: number | null, pid = issue ?? 1): LockEntry {
-  return { pid, issue, branch: null, since: null, root: null }
+  return { pid, issue: issue === null ? null : String(issue), branch: null, since: null, root: null }
 }
 
 function pr(number: number, state: PrRef['state'] = 'OPEN'): PrRef {
@@ -70,15 +70,21 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
 }
 
 const cats = (room: Room) => Object.values(room.zones).flat()
-const find = (room: Room, n: number) => cats(room).find((c) => c.issue === n)
+const find = (room: Room, n: number) => cats(room).find((c) => c.issue === String(n))
 
 describe('catLook', () => {
   test('is the same for the same number', () => {
-    expect(catLook(42)).toEqual(catLook(42))
+    expect(catLook('42')).toEqual(catLook('42'))
+  })
+
+  test('a numeric id keeps the cat it had as a number', () => {
+    expect(catLook('38')).toEqual({ coat: { id: 'brown-tabby', body: '#8a6a4a', belly: '#c8ad8a', stripes: '#4f3a26' }, name: 'Dumpling' })
+    expect(catLook('123').name).toBe('Hazel')
+    expect(catLook('ENG-45')).toEqual(catLook('ENG-45'))
   })
 
   test('spreads coats and names across issues', () => {
-    const looks = Array.from({ length: 60 }, (_, i) => catLook(i + 1))
+    const looks = Array.from({ length: 60 }, (_, i) => catLook(String(i + 1)))
     expect(new Set(looks.map((l) => l.coat.id)).size).toBe(COATS.length)
     expect(new Set(looks.map((l) => l.name)).size).toBeGreaterThan(15)
   })
@@ -98,23 +104,23 @@ describe('zones', () => {
         ],
       }),
     )
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([3, 9])
-    expect(room.zones.map.map((c) => c.issue)).toEqual([4])
-    expect(room.zones.door.map((c) => c.issue)).toEqual([5, 8])
-    expect(room.zones.desk.map((c) => c.issue)).toEqual([7])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual(['3', '9'])
+    expect(room.zones.map.map((c) => c.issue)).toEqual(['4'])
+    expect(room.zones.door.map((c) => c.issue)).toEqual(['5', '8'])
+    expect(room.zones.desk.map((c) => c.issue)).toEqual(['7'])
   })
 
   test("teammates' issues nap in the teammates' bed whatever their stage, sorted by number", () => {
     const room = buildRoom(snapshot({ issues: [issue(14, 'working', { teammate: true }), issue(2, 'todo', { teammate: true }), issue(3, 'todo')] }))
-    expect(room.zones.backlog.map((c) => c.issue)).toEqual([2, 14])
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([3])
+    expect(room.zones.backlog.map((c) => c.issue)).toEqual(['2', '14'])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual(['3'])
     expect(room.zones.desk).toEqual([])
   })
 
   test('done goes to the basket in snapshot order', () => {
     const room = buildRoom(snapshot({ issues: [issue(12, 'done'), issue(11, 'done')] }))
     expect(cats(room)).toEqual([])
-    expect(room.basket.map((c) => c.issue)).toEqual([12, 11])
+    expect(room.basket.map((c) => c.issue)).toEqual(['12', '11'])
     expect(room.basket[0].need).toBeNull()
     expect(room.basket[0].target).toEqual({ kind: 'issue', url: 'https://github.com/o/r/issues/12' })
   })
@@ -125,26 +131,26 @@ describe('mirror', () => {
 
   test.each(['starting', 'running', 'waiting', 'idle'] as const)('a %s refine session sends to do cats to the mirror', (state) => {
     const room = refineRoom([session('refine', 1, { state }), session('refine', 2, { state })])
-    expect(room.zones.mirror.map((c) => c.issue)).toEqual([1, 2])
+    expect(room.zones.mirror.map((c) => c.issue)).toEqual(['1', '2'])
     expect(room.zones.bed).toEqual([])
   })
 
   test('an ended refine session leaves them in the bed', () => {
     const room = refineRoom([session('refine', 1, { state: 'ended' }), session('refine', 2, { state: 'ended' })])
     expect(room.zones.mirror).toEqual([])
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([1, 2])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual(['1', '2'])
   })
 
   test('a non-refine session leaves a to do cat in the bed', () => {
     const room = refineRoom([session('plan', 2)])
     expect(room.zones.mirror).toEqual([])
-    expect(room.zones.bed.map((c) => c.issue)).toEqual([1, 2])
+    expect(room.zones.bed.map((c) => c.issue)).toEqual(['1', '2'])
   })
 
   test('a refine session on a planning issue leaves it at the map', () => {
     const room = refineRoom([session('refine', 4)], [issue(4, 'planning')])
     expect(room.zones.mirror).toEqual([])
-    expect(room.zones.map.map((c) => c.issue)).toEqual([4])
+    expect(room.zones.map.map((c) => c.issue)).toEqual(['4'])
   })
 
   test('a refining issue on the cat tree stays on the tree', () => {
@@ -155,13 +161,13 @@ describe('mirror', () => {
         stations: { testdb: { holder: null, waiters: [] }, servers: { holder: lock(2) } },
       }),
     )
-    expect((room.tree as Cat).issue).toBe(2)
+    expect((room.tree as Cat).issue).toBe('2')
     expect(find(room, 2)).toBeUndefined()
   })
 
   test('a mirror cat keeps its need', () => {
     const room = refineRoom([session('refine', 1, { state: 'idle' })])
-    expect(room.zones.mirror[0]).toMatchObject({ issue: 1, need: 'play' })
+    expect(room.zones.mirror[0]).toMatchObject({ issue: '1', need: 'play' })
   })
 })
 
@@ -232,7 +238,7 @@ describe('active', () => {
 })
 
 describe('click targets', () => {
-  const target = (i: BoardIssue, sessions: Session[] = []) => find(buildRoom(snapshot({ issues: [i], sessions })), i.number)?.target
+  const target = (i: BoardIssue, sessions: Session[] = []) => find(buildRoom(snapshot({ issues: [i], sessions })), Number(i.id))?.target
 
   test('a need opens its session', () => {
     expect(target(issue(1, 'planning'), [session('plan', 1, { state: 'idle' })])).toEqual({
@@ -266,7 +272,7 @@ describe('stations', () => {
         stations: { testdb: { holder: lock(5), waiters: [] }, servers: { holder: lock(5) } },
       }),
     )
-    expect((room.tree as Cat).issue).toBe(5)
+    expect((room.tree as Cat).issue).toBe('5')
     expect(room.post.holder).toBeNull()
     expect(find(room, 5)).toBeUndefined()
   })
@@ -278,8 +284,8 @@ describe('stations', () => {
         stations: { testdb: { holder: lock(2), waiters: [lock(3), lock(2, 99), lock(1)] }, servers: { holder: null } },
       }),
     )
-    expect((room.post.holder as Cat).issue).toBe(2)
-    expect(room.post.queue.map((c) => c.issue)).toEqual([3, 1])
+    expect((room.post.holder as Cat).issue).toBe('2')
+    expect(room.post.queue.map((c) => c.issue)).toEqual(['3', '1'])
     expect(room.zones.desk).toEqual([])
   })
 
@@ -297,8 +303,8 @@ describe('stations', () => {
         stations: { testdb: { holder: lock(1), waiters: [] }, servers: { holder: lock(77) } },
       }),
     )
-    expect(room.post.holder).toMatchObject({ issue: 1, title: 'Ticket 1', look: catLook(1) })
-    expect(room.tree).toMatchObject({ issue: 77, title: null, need: 'water' })
+    expect(room.post.holder).toMatchObject({ issue: '1', title: 'Ticket 1', look: catLook('1') })
+    expect(room.tree).toMatchObject({ issue: '77', title: null, need: 'water' })
     expect((room.tree as Cat).target?.kind).toBe('session')
   })
 
@@ -306,7 +312,7 @@ describe('stations', () => {
     const room = buildRoom(snapshot({ issues: [issue(2, 'working')], stations: { testdb: null, servers: null }, appPort: null }))
     expect(room.post).toEqual({ holder: null, queue: [] })
     expect(room.tree).toBeNull()
-    expect(room.zones.desk.map((c) => c.issue)).toEqual([2])
+    expect(room.zones.desk.map((c) => c.issue)).toEqual(['2'])
   })
 })
 
@@ -322,8 +328,8 @@ describe('newNeeds', () => {
   })
 
   test('fires on a new or changed need', () => {
-    expect(issues(newNeeds(none, food))).toEqual([[1, 'food']])
-    expect(issues(newNeeds(food, water))).toEqual([[1, 'water']])
+    expect(issues(newNeeds(none, food))).toEqual([['1', 'food']])
+    expect(issues(newNeeds(food, water))).toEqual([['1', 'water']])
   })
 
   test('does not fire on the same need or a cleared one', () => {
@@ -362,7 +368,7 @@ describe('teammate', () => {
     const mine = issue(2, 'plan_review', { assignees: [me] })
     const before = room([quiet, mine])
     const after = room([{ ...quiet, waitingOnHuman: true }, { ...mine, waitingOnHuman: true }])
-    expect(newNeeds(before, after).map((c) => c.issue)).toEqual([2])
+    expect(newNeeds(before, after).map((c) => c.issue)).toEqual(['2'])
   })
 })
 

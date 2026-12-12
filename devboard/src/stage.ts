@@ -1,5 +1,6 @@
 // Derives each issue's pipeline stage from its work PR (on the configured branch prefix), open/closed state, and this machine's sessions and plan
 // file, read through traces.ts. The rules are the stage table in docs/devboard.md.
+import type { IssueId } from './issueId'
 import { parseWorkBranch } from './traces'
 
 export type Stage =
@@ -66,7 +67,7 @@ export interface LocalState {
 }
 
 export interface PipelineIssue {
-  number: number
+  id: IssueId
   title: string
   url: string
   labels: GhIssue['labels']
@@ -89,7 +90,7 @@ export interface PipelineIssue {
 
 // An open unassigned issue, listed in Backlog for anyone to take; never a pipeline card.
 export interface BacklogIssue {
-  number: number
+  id: IssueId
   title: string
   url: string
   labels: GhIssue['labels']
@@ -107,7 +108,7 @@ function pick(prs: GhPull[]): GhPull | null {
   return merged[0] ?? null
 }
 
-export function workPrFor(issue: number, prs: GhPull[], prefix: string): GhPull | null {
+export function workPrFor(issue: IssueId, prs: GhPull[], prefix: string): GhPull | null {
   return pick(prs.filter((pr) => parseWorkBranch(pr.headRefName, prefix)?.issue === issue))
 }
 
@@ -129,11 +130,11 @@ function ref(pr: GhPull | null): PrRef | null {
 }
 
 export function deriveStage(issue: GhIssue, prs: GhPull[], local: LocalState, prefix: string): PipelineIssue {
-  const work = workPrFor(issue.number, prs, prefix)
+  const work = workPrFor(String(issue.number), prs, prefix)
   const stage = stageOf(issue, work, local)
   const steps = local.plan?.steps
   return {
-    number: issue.number,
+    id: String(issue.number),
     title: issue.title,
     url: issue.url,
     labels: issue.labels,
@@ -172,6 +173,6 @@ export function onBoard(issue: GhIssue): boolean {
 export function backlogIssues(issues: GhIssue[]): BacklogIssue[] {
   return issues
     .filter((i) => i.state === 'OPEN' && i.assignees.length === 0)
-    .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ number, title, url, labels, createdAt, updatedAt, commentCount }))
+    .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ id: String(number), title, url, labels, createdAt, updatedAt, commentCount }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }

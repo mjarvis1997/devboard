@@ -10,6 +10,7 @@ import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
+import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readPlan } from './plans'
 import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollLocal, refresh, registry, startPolling, subscribe } from './state'
 
@@ -19,7 +20,7 @@ const HEARTBEAT_MS = 20_000
 // How soon a page retries a dropped stream: keeps reconnects inside OPEN_WAIT_MS.
 const RETRY_MS = 2000
 const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine']
-const USAGE = 'expected { verb: plan|work|serve|refine, issue: number }'
+const USAGE = 'expected { verb: plan|work|serve|refine, issue: string }'
 const WEB_DIST = new URL('../web/dist', import.meta.url).pathname
 // A preview exits this long after its last page closes, so a forgotten one stops polling GitHub.
 const PREVIEW = process.env.DEVBOARD_PREVIEW === '1'
@@ -75,9 +76,9 @@ app.get('/api/events', (c) => {
 })
 
 app.post('/hooks/:event', async (c) => {
-  const issue = Number(c.req.header('x-devboard-issue') || NaN)
+  const issue = c.req.header('x-devboard-issue')
   const payload = await c.req.json().catch(() => ({}))
-  if (registry.hook(c.req.param('event'), Number.isInteger(issue) ? issue : null, c.req.header('x-devboard-verb') ?? '', payload)) {
+  if (registry.hook(c.req.param('event'), isIssueId(issue) ? issue : null, c.req.header('x-devboard-verb') ?? '', payload)) {
     refresh()
   }
   return c.text('ok')
@@ -87,14 +88,16 @@ async function body(c: Context): Promise<{ verb?: unknown; issue?: unknown; conf
   return c.req.json().catch(() => ({}))
 }
 
-function issueNumber(v: unknown): number | null {
-  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null
+// A positive integer is accepted too, for callers from before ids were strings.
+function issueIdOf(v: unknown): IssueId | null {
+  if (typeof v === 'number') return Number.isInteger(v) && v > 0 ? String(v) : null
+  return isIssueId(v) ? v : null
 }
 
 // The verb and issue of a launch or stop.
-export function target(verb: unknown, issue: unknown): { verb: Verb; issue: number } | null {
+export function target(verb: unknown, issue: unknown): { verb: Verb; issue: IssueId } | null {
   if (!VERBS.includes(verb as Verb)) return null
-  const n = issueNumber(issue)
+  const n = issueIdOf(issue)
   return n === null ? null : { verb: verb as Verb, issue: n }
 }
 
@@ -106,7 +109,7 @@ app.post('/api/launch', async (c) => {
   if (!t) return c.json({ error: USAGE }, 400)
   const { verb: v, issue: n } = t
   const snap = getSnapshot()
-  const issue = snap.issues.find((i) => i.number === n)
+  const issue = snap.issues.find((i) => i.id === n)
   const check = checkLaunch(v, n, {
     login: LOGIN,
     issue,
@@ -139,8 +142,8 @@ app.post('/api/launch', async (c) => {
 })
 
 app.post('/api/assign', async (c) => {
-  const n = issueNumber((await body(c)).issue)
-  if (n === null) return c.json({ error: 'usage: { issue: <number> }' }, 400)
+  const n = issueIdOf((await body(c)).issue)
+  if (n === null) return c.json({ error: 'usage: { issue: <id> }' }, 400)
   const check = checkAssign(n, { login: LOGIN, backlog: getSnapshot().backlog })
   if (!check.ok) return c.json({ error: check.reason }, 409)
   try {
@@ -188,10 +191,9 @@ app.get('/api/radio/:station', async (c) => {
 
 // An issue's local plan for the plan page: its markdown, when it last changed, and its steps.
 export function planResponse(dir: string, param: string): { status: 200; body: { markdown: string; updatedAt: string; steps: PlanStep[] } } | { status: 400 | 404; body: { error: string } } {
-  const n = Number(param)
-  if (!Number.isInteger(n) || n <= 0) return { status: 400, body: { error: 'expected an issue number' } }
-  const plan = readPlan(dir, n)
-  if (!plan) return { status: 404, body: { error: `no plan for #${n} on this machine` } }
+  if (!isIssueId(param)) return { status: 400, body: { error: 'expected an issue id' } }
+  const plan = readPlan(dir, param)
+  if (!plan) return { status: 404, body: { error: `no plan for ${issueRef(param)} on this machine` } }
   return { status: 200, body: { markdown: plan.markdown, updatedAt: plan.updatedAt, steps: plan.summary.steps } }
 }
 

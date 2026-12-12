@@ -33,7 +33,7 @@ describe('plansDir', () => {
     expect(plansDir('/x/c', { DEVBOARD_HOME: '' }, '/home/me', () => null)).toBe('/home/me/.devboard/plans/local/c')
   })
   test('planFile names issue-<n>.md', () => {
-    expect(planFile('/d', 7)).toBe('/d/issue-7.md')
+    expect(planFile('/d', '7')).toBe('/d/issue-7.md')
   })
 })
 
@@ -81,9 +81,9 @@ describe('readPlan', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
   test('null when missing; else the markdown, mtime, and summary', () => {
     dir = mkdtempSync(join(tmpdir(), 'plans-'))
-    expect(readPlan(dir, 3)).toBeNull()
-    writeFileSync(planFile(dir, 3), PLAN)
-    const p = readPlan(dir, 3)!
+    expect(readPlan(dir, '3')).toBeNull()
+    writeFileSync(planFile(dir, '3'), PLAN)
+    const p = readPlan(dir, '3')!
     expect(p.markdown).toBe(PLAN)
     expect(Number.isNaN(Date.parse(p.updatedAt))).toBe(false)
     expect(p.summary.steps).toHaveLength(4)

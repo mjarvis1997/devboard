@@ -1,6 +1,7 @@
 // The /pets page: the cat room as a lofi study room in three.js, over the board's live state. What it shows: docs/devboard.md (Cat room).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildRoom, isGeneric, newNeeds, soundingSpots, type Cat, type Need, type Room, type SoundSpot, type StationCat } from '../../../src/pets'
+import { issueRef } from '../../../src/issueId'
 import type { Session, Snapshot } from '../../../src/types'
 import { groupByOwner, ownerAvatars, waitingRows } from '../../../src/waiting'
 import { Actions, JoinButton, sessionActions, sessionLabel } from '../actions'
@@ -97,7 +98,7 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
         <p className="mt-1 text-xs text-zinc-400">{place}, from a command run outside a ticket session.</p>
       </>
     )
-  const issue = board.issues.find((i) => i.number === cat.issue)
+  const issue = board.issues.find((i) => i.id === cat.issue)
   const live = board.sessions.filter((s) => s.issue === cat.issue && s.state !== 'ended')
   const join = cat.target?.kind === 'session' ? cat.target.url : live.find((s) => s.remoteUrl)?.remoteUrl
   return (
@@ -123,7 +124,7 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
 
 // A server's session: its state, Join, and its Stop (or Close once its skill is done), like a row of the board's Sessions list.
 function ServerCard({ session: s, board }: { session: Session; board: Snapshot }) {
-  const issue = board.issues.find((i) => i.number === s.issue)
+  const issue = board.issues.find((i) => i.id === s.issue)
   const t = serverTone(s)
   const label = s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board.stations.servers?.holder?.issue ?? null)
   return (
@@ -132,7 +133,7 @@ function ServerCard({ session: s, board }: { session: Session; board: Snapshot }
       <p className="text-xs text-zinc-400">
         {issue ? (
           <>
-            Server: <Link href={issue.url}>#{issue.number}</Link> {issue.title}
+            Server: <Link href={issue.url}>{issueRef(issue.id)}</Link> {issue.title}
           </>
         ) : (
           `Server: ${s.verb ?? 'Claude'} session`
@@ -305,7 +306,7 @@ export function Pets() {
       groupByOwner(waiting, board.login).map(({ owner, rows }) => ({
         owner,
         avatarUrl: owner ? (avatars.get(owner) ?? `https://github.com/${owner}.png?size=40`) : null,
-        lines: rows.map((r) => ({ issue: r.issue !== null ? `#${r.issue}` : 'session', why: r.why, title: r.title ?? '' })),
+        lines: rows.map((r) => ({ issue: r.issue !== null ? issueRef(r.issue) : 'session', why: r.why, title: r.title ?? '' })),
       })),
     )
   }, [board, waiting])
@@ -370,7 +371,7 @@ export function Pets() {
     if (p.kind === 'session') {
       const s = board?.sessions.find((x) => x.name === p.name)
       if (!s) return { label: p.name, tone: null }
-      const issue = board?.issues.find((i) => i.number === s.issue)
+      const issue = board?.issues.find((i) => i.id === s.issue)
       const label = `${s.name} · ${s.state === 'ended' ? 'ended' : sessionLabel(s, issue, board?.stations.servers?.holder?.issue ?? null)}`
       return { label, tone: serverTone(s) }
     }

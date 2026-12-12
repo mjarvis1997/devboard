@@ -1,10 +1,11 @@
 // What is waiting on you, for the board's strip and the cat room's whiteboard. Keep this file free of Bun/Node imports.
+import type { IssueId } from './issueId'
 import { planPath } from './traces'
 import type { BoardIssue, PrRef, Session, Snapshot } from './types'
 
 interface Row {
   key: string
-  issue: number | null
+  issue: IssueId | null
   title: string | null
   // Your sessions are yours; a review belongs to the issue's first assignee.
   owner: string | null
@@ -28,19 +29,19 @@ export function waitingRows(board: Snapshot): WaitingRow[] {
   const rows: WaitingRow[] = []
   for (const s of board.sessions) {
     if (s.state !== 'waiting') continue
-    const issue = board.issues.find((i) => i.number === s.issue)
+    const issue = board.issues.find((i) => i.id === s.issue)
     const why = s.waitingOn === 'question' ? 'question' : 'permission prompt'
     rows.push({ kind: 'session', key: s.name, issue: s.issue, title: issue?.title ?? null, owner: sessionOwner(board, issue), why, session: s })
   }
   for (const i of board.issues) {
     if (!i.waitingOnHuman) continue
     const pr = i.stage === 'work_review' ? i.workPr : null
-    const plan = i.stage === 'plan_review' && i.hasPlan ? planPath(i.number) : null
+    const plan = i.stage === 'plan_review' && i.hasPlan ? planPath(i.id) : null
     let why = i.stage === 'plan_review' ? 'plan ready' : 'work review'
     if (i.needsApproachChoice) why += ': choose an approach'
     if (i.changesRequested) why += ': changes requested, re-work'
     if (i.mergeConflict) why += ': merge conflict'
-    rows.push({ kind: 'review', key: `issue-${i.number}`, issue: i.number, title: i.title, owner: reviewOwner(i), why, pr, plan })
+    rows.push({ kind: 'review', key: `issue-${i.id}`, issue: i.id, title: i.title, owner: reviewOwner(i), why, pr, plan })
   }
   return rows
 }

@@ -2,6 +2,7 @@
 // What each action does: docs/devboard.md.
 import { useState } from 'react'
 import { finished, planClash } from '../../src/finished'
+import { issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
 import { appLink } from './appLink'
 import { post } from './useBoard'
@@ -26,10 +27,10 @@ export const STOP_SERVING: Action = {
 }
 export const CLOSE_HINT = 'The skill is done: end the idle session and close its tmux window'
 
-export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: number | null): string {
+export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: IssueId | null): string {
   if (s.verb === 'serve' && s.state !== 'ended') {
     if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
-    return servingIssue === s.issue && s.state === 'idle' ? `serving #${s.issue}` : 'starting the dev servers'
+    return s.issue !== null && servingIssue === s.issue && s.state === 'idle' ? `serving ${issueRef(s.issue)}` : 'starting the dev servers'
   }
   if (finished(s, issue)) return 'finished: close it'
   if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
@@ -59,8 +60,8 @@ export function sessionActions(s: Session, issue: BoardIssue | undefined): Actio
 }
 
 // `canServe`: devboard.json has a dev-servers station, without which there is no Serve or Stop serving.
-export function cardActions(issue: BoardIssue, live: Session[], servingIssue: number | null, canServe: boolean): Action[] {
-  const n = issue.number
+export function cardActions(issue: BoardIssue, live: Session[], servingIssue: IssueId | null, canServe: boolean): Action[] {
+  const n = issue.id
   const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
   const running = (verb: string) => live.some((s) => s.verb === verb)
   const actions: Action[] = []

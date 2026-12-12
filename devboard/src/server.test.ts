@@ -24,7 +24,11 @@ describe('isLoopback', () => {
 
 describe('target', () => {
   test('a known verb and an issue', () => {
-    expect(target('refine', 144)).toEqual({ verb: 'refine', issue: 144 })
+    expect(target('refine', 144)).toEqual({ verb: 'refine', issue: '144' })
+    expect(target('refine', '144')).toEqual({ verb: 'refine', issue: '144' })
+    expect(target('plan', 'ENG-45')).toEqual({ verb: 'plan', issue: 'ENG-45' })
+    expect(target('plan', 0)).toBeNull()
+    expect(target('plan', '../x')).toBeNull()
     expect(target('plan', undefined)).toBeNull()
     expect(target('scout', 5)).toBeNull()
     expect(target('promote', 51)).toBeNull()
@@ -41,6 +45,7 @@ describe('planResponse', () => {
       expect(ok.status).toBe(200)
       expect(ok.body).toMatchObject({ steps: [{ title: 'One', done: true }, { title: 'Two', done: false }] })
       expect(planResponse(dir, '8')).toEqual({ status: 404, body: { error: 'no plan for #8 on this machine' } })
+      expect(planResponse(dir, 'ENG-45')).toEqual({ status: 404, body: { error: 'no plan for ENG-45 on this machine' } })
       for (const p of ['0', 'x', '1.5']) expect(planResponse(dir, p).status).toBe(400)
     } finally {
       rmSync(dir, { recursive: true, force: true })

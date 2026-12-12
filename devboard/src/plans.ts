@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { originUrl, repoKey } from './config'
 import { devboardHome } from './home'
+import type { IssueId } from './issueId'
 import type { PlanStep, PlanSummary } from './stage'
 import { hasApproachMarker } from './traces'
 
@@ -18,7 +19,7 @@ export function ensurePlansDir(root: string): string {
   return dir
 }
 
-export function planFile(dir: string, issue: number): string {
+export function planFile(dir: string, issue: IssueId): string {
   return join(dir, `issue-${issue}.md`)
 }
 
@@ -44,7 +45,7 @@ export function parsePlan(markdown: string): PlanSummary {
   return { steps, approachChoice: hasApproachMarker(markdown) }
 }
 
-export function readPlan(dir: string, issue: number): { markdown: string; updatedAt: string; summary: PlanSummary } | null {
+export function readPlan(dir: string, issue: IssueId): { markdown: string; updatedAt: string; summary: PlanSummary } | null {
   const file = planFile(dir, issue)
   if (!existsSync(file)) return null
   // A plan deleted between the check and the read is as good as missing.

@@ -1,6 +1,7 @@
 // The /pets cat room model: which cats exist, where they sit, what they need, and what a click opens.
 // What it all means: docs/devboard.md (Cat room). Keep this file free of Bun/Node imports.
 import { finished } from './finished'
+import { issueHash, type IssueId } from './issueId'
 import { planPath } from './traces'
 import type { BoardIssue, LockEntry, Session, Snapshot, Stage } from './types'
 import { reviewOwner, sessionOwner } from './waiting'
@@ -47,8 +48,8 @@ function mix(n: number): number {
 }
 
 // Coat and name come from different bits, so they do not step through their lists in lockstep.
-export function catLook(issue: number): Look {
-  const h = mix(issue)
+export function catLook(issue: IssueId): Look {
+  const h = mix(issueHash(issue))
   return { coat: COATS[(h & 0xffff) % COATS.length], name: NAMES[(h >>> 16) % NAMES.length] }
 }
 
@@ -109,14 +110,14 @@ export type Target = { kind: 'session' | 'pr' | 'plan' | 'issue'; url: string }
 // The need's session if it has a Claude app URL, else the plan page or the stage PR, else the issue.
 export function clickTarget(issue: BoardIssue | undefined, need: IssueNeed | null, issueUrl: string | null): Target | null {
   if (need?.session?.remoteUrl) return { kind: 'session', url: need.session.remoteUrl }
-  if (issue?.stage === 'plan_review' && issue.hasPlan) return { kind: 'plan', url: planPath(issue.number) }
+  if (issue?.stage === 'plan_review' && issue.hasPlan) return { kind: 'plan', url: planPath(issue.id) }
   if ((issue?.stage === 'working' || issue?.stage === 'work_review') && issue.workPr) return { kind: 'pr', url: issue.workPr.url }
   const url = issue?.url ?? issueUrl
   return url ? { kind: 'issue', url } : null
 }
 
 export interface Cat {
-  issue: number
+  issue: IssueId
   title: string | null
   // The issue's own page, shown beside the click target when that is a session or PR.
   url: string | null
@@ -140,8 +141,8 @@ export type StationCat = Cat | GenericCat
 export const isGeneric = (c: StationCat): c is GenericCat => 'generic' in c
 
 // Issues with a live refine session groom at the mirror (docs/devboard.md, Cat room).
-function refining(sessions: Session[]): Set<number> {
-  return new Set(sessions.filter((s) => s.verb === 'refine' && s.state !== 'ended' && s.issue !== null).map((s) => s.issue as number))
+function refining(sessions: Session[]): Set<IssueId> {
+  return new Set(sessions.filter((s) => s.verb === 'refine' && s.state !== 'ended' && s.issue !== null).map((s) => s.issue as IssueId))
 }
 
 export interface Room {
@@ -152,13 +153,13 @@ export interface Room {
 }
 
 export function buildRoom(board: Snapshot, now = Date.now()): Room {
-  const byNumber = new Map(board.issues.map((i) => [i.number, i]))
-  // An issue missing from the snapshot still gets a link, built from any known issue URL.
+  const byId = new Map(board.issues.map((i) => [i.id, i]))
+  // An issue missing from the snapshot still gets a link, built from any known GitHub issue URL when its id is a number.
   const sample = board.issues[0]?.url ?? null
-  const issueUrl = (n: number) => byNumber.get(n)?.url ?? sample?.replace(/\/issues\/\d+$/, `/issues/${n}`) ?? null
+  const issueUrl = (n: IssueId) => byId.get(n)?.url ?? (/^\d+$/.test(n) ? sample?.replace(/\/issues\/\d+$/, `/issues/${n}`) : null) ?? null
 
-  const cat = (n: number): Cat => {
-    const issue = byNumber.get(n)
+  const cat = (n: IssueId): Cat => {
+    const issue = byId.get(n)
     const sessions = board.sessions.filter((s) => s.issue === n)
     const need = issueNeed(issue, sessions, now)
     const owner = need ? (need.session ? sessionOwner(board, issue) : reviewOwner(issue)) : null
@@ -176,7 +177,7 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
   }
 
   // Each issue gets one cat: the tree wins over the post, and the post holder over the queue.
-  const placed = new Set<number>()
+  const placed = new Set<IssueId>()
   const station = (entry: LockEntry | null): StationCat | null => {
     if (!entry) return null
     if (entry.issue === null) return { generic: true, issue: null }
@@ -192,14 +193,14 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
 
   const zones: Record<Zone, Cat[]> = { backlog: [], bed: [], mirror: [], map: [], door: [], desk: [] }
   const grooming = refining(board.sessions)
-  const sorted = [...board.issues].sort((a, b) => a.number - b.number)
+  const sorted = [...board.issues].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
   for (const i of sorted) {
-    const zone = i.teammate ? 'backlog' : i.stage === 'todo' && grooming.has(i.number) ? 'mirror' : ZONE_FOR_STAGE[i.stage]
-    if (zone && !placed.has(i.number)) zones[zone].push(cat(i.number))
+    const zone = i.teammate ? 'backlog' : i.stage === 'todo' && grooming.has(i.id) ? 'mirror' : ZONE_FOR_STAGE[i.stage]
+    if (zone && !placed.has(i.id)) zones[zone].push(cat(i.id))
   }
   const basket = board.issues
-    .filter((i) => i.stage === 'done' && !placed.has(i.number))
-    .map((i): Cat => ({ issue: i.number, title: i.title, url: i.url, look: catLook(i.number), need: null, active: null, target: { kind: 'issue', url: i.url }, teammate: false }))
+    .filter((i) => i.stage === 'done' && !placed.has(i.id))
+    .map((i): Cat => ({ issue: i.id, title: i.title, url: i.url, look: catLook(i.id), need: null, active: null, target: { kind: 'issue', url: i.url }, teammate: false }))
 
   return { zones, post: { holder, queue }, tree, basket }
 }

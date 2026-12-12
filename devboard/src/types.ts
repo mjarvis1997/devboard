@@ -1,5 +1,6 @@
 // The /api/state shape, shared with the page (web/). Keep this file free of Bun/Node imports.
 import type { MergedPr } from './activity'
+import type { IssueId } from './issueId'
 import type { Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
 
@@ -9,7 +10,7 @@ export type { BacklogIssue, PipelineIssue, PlanStep, PrRef, Stage } from './stag
 
 export interface LockEntry {
   pid: number
-  issue: number | null
+  issue: IssueId | null
   branch: string | null
   since: string | null
   // The checkout being served (servers.lock only).
