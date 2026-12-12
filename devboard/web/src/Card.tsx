@@ -1,9 +1,10 @@
 // The board's issue card, shared by the board page and the cat room. What it shows: docs/devboard.md (Pipeline).
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
 import { planPath } from '../../src/traces'
 import { Actions, JoinButton, cardActions, sessionLabel, sessionTone } from './actions'
+import { joinable, Runners } from './runners'
 
 export function ago(iso: string | null): string {
   if (!iso) return ''
@@ -87,7 +88,8 @@ export function Card({
   const steps = issue.stepsTotal !== null && issue.stage === 'work_review'
   const bar = issue.stepsTotal !== null && issue.stage === 'working'
   // A refine session asks questions, so its card needs a way into it, not just the Sessions list.
-  const joinUrl = live.find((s) => s.state !== 'ended' && s.remoteUrl)?.remoteUrl
+  const runners = useContext(Runners)
+  const join = live.find((s) => joinable(s, runners))
   const highlighted = useSyncExternalStore(subscribeHash, hashIssue) === issue.id
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -123,7 +125,7 @@ export function Card({
           ● {s.name} · {sessionLabel(s, issue, servingIssue)}
         </div>
       ))}
-      <Actions actions={cardActions(issue, live, servingIssue, canServe)} lead={lead ?? (joinUrl ? <JoinButton url={joinUrl} /> : undefined)} />
+      <Actions actions={cardActions(issue, live, servingIssue, canServe)} lead={lead ?? (join ? <JoinButton session={join} /> : undefined)} />
     </div>
   )
 }

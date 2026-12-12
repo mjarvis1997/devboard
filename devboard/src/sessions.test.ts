@@ -1,7 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setRunners, type Runner } from './runners'
+import { ClaudeRunner } from './runners/claude'
 import { Registry } from './sessions'
 
 const t0 = new Date('2026-10-03T12:00:00Z')
@@ -51,11 +53,11 @@ describe('Registry', () => {
   test('keeps the remote URL once a hook\'s transcript has it', () => {
     const r = new Registry()
     r.hook('SessionStart', '42', 'plan', { transcript_path: transcript([{ type: 'user' }]) }, t0)
-    expect(r.list()[0].remoteUrl).toBeNull()
+    expect(r.list()[0].joinUrl).toBeNull()
     r.hook('Stop', '42', 'plan', { transcript_path: transcript([BRIDGE]) }, t0)
-    expect(r.list()[0].remoteUrl).toBe(URL)
+    expect(r.list()[0].joinUrl).toBe(URL)
     r.hook('Stop', '42', 'plan', {}, t0)
-    expect(r.list()[0].remoteUrl).toBe(URL)
+    expect(r.list()[0].joinUrl).toBe(URL)
   })
 
   test('reconcile ends sessions whose tmux session is gone, but not ones still starting', () => {
@@ -111,11 +113,57 @@ describe('Registry', () => {
     expect(after.list()[0].state).toBe('ended')
   })
 
+  test('a file saved before runners loads as Claude Code sessions, remoteUrl as joinUrl', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'devboard-')), 'sessions.json')
+    const at = t0.toISOString()
+    writeFileSync(file, JSON.stringify([{ name: 'af-plan-7', verb: 'plan', issue: '7', state: 'idle', waitingOn: null, sessionId: null, remoteUrl: URL, lastEvent: 'Stop', lastEventAt: at, startedAt: at }]))
+    const [s] = new Registry(file).list()
+    expect(s).toMatchObject({ runner: 'claude', joinUrl: URL })
+    expect(s).not.toHaveProperty('remoteUrl')
+  })
+
   test('a file saved with numeric issues loads them as ids', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'devboard-')), 'sessions.json')
     const at = t0.toISOString()
     writeFileSync(file, JSON.stringify([{ name: 'af-plan-7', verb: 'plan', issue: '7', state: 'idle', waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: 'Stop', lastEventAt: at, startedAt: at }]))
     expect(new Registry(file).list()[0].issue).toBe('7')
+  })
+
+  describe('runners', () => {
+    // A runner with no Join link, whose Stop means it is waiting on a question.
+    const claude = new ClaudeRunner()
+    const stub: Runner = {
+      session: (o) => claude.session(o),
+      interactive: (o) => claude.interactive(o),
+      prompt: (skill, issue) => claude.prompt(skill, issue),
+      pluginArgs: (dir) => claude.pluginArgs(dir),
+      doctor: async () => [],
+      type: 'stub',
+      label: 'Stub',
+      supports: { join: null, question: true },
+      nextState: (event) => (event === 'Stop' ? { state: 'waiting', waitingOn: 'question' } : { state: 'running', waitingOn: null }),
+      joinUrl: () => 'https://never',
+    }
+    beforeEach(() => setRunners({ claude, stub }))
+    afterEach(() => setRunners(null))
+
+    test("a session starts with its launch's runner, and its hooks read through it; no Join link without join", () => {
+      const r = new Registry()
+      r.starting('plan', '42', t0, 'stub')
+      r.hook('Stop', '42', 'plan', { transcript_path: transcript([BRIDGE]) }, t0)
+      expect(r.list()[0]).toMatchObject({ runner: 'stub', state: 'waiting', waitingOn: 'question', joinUrl: null })
+    })
+
+    test('the X-Devboard-Runner header wins over the stored runner; an unknown one falls back to it', () => {
+      const r = new Registry()
+      r.starting('plan', '42', t0)
+      r.hook('Stop', '42', 'plan', {}, t0, 'stub')
+      expect(r.list()[0]).toMatchObject({ runner: 'stub', state: 'waiting' })
+      r.hook('Stop', '42', 'plan', {}, t0, 'nope')
+      expect(r.list()[0]).toMatchObject({ runner: 'stub', state: 'waiting' })
+      r.hook('Stop', '42', 'plan', {}, t0, 'claude')
+      expect(r.list()[0]).toMatchObject({ runner: 'claude', state: 'idle' })
+    })
   })
 
   test('tracker keys name sessions too', () => {

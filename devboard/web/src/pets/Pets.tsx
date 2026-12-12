@@ -8,6 +8,7 @@ import { Actions, JoinButton, sessionActions, sessionLabel } from '../actions'
 import { ActivityPanel } from '../Activity'
 import { Card, Link, ago } from '../Card'
 import { servedAppUrl } from '../servedApp'
+import { Runners } from '../runners'
 import { useBoard } from '../useBoard'
 import { WaitingGroups } from '../Waiting'
 import { MuteToggle, readMuted } from './MuteToggle'
@@ -100,7 +101,9 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
     )
   const issue = board.issues.find((i) => i.id === cat.issue)
   const live = board.sessions.filter((s) => s.issue === cat.issue && s.state !== 'ended')
-  const join = cat.target?.kind === 'session' ? cat.target.url : live.find((s) => s.remoteUrl)?.remoteUrl
+  // The session behind the cat's need leads; otherwise the card picks one.
+  const url = cat.target?.kind === 'session' ? cat.target.url : null
+  const join = url ? live.find((s) => s.joinUrl === url) : undefined
   return (
     <>
       <p className="font-semibold text-zinc-100">{cat.look.name}</p>
@@ -114,7 +117,7 @@ function CatCard({ cat, place, board }: { cat: StationCat; place: string; board:
             live={live}
             servingIssue={board.stations.servers?.holder?.issue ?? null}
             canServe={board.stations.servers !== null}
-            lead={join ? <JoinButton url={join} /> : undefined}
+            lead={join ? <JoinButton session={join} /> : undefined}
           />
         </div>
       )}
@@ -146,7 +149,7 @@ function ServerCard({ session: s, board }: { session: Session; board: Snapshot }
           · {s.lastEvent ?? 'no events yet'} {ago(s.lastEventAt)}
         </span>
       </p>
-      <Actions key={s.name} actions={sessionActions(s, issue)} lead={s.state !== 'ended' ? <JoinButton url={s.remoteUrl} /> : undefined} />
+      <Actions key={s.name} actions={sessionActions(s, issue)} lead={s.state !== 'ended' ? <JoinButton session={s} /> : undefined} />
     </>
   )
 }
@@ -432,6 +435,7 @@ export function Pets() {
   const total = room ? [...Object.values(room.zones).flat(), room.tree, room.post.holder, ...room.post.queue].filter(Boolean).length : 0
 
   return (
+    <Runners.Provider value={board?.runners ?? {}}>
     <div className="pets fixed inset-0 overflow-hidden">
       <canvas
         ref={canvas}
@@ -526,5 +530,6 @@ export function Pets() {
         <BasketDialog activity={board.activity} branchPrefix={board.branchPrefix} hidden={shown !== BASKET} preview={open !== BASKET} onClose={() => setOpen(null)} />
       )}
     </div>
+    </Runners.Provider>
   )
 }

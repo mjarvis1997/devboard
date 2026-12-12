@@ -13,7 +13,7 @@ function issue(over: Partial<Issue> = {}, local: Partial<LocalState> = {}): Boar
 
 function session(verb: string, issue: string | null, over: Partial<Session> = {}): Session {
   const at = '2026-10-05T12:00:00.000Z'
-  return { name: '', verb, issue, state: 'idle', waitingOn: null, sessionId: null, remoteUrl: null, lastEvent: 'Stop', lastEventAt: at, startedAt: at, ...over }
+  return { name: '', verb, issue, state: 'idle', waitingOn: null, sessionId: null, runner: 'claude', joinUrl: null, lastEvent: 'Stop', lastEventAt: at, startedAt: at, ...over }
 }
 
 describe('finished', () => {

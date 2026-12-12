@@ -8,6 +8,7 @@ import { ActivityButton } from './Activity'
 import { Card, Labels, Link, ago } from './Card'
 import { servedAppUrl } from './servedApp'
 import { Switcher } from './Switcher'
+import { joinable, Runners } from './runners'
 import { useBoard } from './useBoard'
 import { WaitingGroups } from './Waiting'
 
@@ -229,7 +230,7 @@ function Sessions({ board }: { board: Snapshot }) {
               </div>
               <Actions
                 actions={sessionActions(s, issue)}
-                lead={s.state !== 'ended' && s.remoteUrl ? <JoinButton url={s.remoteUrl} /> : undefined}
+                lead={joinable(s, board.runners) ? <JoinButton session={s} /> : undefined}
               />
             </li>
           )
@@ -260,6 +261,7 @@ export function App() {
   const { board, connected } = useBoard()
   const hasStations = board !== null && (board.stations.testdb !== null || board.stations.servers !== null)
   return (
+    <Runners.Provider value={board?.runners ?? {}}>
     <div className="mx-auto max-w-screen-2xl space-y-4 p-4">
       <header className="flex flex-wrap items-baseline gap-x-3">
         <h1 className="text-xl font-bold">devboard</h1>
@@ -306,5 +308,6 @@ export function App() {
         </>
       )}
     </div>
+    </Runners.Provider>
   )
 }

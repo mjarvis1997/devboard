@@ -9,6 +9,7 @@ import { codeHost, HostError, issueTracker } from './hosts'
 import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
+import { runnerSupports } from './runners'
 import { Registry, type Session } from './sessions'
 import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type PipelineIssue } from './stage'
 import { workWorktree } from './traces'
@@ -74,6 +75,7 @@ function build(): Snapshot {
     issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
     backlog: backlogIssues(pipeline.issues),
     sessions: registry.list(),
+    runners: runnerSupports(),
     sessionPrefix: config().sessionPrefix,
     branchPrefix: config().branchPrefix,
     stations,
