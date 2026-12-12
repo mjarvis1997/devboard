@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { movedProfiles, parseProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag } from './profiles'
+import { defaultRunnerOf, movedProfiles, parseProfiles, pickProfile, profilesFile, requireProfile, runnerForStage, takeProfileFlag } from './profiles'
 
 const FILE = '/h/.devboard/profiles.json'
 
@@ -13,13 +13,13 @@ describe('profilesFile', () => {
 describe('parseProfiles', () => {
   test('defaults, and envFile relative to the file, under ~/, or absolute', () => {
     const p = parseProfiles(
-      { default: 'personal', profiles: { personal: { envFile: 'personal.env', secrets: 'op', claudeArgs: ['--model', 'm'] }, work: { envFile: '~/w.env' }, abs: { envFile: '/a.env' }, bare: {} } },
+      { default: 'personal', profiles: { personal: { envFile: 'personal.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--model', 'm'] } } }, work: { envFile: '~/w.env' }, abs: { envFile: '/a.env' }, bare: {} } },
       FILE,
       '/h',
     )
     expect(p.default).toBe('personal')
-    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.devboard/personal.env', secrets: 'op', claudeArgs: ['--model', 'm'] })
-    expect(p.profiles.work).toEqual({ name: 'work', envFile: '/h/w.env', secrets: 'none', claudeArgs: [] })
+    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.devboard/personal.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--model', 'm'] } }, defaultRunner: 'claude', stages: {} })
+    expect(p.profiles.work).toEqual({ name: 'work', envFile: '/h/w.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} })
     expect(p.profiles.abs.envFile).toBe('/a.env')
     expect(p.profiles.bare.envFile).toBeNull()
   })
@@ -30,6 +30,39 @@ describe('parseProfiles', () => {
     expect(() => parseProfiles({ profiles: {} }, FILE)).toThrow('at least one profile')
     expect(() => parseProfiles({ profiles: { a: { secrets: 'op' } } }, FILE)).toThrow('secrets "op" needs envFile')
     expect(() => parseProfiles({ default: 'b', profiles: { a: {} } }, FILE)).toThrow('default must name one of the profiles')
+  })
+
+  test('an old claudeArgs is an error with its replacement', () => {
+    expect(() => parseProfiles({ profiles: { a: { claudeArgs: ['--model', 'm'] } } }, FILE)).toThrow(
+      'profiles.a.claudeArgs is no longer read: replace it with "runners": { "claude": { "type": "claude", "args": ["--model","m"] } }',
+    )
+  })
+
+  test('runners: a default and a stage map', () => {
+    const p = parseProfiles(
+      { profiles: { a: { runners: { claude: { type: 'claude', args: ['--model', 'm'] }, quick: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: { serve: 'quick' } } } },
+      FILE,
+    ).profiles.a
+    expect(p.stages).toEqual({ serve: 'quick' })
+    expect(defaultRunnerOf(p)).toEqual({ name: 'claude', type: 'claude', args: ['--model', 'm'] })
+    expect(runnerForStage(p, 'serve')).toEqual({ name: 'quick', type: 'claude', args: ['--effort', 'low'] })
+    expect(runnerForStage(p, 'work')).toEqual({ name: 'claude', type: 'claude', args: ['--model', 'm'] })
+    expect(runnerForStage(null, 'plan')).toEqual({ name: 'claude', type: 'claude', args: [] })
+  })
+
+  test('the only runner is the default without defaultRunner', () => {
+    expect(parseProfiles({ profiles: { a: { runners: { mine: { type: 'claude' } } } } }, FILE).profiles.a.defaultRunner).toBe('mine')
+  })
+
+  test('rejects an unknown runner type, a missing or unknown default, and an unknown stage or runner in stages', () => {
+    const two = { x: { type: 'claude' }, y: { type: 'claude' } }
+    expect(() => parseProfiles({ profiles: { a: { runners: { x: { type: 'codex' } } } } }, FILE)).toThrow('profiles.a.runners.x.type must be one of claude')
+    expect(() => parseProfiles({ profiles: { a: { runners: { x: { type: 'claude', model: 'm' } } } } }, FILE)).toThrow('unknown key profiles.a.runners.x.model')
+    expect(() => parseProfiles({ profiles: { a: { runners: {} } } }, FILE)).toThrow('at least one runner')
+    expect(() => parseProfiles({ profiles: { a: { runners: two } } }, FILE)).toThrow('defaultRunner is needed')
+    expect(() => parseProfiles({ profiles: { a: { runners: two, defaultRunner: 'z' } } }, FILE)).toThrow('defaultRunner must name one of the runners')
+    expect(() => parseProfiles({ profiles: { a: { runners: two, defaultRunner: 'x', stages: { scout: 'y' } } } }, FILE)).toThrow('unknown stage profiles.a.stages.scout')
+    expect(() => parseProfiles({ profiles: { a: { runners: two, defaultRunner: 'x', stages: { plan: 'z' } } } }, FILE)).toThrow('profiles.a.stages.plan must name one of the runners')
   })
 })
 

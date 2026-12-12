@@ -3,7 +3,7 @@
   "code": { "kind": "github" },
   "sessionPrefix": "fy",
   "port": 4302,
-  "claudeArgs": ["--model", "claude-opus-5-5"],
+  "runnerArgs": { "claude": ["--model", "claude-opus-5-5"] },
   "tracker": {
     "filed": [{ "move": { "field": "Status", "option": "Backlog" } }],
     "refined": [{ "move": { "field": "Status", "option": "To Do" } }],

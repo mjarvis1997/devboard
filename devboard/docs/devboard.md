@@ -50,6 +50,7 @@ If a run fails, re-run it from the Actions tab: it skips a version that is alrea
 ### Upgrading
 
 - **0.28**: every `devboard.json` must declare its tracker and code host, and `project` moves into the tracker: replace `"project": "<board title>"` with `"issues": { "kind": "github", "project": "<board title>" }` and add `"code": { "kind": "github" }` ([Configuration](#configuration)). Until then devboard stops with an error that shows the change.
+- **0.29**: `claudeArgs` is gone. In `devboard.json`, replace `"claudeArgs": [...]` with `"runnerArgs": { "claude": [...] }` ([Configuration](#configuration)); in a profile in `~/.devboard/profiles.json`, with `"runners": { "claude": { "type": "claude", "args": [...] } }` ([Profiles](#profiles)). Until then devboard stops with an error that shows the change.
 
 ## Starting it
 
@@ -66,7 +67,7 @@ devboard start
 
 ### rc
 
-`devboard rc [--no-devb] [--profile <name>] [claude args…]` (`_rc`) is how you start your own session ([`src/rc.ts`](../src/rc.ts)). The session and the board it starts both run as one of your [profiles](#profiles): the one named by `--profile`, else `DEVBOARD_PROFILE`, else your default. Nothing in the repo says which account that is, and with no profile `rc` refuses to start and says how to create one. It first [checks the token reaches the repo](#repo-access), then brings this repo's devboard up, unless `--no-devb` or it is already serving on the config's `port`; a board that is already serving is left as it is, whichever profile it runs as. The board runs in a detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, where it keeps running after the Claude session ends, until [`devboard stop`](#stop); `rc` waits up to 2 minutes for it (long enough for op's Touch ID prompt) and prints its URLs. A board `rc` starts opens in the browser [the same way](#starting-it); one that is already serving is not opened. Then it runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `claudeArgs`, the profile's, and your args, at the repo root. With the profile's `secrets: "op"` it runs under `op run --env-file=<envFile> --no-masking`, with `secrets: "none"` it loads `envFile` as plain values, and it runs under `caffeinate -is` when there is one. It exports `DEVBOARD_PORT`, so the session's hooks reach this repo's board, and `DEVBOARD_PROFILE`, so a devboard started from the session runs as the same profile. Later args win, so a one-off `--model` or `--effort` beats both pins. It replaces each repo's own `claude-remote.sh`.
+`devboard rc [--no-devb] [--profile <name>] [claude args…]` (`_rc`) is how you start your own session ([`src/rc.ts`](../src/rc.ts)). The session and the board it starts both run as one of your [profiles](#profiles): the one named by `--profile`, else `DEVBOARD_PROFILE`, else your default. Nothing in the repo says which account that is, and with no profile `rc` refuses to start and says how to create one. It first [checks the token reaches the repo](#repo-access), then brings this repo's devboard up, unless `--no-devb` or it is already serving on the config's `port`; a board that is already serving is left as it is, whichever profile it runs as. The board runs in a detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, where it keeps running after the Claude session ends, until [`devboard stop`](#stop); `rc` waits up to 2 minutes for it (long enough for op's Touch ID prompt) and prints its URLs. A board `rc` starts opens in the browser [the same way](#starting-it); one that is already serving is not opened. Then it runs the profile's default [runner](#runners), at the repo root: for Claude Code, `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `runnerArgs.claude`, the runner's `args`, and your args. With the profile's `secrets: "op"` it runs under `op run --env-file=<envFile> --no-masking`, with `secrets: "none"` it loads `envFile` as plain values, and it runs under `caffeinate -is` when there is one. It exports `DEVBOARD_PORT`, so the session's hooks reach this repo's board, and `DEVBOARD_PROFILE`, so a devboard started from the session runs as the same profile. Later args win, so a one-off `--model` or `--effort` beats both pins. `rc` always uses the default runner; the profile's `stages` are for the board's launches. It replaces each repo's own `claude-remote.sh`.
 
 So `_rc` works from any workspace. In a checkout with no `devboard.json`, committed or per-user, or outside a git checkout, it starts the same session with no board. With no profiles file either, `rc` says what's missing and how to set it up instead of failing. At a terminal it offers to start `claude --plugin-dir <the bundled plugin> /devboard:setup` at the repo root, as you rather than a profile, since setup changes repo and board settings a profile's token often can't; without a terminal it prints the command. A `devboard.json` that exists but is invalid is still an error, not a reason to fall back.
 
@@ -76,7 +77,7 @@ So `_rc` works from any workspace. In a checkout with no `devboard.json`, commit
 
 ### Profiles
 
-A profile is a token and Claude args of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.devboard/profiles.json`. `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): it holds the profiles, their env files, and your [plans](#plans), and `DEVBOARD_HOME` names another folder for all of them. Versions before 0.16 kept profiles in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`; devboard no longer reads either, and [`devboard doctor`](#doctor) and `devboard rc` print the command that moves them:
+A profile is a token and the runners of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.devboard/profiles.json`. `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): it holds the profiles, their env files, and your [plans](#plans), and `DEVBOARD_HOME` names another folder for all of them. Versions before 0.16 kept profiles in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`; devboard no longer reads either, and [`devboard doctor`](#doctor) and `devboard rc` print the command that moves them:
 
 ```jsonc
 {
@@ -88,8 +89,15 @@ A profile is a token and Claude args of your own, kept outside any repo ([`src/p
       "envFile": "personal.env",
       // "op": resolve envFile with `op run`; "none" (default): load it as plain values
       "secrets": "op",
-      // passed to claude; default []
-      "claudeArgs": ["--model", "claude-opus-5-5"]
+      // name → runner; type is a runner type (claude only, for now), args are passed to it; default { "claude": { "type": "claude" } }
+      "runners": {
+        "claude": { "type": "claude", "args": ["--model", "claude-opus-5-5"] },
+        "quick": { "type": "claude", "args": ["--effort", "low"] }
+      },
+      // the runner rc and unmapped stages use; optional with a single runner
+      "defaultRunner": "claude",
+      // plan, work, serve, refine → a runner name, for the board's launches; default {}
+      "stages": { "serve": "quick" }
     },
     "work": { "envFile": "work.env", "secrets": "op" }
   }
@@ -98,7 +106,7 @@ A profile is a token and Claude args of your own, kept outside any repo ([`src/p
 
 `secrets` defaults to `none`: the env file holds the token itself, readable only by you (`chmod 600`), and nothing else needs installing. 1Password is optional: with `secrets: "op"` the file holds `op://` references that its CLI resolves at launch, which keeps the token off disk.
 
-Unknown keys are errors. The profile is the one named by `--profile <name>` (`rc` only), else `DEVBOARD_PROFILE`, else `default`, else the only profile; with several and none chosen, devboard lists them and exits. There is no per-repo mapping: to use another profile in one repo, pass `--profile` there.
+Unknown keys are errors, and so are a runner type devboard doesn't know, a `defaultRunner` or `stages` value that doesn't name a runner, and an unknown stage. A profile with a `claudeArgs`, which older versions read, is an error that prints its replacement, `"runners": { "claude": { "type": "claude", "args": <the same array> } }`. The profile is the one named by `--profile <name>` (`rc` only), else `DEVBOARD_PROFILE`, else `default`, else the only profile; with several and none chosen, devboard lists them and exits. There is no per-repo mapping: to use another profile in one repo, pass `--profile` there.
 
 ```bash
 # the default profile, for the session and the board
@@ -111,9 +119,9 @@ _rc --profile work --effort high
 DEVBOARD_PROFILE=work devboard start
 ```
 
-Where there is no `devboard.json`, the session runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the profile's `claudeArgs` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate` as above, at the repo root (or where you are, outside a checkout). It starts no board and sets no `DEVBOARD_PORT`, and nothing is written to the repo.
+Where there is no `devboard.json`, the session runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the default runner's `args` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate` as above, at the repo root (or where you are, outside a checkout). It starts no board and sets no `DEVBOARD_PORT`, and nothing is written to the repo.
 
-A profile with no `envFile` only pins Claude args: its sessions act as your own `gh` login and SSH key. Sessions launched from a board still need a `GH_TOKEN`, so such a profile suits `rc` only.
+A profile with no `envFile` only pins runners: its sessions act as your own `gh` login and SSH key. Sessions launched from a board still need a `GH_TOKEN`, so such a profile suits `rc` only.
 
 An env file holds the token and routes git through it:
 
@@ -202,7 +210,7 @@ A script path is relative to the repo root or absolute, so scripts can live outs
 
 The code host and tracker supply their own lines; for GitHub they need `gh` authenticated as the profile's account, so outside `_rc` they are skipped, as one Required line with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`), and the Optional GitHub lines are left out. doctor checks the account against the repo, never against a name the repo expects. `/devboard:setup` runs it at the end.
 
-`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `claudeArgs` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off), exits 1 with no output; an absent `workflow` prints with every key at its default. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
+`devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `runnerArgs.claude` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off), exits 1 with no output; an absent `workflow` prints with every key at its default. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 
 `devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<id> app=http://localhost:<appPort> tailnet=http://<host>:<appPort>` (no `tailnet=` without Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
 
@@ -236,7 +244,7 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
 
 The committed file wins when it exists, and the per-user file is then ignored; the two are never merged. `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists. Defaults stay in code, so a file that leaves a key out gets its default and a release that adds a key doesn't break an older file; [`devboard doctor`](#doctor) lists the keys a file doesn't state. With neither file, or an invalid one, devboard stops with an error naming the file and the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. [`devboard.example.json`](../devboard.example.json) is a full example.
 
-`issues` and `code` are required: they declare the issue tracker (issues, the board, its moves, comments, and assignees) and the code host (PRs, accounts, and repo settings) the repo uses. Each is an object with a `kind`; `github` is the only kind of either for now, and the GitHub tracker also needs `project`, the board's title. A file without either is an error that shows what to add. A top-level `project`, which older versions read, is an error that says to move it into `issues`.
+`issues` and `code` are required: they declare the issue tracker (issues, the board, its moves, comments, and assignees) and the code host (PRs, accounts, and repo settings) the repo uses. Each is an object with a `kind`; `github` is the only kind of either for now, and the GitHub tracker also needs `project`, the board's title. A file without either is an error that shows what to add. A top-level `project`, which older versions read, is an error that says to move it into `issues`, and a `claudeArgs` is an error that says to replace it with `"runnerArgs": { "claude": <the same array> }`.
 
 ```jsonc
 {
@@ -248,8 +256,8 @@ The committed file wins when it exists, and the per-user file is then ignored; t
   "sessionPrefix": "app",
   // work branches are <branchPrefix><id>-<slug>, the prefix used as written; letters, digits, ., _, -, and /; default "claude/"
   "branchPrefix": "claude/",
-  // passed to every launched claude, before the profile's own; default []
-  "claudeArgs": ["--model", "claude-opus-5-5", "--effort", "medium"],
+  // runner type → args passed to every runner of that type, before the profile runner's own; default {}
+  "runnerArgs": { "claude": ["--model", "claude-opus-5-5", "--effort", "medium"] },
   // the dashboard's port (DEVBOARD_PORT overrides it); unique per repo so boards run side by side; default 4300
   "port": 4300,
   "stations": {
@@ -452,7 +460,7 @@ bin/dev/devboard-launch.sh plan 42
 bin/dev/devboard-launch.sh stop plan 42
 ```
 
-Each session is named `<prefix>-<verb>-<issue>`, and the script refuses to start one that already exists. It runs the [runner](#runners)'s command in the repo root, with `DEVBOARD_ISSUE`/`DEVBOARD_VERB`/`DEVBOARD_RUNNER`, `GH_TOKEN`, and every variable the profile's `envFile` sets passed in through `tmux -e`. For Claude Code that command is `claude --permission-mode auto --remote-control <name>` (so the app lists it under that name) plus `--plugin-dir <the bundled plugin>`, the config's `claudeArgs` (a repo can pin the model and effort there, shared with `_rc`) and the board's profile's. The server hands it the root, prefix, env file, and its own port as `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE`, and `DEVBOARD_PORT`, which the session's hooks post to, and the session as `DEVBOARD_CMD` (the argv, a JSON array), `DEVBOARD_PROMPT` (the skill command, `/devboard:p 42` for Claude Code), `DEVBOARD_READY` (the regex of the pane line that means the harness is ready for it, `^❯` for Claude Code; empty when the prompt is part of the command), and `DEVBOARD_RUNNER` (the runner type). It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID. It waits up to 30 s for a line matching `DEVBOARD_READY`, types the prompt, and returns.
+Each session is named `<prefix>-<verb>-<issue>`, and the script refuses to start one that already exists. It runs the command of the board's profile's runner for the verb (the one its `stages` maps the verb to, else its default; Claude Code without a profile) in the repo root, with `DEVBOARD_ISSUE`/`DEVBOARD_VERB`/`DEVBOARD_RUNNER`, `GH_TOKEN`, and every variable the profile's `envFile` sets passed in through `tmux -e`. For Claude Code that command is `claude --permission-mode auto --remote-control <name>` (so the app lists it under that name) plus `--plugin-dir <the bundled plugin>`, the config's `runnerArgs.claude` (a repo can pin the model and effort there, shared with `_rc`) and the runner's `args`. The server hands it the root, prefix, env file, and its own port as `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE`, and `DEVBOARD_PORT`, which the session's hooks post to, and the session as `DEVBOARD_CMD` (the argv, a JSON array), `DEVBOARD_PROMPT` (the skill command, `/devboard:p 42` for Claude Code), `DEVBOARD_READY` (the regex of the pane line that means the harness is ready for it, `^❯` for Claude Code; empty when the prompt is part of the command), and `DEVBOARD_RUNNER` (the runner type). It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID. It waits up to 30 s for a line matching `DEVBOARD_READY`, types the prompt, and returns.
 
 These are ordinary interactive sessions: they are listed in the Claude app under Code, where permission prompts and questions are answered, or you can `tmux attach -t <prefix>-plan-42` and detach again with `Ctrl-b` then `d`, which leaves the session running (`Ctrl-c` or `/exit` in the pane would end it). `tmux kill-session -t <prefix>-plan-42` is the emergency stop.
 

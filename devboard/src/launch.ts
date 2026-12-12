@@ -6,13 +6,14 @@ import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { HostError, issueTracker } from './hosts'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
+import type { Stage } from './kinds'
 import { pluginDir } from './plugin'
-import { activeProfile, type Profile } from './profiles'
-import { runnerFor, type Runner } from './runners'
+import { activeProfile, runnerForStage, type Profile } from './profiles'
+import { runnerFor } from './runners'
 import { sessionName, type Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
 
-export type Verb = 'plan' | 'work' | 'serve' | 'refine'
+export type Verb = Stage
 // Verbs whose launch first claims the issue for GITHUB_USERNAME.
 export const CLAIMING: Verb[] = ['plan', 'work', 'refine']
 
@@ -101,13 +102,8 @@ export async function stop(verb: Verb, issue: IssueId) {
 const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', refine: 'refine' }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
-// also the runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
-export function launcherEnv(
-  launch: { verb: Verb; issue: IssueId } | null,
-  profile: Profile | null = activeProfile(),
-  plugin: string | null = pluginDir(),
-  runner: Runner = runnerFor('claude'),
-): Record<string, string> {
+// also the stage's runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
+export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
   const c = config()
   const env: Record<string, string> = {
     DEVBOARD_ROOT: repoRoot(),
@@ -117,8 +113,10 @@ export function launcherEnv(
     DEVBOARD_PORT: String(dashboardPort(c)),
   }
   if (!launch) return env
+  const chosen = runnerForStage(profile, launch.verb)
+  const runner = runnerFor(chosen.type)
   const prompt = runner.prompt(SKILLS[launch.verb], launch.issue)
-  const args = [...c.claudeArgs, ...(profile?.claudeArgs ?? [])]
+  const args = [...(c.runnerArgs[chosen.type] ?? []), ...chosen.args]
   const { cmd, ready } = runner.session({ name: sessionName(launch.verb, launch.issue), prompt, args, plugin })
   return { ...env, DEVBOARD_CMD: JSON.stringify(cmd), DEVBOARD_PROMPT: prompt, DEVBOARD_READY: ready ?? '', DEVBOARD_RUNNER: runner.type }
 }

@@ -33,4 +33,8 @@ export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, C
 }
 
 // The runner types a profile can declare; implementations are in src/runners.ts.
-export const RUNNER_TYPES = ['claude'] as const
+export const RUNNER_TYPES: readonly string[] = ['claude']
+
+// The launch verbs a profile's stages map to a runner.
+export const STAGES = ['plan', 'work', 'serve', 'refine'] as const
+export type Stage = (typeof STAGES)[number]

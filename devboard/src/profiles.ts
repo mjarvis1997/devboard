@@ -1,17 +1,43 @@
-// Per-user profiles in ~/.devboard/profiles.json: the token and Claude args every session and board runs with.
+// Per-user profiles in ~/.devboard/profiles.json: the token and runners every session and board runs with.
 // Shape and selection: docs/devboard.md#profiles.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { ConfigError } from './config'
 import { devboardHome, leftBehind, moveCommand } from './home'
+import { RUNNER_TYPES, STAGES, type Stage } from './kinds'
+
+export interface RunnerConfig {
+  type: string
+  args: string[]
+}
 
 export interface Profile {
   name: string
-  // Absolute path, or null for a profile that only pins Claude args.
+  // Absolute path, or null for a profile that only pins runners.
   envFile: string | null
   secrets: 'op' | 'none'
-  claudeArgs: string[]
+  // Name → runner; at least one.
+  runners: Record<string, RunnerConfig>
+  // Names one of runners.
+  defaultRunner: string
+  // Stage → a runner name; an unmapped stage uses defaultRunner.
+  stages: Partial<Record<Stage, string>>
+}
+
+// A profile's runner, by name.
+export type NamedRunner = RunnerConfig & { name: string }
+
+// What a profile without runners gets, and what the board uses with no profile.
+const CLAUDE: NamedRunner = { name: 'claude', type: 'claude', args: [] }
+
+export function defaultRunnerOf(p: Profile | null): NamedRunner {
+  return p ? { name: p.defaultRunner, ...p.runners[p.defaultRunner] } : CLAUDE
+}
+
+export function runnerForStage(p: Profile | null, stage: Stage): NamedRunner {
+  const name = p?.stages[stage]
+  return p && name ? { name, ...p.runners[name] } : defaultRunnerOf(p)
 }
 
 export interface Profiles {
@@ -35,6 +61,35 @@ function resolveEnvFile(value: string, file: string, home: string): string {
   return isAbsolute(value) ? value : join(dirname(file), value)
 }
 
+function parseRunners(p: Obj, at: string, bad: (what: string) => ConfigError): Pick<Profile, 'runners' | 'defaultRunner' | 'stages'> {
+  const raw = p.runners ?? { [CLAUDE.name]: { type: CLAUDE.type } }
+  if (!isObj(raw) || Object.keys(raw).length === 0) throw bad(`${at}.runners must be an object with at least one runner`)
+  const runners: Record<string, RunnerConfig> = {}
+  for (const [name, r] of Object.entries(raw)) {
+    const rat = `${at}.runners.${name}`
+    if (!isObj(r)) throw bad(`${rat} must be an object`)
+    for (const k of Object.keys(r)) if (k !== 'type' && k !== 'args') throw bad(`unknown key ${rat}.${k}`)
+    if (typeof r.type !== 'string' || !RUNNER_TYPES.includes(r.type)) throw bad(`${rat}.type must be one of ${RUNNER_TYPES.join(', ')}`)
+    const args = r.args ?? []
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) throw bad(`${rat}.args must be an array of strings`)
+    runners[name] = { type: r.type, args: [...args] }
+  }
+  const names = Object.keys(runners)
+  const named = (v: unknown) => typeof v === 'string' && Object.hasOwn(runners, v)
+  const defaultRunner = p.defaultRunner ?? (names.length === 1 ? names[0] : undefined)
+  if (defaultRunner === undefined) throw bad(`${at}.defaultRunner is needed with more than one runner (${names.join(', ')})`)
+  if (!named(defaultRunner)) throw bad(`${at}.defaultRunner must name one of the runners (${names.join(', ')})`)
+  const rawStages = p.stages ?? {}
+  if (!isObj(rawStages)) throw bad(`${at}.stages must be an object`)
+  const stages: Partial<Record<Stage, string>> = {}
+  for (const [stage, runner] of Object.entries(rawStages)) {
+    if (!(STAGES as readonly string[]).includes(stage)) throw bad(`unknown stage ${at}.stages.${stage}; one of ${STAGES.join(', ')}`)
+    if (!named(runner)) throw bad(`${at}.stages.${stage} must name one of the runners (${names.join(', ')})`)
+    stages[stage as Stage] = runner as string
+  }
+  return { runners, defaultRunner: defaultRunner as string, stages }
+}
+
 export function parseProfiles(raw: unknown, file: string, home: string = homedir()): Profiles {
   const bad = (what: string) => new ConfigError(`${file}: ${what}`)
   if (!isObj(raw)) throw bad('must be a JSON object')
@@ -44,14 +99,15 @@ export function parseProfiles(raw: unknown, file: string, home: string = homedir
   for (const [name, p] of Object.entries(raw.profiles)) {
     const at = `profiles.${name}`
     if (!isObj(p)) throw bad(`${at} must be an object`)
-    for (const k of Object.keys(p)) if (!['envFile', 'secrets', 'claudeArgs'].includes(k)) throw bad(`unknown key ${at}.${k}`)
+    if ('claudeArgs' in p) {
+      throw bad(`${at}.claudeArgs is no longer read: replace it with "runners": { "claude": { "type": "claude", "args": ${JSON.stringify(p.claudeArgs)} } } (docs/devboard.md#profiles)`)
+    }
+    for (const k of Object.keys(p)) if (!['envFile', 'secrets', 'runners', 'defaultRunner', 'stages'].includes(k)) throw bad(`unknown key ${at}.${k}`)
     if (p.envFile !== undefined && (typeof p.envFile !== 'string' || p.envFile === '')) throw bad(`${at}.envFile must be a non-empty string`)
     const secrets = p.secrets ?? 'none'
     if (secrets !== 'op' && secrets !== 'none') throw bad(`${at}.secrets must be "op" or "none"`)
     if (secrets === 'op' && !p.envFile) throw bad(`${at}: secrets "op" needs envFile`)
-    const claudeArgs = p.claudeArgs ?? []
-    if (!Array.isArray(claudeArgs) || !claudeArgs.every((a) => typeof a === 'string')) throw bad(`${at}.claudeArgs must be an array of strings`)
-    profiles[name] = { name, envFile: p.envFile ? resolveEnvFile(p.envFile, file, home) : null, secrets, claudeArgs: [...claudeArgs] }
+    profiles[name] = { name, envFile: p.envFile ? resolveEnvFile(p.envFile, file, home) : null, secrets, ...parseRunners(p, at, bad) }
   }
   const def = raw.default ?? null
   if (def !== null && (typeof def !== 'string' || !Object.hasOwn(profiles, def))) throw bad('default must name one of the profiles')

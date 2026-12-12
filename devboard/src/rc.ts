@@ -6,7 +6,7 @@ import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile,
 import { run } from './exec'
 import { openFlag } from './open'
 import { pluginDir } from './plugin'
-import { profilesFile, type Profile } from './profiles'
+import { defaultRunnerOf, profilesFile, type Profile } from './profiles'
 import { runnerFor, type Runner } from './runners'
 import { tailnetHost } from './tailnet'
 
@@ -28,8 +28,8 @@ export function parseEnvFile(text: string): Record<string, string> {
   return env
 }
 
-// What a session is launched with: a profile's env file (absolute) and the runner's args.
-type Launch = Pick<Profile, 'envFile' | 'secrets' | 'claudeArgs'>
+// What a session is launched with: a profile's env file (absolute), and the args pinned for its runner.
+type Launch = Pick<Profile, 'envFile' | 'secrets'> & { pinned: string[] }
 
 type ReadEnv = (path: string) => string
 const readFile: ReadEnv = (p) => readFileSync(p, 'utf8')
@@ -37,7 +37,7 @@ const readFile: ReadEnv = (p) => readFileSync(p, 'utf8')
 // The runner's command line, and any env it needs on top of ours. `plugin` is the bundled plugin's folder.
 // The passed args come last so a one-off --model/--effort wins over the pinned args.
 function launchCommand(runner: Runner, l: Launch, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv, plugin: string | null) {
-  let cmd = runner.interactive({ args: [...l.claudeArgs, ...args], plugin })
+  let cmd = runner.interactive({ args: [...l.pinned, ...args], plugin })
   // --no-masking keeps stdin a TTY, otherwise Claude Code falls into --print mode.
   if (l.secrets === 'op') cmd = ['op', 'run', `--env-file=${l.envFile}`, '--no-masking', '--', ...cmd]
   // -i blocks idle sleep, -s system sleep on AC; neither survives a closed lid without an external display.
@@ -46,17 +46,19 @@ function launchCommand(runner: Runner, l: Launch, args: string[], has: (cmd: str
   return { cmd, env }
 }
 
-// A set-up repo's session: the repo's Claude args then the profile's, DEVBOARD_PORT so the session's hooks
-// reach its board, and DEVBOARD_PROFILE so a devboard started from the session runs as the same profile.
-export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), runner: Runner = runnerFor('claude')) {
-  const { cmd, env } = launchCommand(runner, { ...p, claudeArgs: [...c.claudeArgs, ...p.claudeArgs] }, args, has, readEnv, plugin)
+// A set-up repo's session, with the profile's default runner: the repo's runnerArgs for its type then the runner's own,
+// DEVBOARD_PORT so the session's hooks reach its board, and DEVBOARD_PROFILE so a devboard started from it runs as the same profile.
+export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir()) {
+  const r = defaultRunnerOf(p)
+  const { cmd, env } = launchCommand(runnerFor(r.type), { ...p, pinned: [...(c.runnerArgs[r.type] ?? []), ...r.args] }, args, has, readEnv, plugin)
   const withBoard: Record<string, string> = { DEVBOARD_PORT: String(dashboardPort(c)), DEVBOARD_PROFILE: p.name, ...env }
   return { cmd, env: withBoard }
 }
 
 // A profile's session where there is no devboard.json: no board, so no DEVBOARD_PORT either.
-export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), runner: Runner = runnerFor('claude')) {
-  return launchCommand(runner, p, args, has, readEnv, plugin)
+export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir()) {
+  const r = defaultRunnerOf(p)
+  return launchCommand(runnerFor(r.type), { ...p, pinned: r.args }, args, has, readEnv, plugin)
 }
 
 // The board runs in its own tmux session, outside <prefix>-*, so the board doesn't adopt it as a ticket session.
@@ -170,12 +172,12 @@ async function reportAccess(p: Profile, root: string, code: CodeHost, runner: Ru
 export async function rc(c: Config, root: string, p: Profile, argv: string[]): Promise<number> {
   const noBoard = argv.includes('--no-devb')
   const args = argv.filter((a) => a !== '--no-devb')
-  const runner = runnerFor('claude')
+  const runner = runnerFor(defaultRunnerOf(p).type)
   console.log(`${runner.label} with profile "${p.name}" in ${root}`)
   console.log()
   await reportAccess(p, root, hostsFor(c).code, runner)
   if (!noBoard) await ensureBoard(c, root, dashboardPort(c), p)
-  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null, readFile, pluginDir(), runner)
+  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null)
   return runSession(cmd, env, root)
 }
 
@@ -185,12 +187,12 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
   try {
     root = findRepoRoot(cwd)
   } catch {}
-  const runner = runnerFor('claude')
+  const runner = runnerFor(defaultRunnerOf(p).type)
   console.log(`${runner.label} with profile "${p.name}", no devboard, in ${root}`)
   console.log()
   // No config to declare a code host outside a set-up repo, so GitHub's check, as before.
   await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code, runner)
-  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null, readFile, pluginDir(), runner)
+  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null)
   return runSession(cmd, env, root)
 }
 
