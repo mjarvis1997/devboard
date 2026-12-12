@@ -43,15 +43,42 @@ export interface HostAccount {
   repo: string
 }
 
+export interface Comment {
+  author: string
+  body: string
+  createdAt: string
+}
+
+// One issue as devboard issue view prints it: tracker-neutral keys, assignees as logins.
+export interface IssueView {
+  id: IssueId
+  title: string
+  body: string
+  url: string
+  state: 'open' | 'closed'
+  labels: string[]
+  assignees: string[]
+  comments: Comment[]
+}
+
+export type CloseReason = 'completed' | 'not-planned'
+
 export interface IssueTracker {
   kind: string
   actions: ReadonlySet<ActionName>
   // Open issues plus recently closed ones.
   listIssues(): Promise<Issue[]>
+  view(id: IssueId): Promise<IssueView>
+  // The account the token is, for devboard auth.
+  whoami(): Promise<string>
   // Each present exactly when its action is in actions.
   move?(id: IssueId, to: { field: string; option: string }): Promise<void>
   comment?(id: IssueId, body: string): Promise<void>
   assign?(id: IssueId, login: string): Promise<void>
+  create?(issue: { title: string; body: string; label?: string }): Promise<{ id: IssueId; url: string }>
+  edit?(id: IssueId, change: { body: string }): Promise<void>
+  close?(id: IssueId, reason: CloseReason): Promise<void>
+  labels?(): Promise<string[]>
   // The issue's state on the board (GitHub: its Status), for devboard status; null when it has none.
   state?(id: IssueId): Promise<string | null>
   // Its own required doctor lines (GitHub: the project board), run only when the code host's checks found the account.

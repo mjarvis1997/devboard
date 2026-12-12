@@ -304,6 +304,24 @@ The committed file wins when it exists, and the per-user file is then ignored; t
 
 devboard reaches issues only through the configured issue tracker and PRs only through the configured code host, the two seams in [`src/hosts.ts`](../src/hosts.ts). The **tracker** lists open and recently closed issues and runs the [tracker](#tracker) actions it supports (`move`, `comment`, `assign`, which also claims an issue on launch and assigns it from Backlog); the **code host** lists work PRs and merged PRs and reports the API budget for the page header. Failures from either come back as one error type with a reason (`unauthenticated`, `not-found`, `unsupported`, `rate-limited` with when to retry, or `failed`), and the board's backoff waits for a rate-limited one's reset. GitHub is the only kind of either for now ([`src/github/`](../src/github)); both run `gh` and share one GraphQL request per poll.
 
+### Issue and PR commands
+
+The workflow skills reach issues and PRs only through these commands, so they read the same whatever the tracker or code host is ([`src/cli.ts`](../src/cli.ts)). Commands that write text take `--body-file <path>`, or `-` for stdin, so markdown survives quoting.
+
+| Command | Prints |
+| --- | --- |
+| `devboard issue view <issue>` | JSON: `id`, `title`, `body`, `url`, `state` (`open`/`closed`), `labels` and `assignees` (string arrays of names and logins), `comments` (`{author, body, createdAt}`) |
+| `devboard issue create --title <t> [--label <l>] --body-file <f>` | `id=<id> url=<url>` |
+| `devboard issue edit <issue> --body-file <f>` | a confirmation line; replaces the body |
+| `devboard issue comment <issue> --body-file <f>` | a confirmation line |
+| `devboard issue assign <issue> <login\|me>` | a confirmation line |
+| `devboard issue close <issue> --reason completed\|not-planned` | a confirmation line |
+| `devboard issue labels` | the tracker's labels, one per line |
+| `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the laptop's own `gh` login |
+| `devboard auth` | `issues=<kind> as <login>`, the account the token acts as; exits 1 with the fix when it isn't authenticated |
+
+Exit codes: 0 done, 1 failed, 2 bad usage, and **3** when the configured tracker or code host can't do that action (`the <kind> tracker can't close` on stderr). On 3 a skill says so in one line, gives the user the text to apply by hand, and carries on. Reads are required of every tracker; `create`, `edit`, `comment`, `assign`, `close`, and `labels` are optional actions, declared per kind in [`src/kinds.ts`](../src/kinds.ts). Only `move`, `comment`, and `assign` can be [tracker](#tracker) moment actions.
+
 ### Tracker
 
 The skills never set a project field by name. At each workflow moment they run `devboard track <moment> <issue>`, which runs the actions `tracker` maps to that moment, in order ([`src/tracker.ts`](../src/tracker.ts)). With no `tracker`, or a moment missing from it, nothing is written.
@@ -319,7 +337,7 @@ Each action is an object with one key:
 
 - `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `issues.project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
 - `comment`: `"<text>"` comments the text on the issue, as is.
-- `assign`: `"<login>"` adds an assignee; `"me"` is `$GITHUB_USERNAME`, the dev, not `gh`'s `@me`, which in a session is often the bot account.
+- `assign`: `"<login>"` adds an assignee; `"me"` is the dev, as `devboard me` prints it (on GitHub `$GITHUB_USERNAME`, else the laptop's own `gh` login), not `gh`'s `@me`, which in a session is often the bot account.
 
 Unknown moments, unknown action keys, empty strings, and an action the configured tracker kind can't run (`tracker.plan-started[0]: move is not supported by the <kind> tracker`) are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
 

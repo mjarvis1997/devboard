@@ -1,6 +1,6 @@
 // GitHub as the issue tracker: issues, and moves on the GitHub Projects board issues.project names. See docs/devboard.md#trackers-and-code-hosts.
 import { planStatusOptions, type BoardOption } from '../board'
-import type { DoctorContext, DoctorLine, HostAccount, IssueTracker } from '../hosts'
+import type { CloseReason, DoctorContext, DoctorLine, HostAccount, IssueTracker, IssueView } from '../hosts'
 import { HostError } from '../hosts'
 import type { IssueId } from '../issueId'
 import { KINDS, type ActionName, type IssuesConfig } from '../kinds'
@@ -63,6 +63,51 @@ export class GitHubIssueTracker implements IssueTracker {
     // Returns the existing item when the issue is already on the project.
     const item = JSON.parse(await run(['project', 'item-add', String(p.number), '--owner', owner, '--url', url, '--format', 'json'])) as { id: string }
     await run(['project', 'item-edit', '--id', item.id, '--project-id', p.id, '--field-id', field.id, '--single-select-option-id', option.id])
+  }
+
+  async view(id: IssueId): Promise<IssueView> {
+    const raw = JSON.parse(await this.client.call(['issue', 'view', id, '--json', 'number,title,body,url,state,labels,assignees,comments'])) as {
+      number: number
+      title: string
+      body: string
+      url: string
+      state: string
+      labels: { name: string }[]
+      assignees: { login: string }[]
+      comments: { author: { login: string } | null; body: string; createdAt: string }[]
+    }
+    return {
+      id: String(raw.number),
+      title: raw.title,
+      body: raw.body,
+      url: raw.url,
+      state: raw.state === 'OPEN' ? 'open' : 'closed',
+      labels: raw.labels.map((l) => l.name),
+      assignees: raw.assignees.map((a) => a.login),
+      comments: raw.comments.map((c) => ({ author: c.author?.login ?? '', body: c.body, createdAt: c.createdAt })),
+    }
+  }
+
+  async whoami(): Promise<string> {
+    return (await this.client.call(['api', 'user', '-q', '.login'])).trim()
+  }
+
+  // gh prints the new issue's URL; its number is the last segment.
+  async create({ title, body, label }: { title: string; body: string; label?: string }): Promise<{ id: IssueId; url: string }> {
+    const url = (await this.client.call(['issue', 'create', '--title', title, '--body', body, ...(label ? ['--label', label] : [])])).trim().split('\n').at(-1)!
+    return { id: url.split('/').at(-1)!, url }
+  }
+
+  async edit(id: IssueId, { body }: { body: string }): Promise<void> {
+    await this.client.call(['issue', 'edit', id, '--body', body])
+  }
+
+  async close(id: IssueId, reason: CloseReason): Promise<void> {
+    await this.client.call(['issue', 'close', id, '--reason', reason === 'not-planned' ? 'not planned' : 'completed'])
+  }
+
+  async labels(): Promise<string[]> {
+    return (JSON.parse(await this.client.call(['label', 'list', '--json', 'name', '--limit', '500'])) as { name: string }[]).map((l) => l.name)
   }
 
   async comment(id: IssueId, body: string): Promise<void> {

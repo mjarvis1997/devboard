@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { ConfigError } from './config'
+import { KINDS } from './kinds'
 import { parseTracker, runMoment, type TrackerDeps } from './tracker'
 
 describe('parseTracker', () => {
@@ -33,6 +34,12 @@ describe('parseTracker', () => {
     const raw = { 'plan-started': [{ comment: 'x' }, { move: { option: 'In Progress' } }] }
     expect(() => parseTracker(raw, 'devboard.json', 'test', ['comment'])).toThrow('devboard.json: tracker.plan-started[1]: move is not supported by the test tracker')
     expect(parseTracker({ filed: [{ comment: 'x' }] }, 'devboard.json', 'test', ['comment'])).toEqual({ filed: [{ comment: 'x' }] })
+  })
+
+  test('CLI-only actions are never moment actions, even when the kind supports them', () => {
+    for (const key of ['create', 'edit', 'close', 'labels']) {
+      expect(() => parseTracker({ filed: [{ [key]: 'x' }] }, 'devboard.json', 'github', KINDS.issues.github.actions)).toThrow(`tracker.filed[0] has unknown action ${key}`)
+    }
   })
 })
 
