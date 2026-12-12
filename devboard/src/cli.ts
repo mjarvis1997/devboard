@@ -8,7 +8,7 @@ import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitte
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { codeHost, HostError, hostsFor, issueTracker, type IssueTracker } from './hosts'
+import { codeHost, HostError, hostsFor, issueTracker, type CodeHost, type IssueTracker } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
@@ -52,8 +52,15 @@ export const USAGE = `usage: devboard <command>
   issue assign <issue> <login|me>                          add an assignee
   issue close <issue> --reason completed|not-planned       close the issue
   issue labels                  print the tracker's labels, one per line
+  pr find <issue> [--open]      print the issue's newest work PR as JSON (number, url, state, draft, branch); nothing when none
+  pr create --head <b> --title <t> --body-file <f|-> [--draft] [--base <b>]  open a PR (base main); print id=<pr> url=<url>
+  pr ready <pr> [--undo]        mark the PR ready for review, or back to draft with --undo
+  pr edit <pr> --body-file <f|->                           replace the PR's body
+  pr comment <pr> --body-file <f|->                        comment on the PR
+  pr feedback <pr>              print the PR's comments, reviews, and inline comments as JSON
+  pr reply <pr> <comment-id> --body-file <f|->             reply to an inline review comment
   me                            print your login on the tracker (the claim's "me")
-  auth                          print the account the tracker and code host act as; exit 1 with the fix when one can't
+  auth                          print the accounts the tracker and code host act as; exit 1 with the fix when one can't
   branch work <issue> <title…>  print the work branch name, <branchPrefix><issue>-<slug>
   branch prefix                 print the config's branchPrefix (claude/ without a devboard.json)
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
@@ -68,6 +75,7 @@ export class UsageError extends Error {}
 // What the helpers touch outside the process, stubbed in tests.
 export interface Deps {
   tracker: () => IssueTracker
+  code: () => CodeHost
   config: () => Config
   tailnet: () => Promise<string | null>
   out: (line: string) => void
@@ -100,6 +108,7 @@ export interface ConfigFiles {
 
 const realDeps: Deps = {
   tracker: issueTracker,
+  code: codeHost,
   config,
   tailnet: () => tailnetHost(),
   out: (line) => console.log(line),
@@ -255,17 +264,83 @@ async function issueCommand(rest: string[], deps: Deps): Promise<number> {
   throw new UsageError(USAGE)
 }
 
+// `devboard pr <verb>`: the code host side of the skills. See docs/devboard.md#issue-and-pr-commands.
+async function prCommand(rest: string[], deps: Deps): Promise<number> {
+  const [verb, ...more] = rest
+  const h = deps.code()
+  const { args, flags, on } = parseFlags(more, ['--head', '--base', '--title', '--body-file'], ['--open', '--draft', '--undo'])
+  const pr = (n = 1) => {
+    if (args.length !== n || !args[0]) throw new UsageError(USAGE)
+    return args[0]
+  }
+  const body = () => bodyFile(flags['--body-file'], deps)
+  switch (verb) {
+    case 'find': {
+      const id = issueArg(pr())
+      const f = deps.files()
+      // The default prefix without a config, as branch prefix does.
+      const prefix = f.exists(f.committed) || f.exists(f.user) ? deps.config().branchPrefix : DEFAULT_BRANCH_PREFIX
+      const found = await h.findWorkPull(prefix, id, { open: on.has('--open') })
+      if (found) deps.out(JSON.stringify(found))
+      return 0
+    }
+    case 'create': {
+      if (args.length || !flags['--head'] || !flags['--title']) break
+      const create = need(h, 'code host', 'create', h.createPull)
+      const { id, url } = await create.call(h, { head: flags['--head'], base: flags['--base'] ?? 'main', title: flags['--title'], body: await body(), draft: on.has('--draft') })
+      deps.out(`id=${id} url=${url}`)
+      return 0
+    }
+    case 'ready': {
+      const n = pr()
+      const setDraft = need(h, 'code host', 'ready', h.setDraft)
+      await setDraft.call(h, n, on.has('--undo'))
+      deps.out(on.has('--undo') ? `${n} back to draft` : `${n} ready for review`)
+      return 0
+    }
+    case 'edit': {
+      const n = pr()
+      const edit = need(h, 'code host', 'edit', h.editPull)
+      await edit.call(h, n, { body: await body() })
+      deps.out(`${n} body updated`)
+      return 0
+    }
+    case 'comment': {
+      const n = pr()
+      const comment = need(h, 'code host', 'comment', h.commentPull)
+      await comment.call(h, n, await body())
+      deps.out(`${n} commented`)
+      return 0
+    }
+    case 'feedback':
+      deps.out(JSON.stringify(await h.feedback(pr()), null, 2))
+      return 0
+    case 'reply': {
+      const n = pr(2)
+      const reply = need(h, 'code host', 'reply', h.replyInline)
+      await reply.call(h, n, args[1], await body())
+      deps.out(`${n} replied to ${args[1]}`)
+      return 0
+    }
+  }
+  throw new UsageError(USAGE)
+}
+
 // `devboard auth`: who each side acts as; exit 1 with the fix when one is not authenticated.
 async function auth(deps: Deps): Promise<number> {
-  const t = deps.tracker()
-  try {
-    deps.out(`issues=${t.kind} as ${await t.whoami()}`)
-    return 0
-  } catch (e) {
-    if (!(e instanceof HostError) || e.reason !== 'unauthenticated') throw e
-    deps.err(`the ${t.kind} tracker is not authenticated here: run inside _rc, or give gh a token (gh auth login, or GH_TOKEN)`)
-    return 1
+  const sides = [['issues', 'tracker', deps.tracker()], ['code', 'code host', deps.code()]] as const
+  const line: string[] = []
+  for (const [key, side, host] of sides) {
+    try {
+      line.push(`${key}=${host.kind} as ${await host.whoami()}`)
+    } catch (e) {
+      if (!(e instanceof HostError) || e.reason !== 'unauthenticated') throw e
+      deps.err(`the ${host.kind} ${side} is not authenticated here: run inside _rc, or give gh a token (gh auth login, or GH_TOKEN)`)
+      return 1
+    }
   }
+  deps.out(line.join(' '))
+  return 0
 }
 
 function issueArg(arg: string | undefined): IssueId {
@@ -602,6 +677,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'issue':
       return issueCommand(rest, deps)
+    case 'pr':
+      return prCommand(rest, deps)
     case 'me':
       if (rest.length) break
       deps.out(await deps.me())
