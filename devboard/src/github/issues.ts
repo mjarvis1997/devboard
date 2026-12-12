@@ -1,10 +1,28 @@
 // GitHub as the issue tracker: issues, and moves on the GitHub Projects board issues.project names. See docs/devboard.md#trackers-and-code-hosts.
-import type { IssueTracker } from '../hosts'
+import { planStatusOptions, type BoardOption } from '../board'
+import type { DoctorContext, DoctorLine, HostAccount, IssueTracker } from '../hosts'
 import { HostError } from '../hosts'
 import type { IssueId } from '../issueId'
 import { KINDS, type ActionName, type IssuesConfig } from '../kinds'
 import type { Issue } from '../stage'
 import type { GitHubClient } from './gh'
+
+interface BoardNode {
+  viewerCanUpdate: boolean
+  repositories: { nodes: { nameWithOwner: string }[] }
+  field: { options: BoardOption[] } | null
+}
+
+const ok = (name: string, detail?: string): DoctorLine => ({ name, status: 'ok', detail })
+const fail = (name: string, detail: string, fix: string): DoctorLine => ({ name, status: 'fail', detail, fix })
+
+function json<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
+}
 
 export class GitHubIssueTracker implements IssueTracker {
   readonly kind = 'github'
@@ -53,5 +71,27 @@ export class GitHubIssueTracker implements IssueTracker {
 
   async assign(id: IssueId, login: string): Promise<void> {
     await this.client.call(['issue', 'edit', id, '--add-assignee', login])
+  }
+
+  // The project board: found, writable, its Status options, and linked to the repo.
+  async doctor(ctx: DoctorContext, { login, repo: nwo }: HostAccount): Promise<DoctorLine[]> {
+    const gh = (args: string[]) => ctx.run(['gh', ...args])
+    const owner = nwo.split('/')[0]
+    const project = this.c.project
+    const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', owner, '--format', 'json', '--limit', '100'])).stdout)
+    const found = projects?.projects.find((p) => p.title === project)
+    if (!found) return [fail('project board', `no project titled "${project}" visible to ${login}`, `create it under ${owner}, give ${login} Write, then run /devboard:setup`)]
+    const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { viewerCanUpdate repositories(first: 50) { nodes { nameWithOwner } } field(name: "Status") { ... on ProjectV2SingleSelectField { options { id name color description } } } } } }'
+    const node = json<{ data: { node: BoardNode } }>((await gh(['api', 'graphql', '-F', `id=${found.id}`, '-f', `query=${query}`])).stdout)?.data.node
+    if (!node) return [fail('project board', 'could not read the board', 'check the token has the project scope')]
+    return [
+      node.viewerCanUpdate ? ok('project board', `"${project}" (#${found.number}), writable`) : fail('project board', 'not writable', `give ${login} Write on the board (Manage access)`),
+      node.field && !planStatusOptions(node.field.options).changes
+        ? ok('board Status options')
+        : fail('board Status options', 'missing or misnamed', 'run /devboard:setup (its board step renames them, keeping every item\'s Status)'),
+      node.repositories.nodes.some((r) => r.nameWithOwner === nwo)
+        ? ok('board linked to repo')
+        : fail('board linked to repo', `${nwo} not linked`, `gh project link ${found.number} --owner ${owner} --repo ${nwo}`),
+    ]
   }
 }

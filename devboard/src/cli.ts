@@ -8,7 +8,7 @@ import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitte
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { issueTracker, type IssueTracker } from './hosts'
+import { codeHost, hostsFor, issueTracker, type IssueTracker } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
@@ -114,6 +114,7 @@ const realDeps: Deps = {
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
       configFile: { path: configFile(), raw: rawConfig(), committed: configCommitted() },
+      hosts: hostsFor,
     }
   },
   stop: stopBoard,
@@ -273,14 +274,11 @@ async function buildPage() {
 }
 
 // Your GitHub username (the claim). Only the name is needed, never a personal token: claims are made
-// with the profile's token. Falls back to a personal gh keyring login if you have one.
+// with the profile's token. Falls back to the code host's own login for you, if it has one.
 async function githubUsername(): Promise<string> {
   if (process.env.GITHUB_USERNAME) return process.env.GITHUB_USERNAME
-  const env = { ...process.env }
-  delete env.GH_TOKEN
-  const proc = Bun.spawn(['gh', 'api', 'user', '-q', '.login'], { env, stdout: 'pipe', stderr: 'ignore' })
-  const login = (await new Response(proc.stdout).text()).trim()
-  if ((await proc.exited) !== 0 || !login) throw new Error('set GITHUB_USERNAME to your GitHub username (e.g. in ~/.zshrc); see docs/devboard.md')
+  const login = await codeHost().devLogin?.()
+  if (!login) throw new Error('set GITHUB_USERNAME to your GitHub username (e.g. in ~/.zshrc); see docs/devboard.md')
   return login
 }
 

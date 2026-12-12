@@ -1,7 +1,7 @@
 // `devboard rc`: a Claude Code session as one of your profiles, steerable from the Claude app, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
 import { readFileSync } from 'node:fs'
-import { accessLines, checkAccess, githubApi, githubRepo } from './github/access'
+import { hostsFor, type CodeHost } from './hosts'
 import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
@@ -156,20 +156,14 @@ function profileToken(p: Profile): string | null {
   return r.exitCode === 0 ? r.stdout.toString().trim() || null : null
 }
 
-// Never blocks the launch: a check that cannot run (no GitHub remote, no token, offline) prints nothing.
-async function reportAccess(p: Profile, root: string) {
-  try {
-    const remote = Bun.spawnSync(['git', 'remote', 'get-url', 'origin'], { cwd: root, stderr: 'ignore' })
-    const repo = remote.exitCode === 0 ? githubRepo(remote.stdout.toString()) : null
-    const token = repo && profileToken(p)
-    if (!repo || !token) return
-    const lines = accessLines(repo, await checkAccess(repo, githubApi(token)), token.startsWith('github_pat_'))
-    for (const line of lines) console.log(line)
-    if (!lines.length) return
-    // Claude Code takes over the terminal, so hold the message on screen; Ctrl-C here cancels the launch.
-    if (process.stdin.isTTY) prompt('Press Enter to start Claude Code, or Ctrl-C to cancel.')
-    console.log()
-  } catch {}
+// Never blocks the launch: a check that cannot run prints nothing.
+async function reportAccess(p: Profile, root: string, code: CodeHost) {
+  const lines = await code.launchAccess(root, () => profileToken(p))
+  for (const line of lines) console.log(line)
+  if (!lines.length) return
+  // Claude Code takes over the terminal, so hold the message on screen; Ctrl-C here cancels the launch.
+  if (process.stdin.isTTY) prompt('Press Enter to start Claude Code, or Ctrl-C to cancel.')
+  console.log()
 }
 
 export async function rc(c: Config, root: string, p: Profile, argv: string[]): Promise<number> {
@@ -177,7 +171,7 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   const args = argv.filter((a) => a !== '--no-devb')
   console.log(`Claude Code with profile "${p.name}" in ${root}`)
   console.log()
-  await reportAccess(p, root)
+  await reportAccess(p, root, hostsFor(c).code)
   if (!noBoard) await ensureBoard(c, root, dashboardPort(c), p)
   const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null)
   return runClaude(cmd, env, root)
@@ -191,7 +185,8 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
   } catch {}
   console.log(`Claude Code with profile "${p.name}", no devboard, in ${root}`)
   console.log()
-  await reportAccess(p, root)
+  // No config to declare a code host outside a set-up repo, so GitHub's check, as before.
+  await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code)
   const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null)
   return runClaude(cmd, env, root)
 }
