@@ -81,6 +81,8 @@ export interface IssueTracker {
   labels?(): Promise<string[]>
   // The issue's state on the board (GitHub: its Status), for devboard status; null when it has none.
   state?(id: IssueId): Promise<string | null>
+  // The board's single-select fields and their options, for setup's tracker mapping; a read, not an action.
+  states?(): Promise<Record<string, string[]>>
   // Its own required doctor lines (GitHub: the project board), run only when the code host's checks found the account.
   doctor?(ctx: DoctorContext, account: HostAccount): Promise<DoctorLine[]>
 }

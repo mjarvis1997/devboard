@@ -425,6 +425,23 @@ describe('devboard issue, me, and auth', () => {
     expect(s.out).toEqual(['bug', 'scout'])
   })
 
+  test('states prints the board fields as JSON', async () => {
+    const s = stub({
+      'repo view': 'o\n',
+      'project list': JSON.stringify({ projects: [{ title: 'test-project', number: 3, id: 'P' }] }),
+      'project field-list': JSON.stringify({ fields: [{ id: 'F', name: 'Status', options: [{ id: 'A', name: 'Todo' }] }] }),
+    })
+    expect(await cli(['issue', 'states'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out.join('\n'))).toEqual({ Status: ['Todo'] })
+  })
+
+  test("states exits 3 when the tracker can't list them", async () => {
+    const s = stub({}, 'b')
+    s.deps.tracker = readOnlyTracker
+    expect(await cli(['issue', 'states'], s.deps)).toBe(3)
+    expect(s.err).toEqual(["the test tracker can't list its states"])
+  })
+
   test("an action the tracker can't do exits 3 and says so", async () => {
     const s = stub({}, 'b')
     s.deps.tracker = readOnlyTracker
@@ -435,7 +452,7 @@ describe('devboard issue, me, and auth', () => {
   })
 
   test('bad usage exits 2', async () => {
-    for (const args of [['issue'], ['issue', 'view'], ['issue', 'view', '1', '2'], ['issue', 'create', '--body-file', '-'], ['issue', 'close', '7'], ['issue', 'close', '7', '--reason', 'wontfix'], ['issue', 'edit', '7'], ['issue', 'edit', '7', '--body-file', '-'], ['issue', 'labels', 'x'], ['issue', 'view', '7', '--nope'], ['me', 'x'], ['auth', 'x']]) {
+    for (const args of [['issue'], ['issue', 'view'], ['issue', 'view', '1', '2'], ['issue', 'create', '--body-file', '-'], ['issue', 'close', '7'], ['issue', 'close', '7', '--reason', 'wontfix'], ['issue', 'edit', '7'], ['issue', 'edit', '7', '--body-file', '-'], ['issue', 'labels', 'x'], ['issue', 'states', 'x'], ['issue', 'view', '7', '--nope'], ['me', 'x'], ['auth', 'x']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.calls).toEqual([])
