@@ -6,8 +6,9 @@ import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { HostError, issueTracker } from './hosts'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
-import { pluginArgs } from './plugin'
+import { pluginDir } from './plugin'
 import { activeProfile, type Profile } from './profiles'
+import { runnerFor, type Runner } from './runners'
 import { sessionName, type Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
 
@@ -88,26 +89,38 @@ export async function assign(issue: IssueId, login: string) {
 }
 
 export async function launch(verb: Verb, issue: IssueId) {
-  const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], undefined, launcherEnv())
+  const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], undefined, launcherEnv({ verb, issue }))
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
 
 export async function stop(verb: Verb, issue: IssueId) {
-  await runOk([LAUNCHER, 'stop', verb, issue], launcherEnv())
+  await runOk([LAUNCHER, 'stop', verb, issue], launcherEnv(null))
 }
 
-// What the launcher reads from devboard.json and the board's profile, passed in its environment. The Claude
-// args start with the bundled plugin, so every session the board starts has the skills and hooks.
-export function launcherEnv(profile: Profile | null = activeProfile(), plugin: string[] = pluginArgs()): Record<string, string> {
+// The planning skill is named p, since the built-in /plan would shadow a bare plan.
+const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', refine: 'refine' }
+
+// What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
+// also the runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
+export function launcherEnv(
+  launch: { verb: Verb; issue: IssueId } | null,
+  profile: Profile | null = activeProfile(),
+  plugin: string | null = pluginDir(),
+  runner: Runner = runnerFor('claude'),
+): Record<string, string> {
   const c = config()
-  return {
+  const env: Record<string, string> = {
     DEVBOARD_ROOT: repoRoot(),
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
-    DEVBOARD_CLAUDE_ARGS: JSON.stringify([...plugin, ...c.claudeArgs, ...(profile?.claudeArgs ?? [])]),
     // The sessions' hooks post here, so they reach this board and not another repo's.
     DEVBOARD_PORT: String(dashboardPort(c)),
   }
+  if (!launch) return env
+  const prompt = runner.prompt(SKILLS[launch.verb], launch.issue)
+  const args = [...c.claudeArgs, ...(profile?.claudeArgs ?? [])]
+  const { cmd, ready } = runner.session({ name: sessionName(launch.verb, launch.issue), prompt, args, plugin })
+  return { ...env, DEVBOARD_CMD: JSON.stringify(cmd), DEVBOARD_PROMPT: prompt, DEVBOARD_READY: ready ?? '', DEVBOARD_RUNNER: runner.type }
 }
 
 // The served checkout, if it is a /serve worktree devboard may remove; never anything else.

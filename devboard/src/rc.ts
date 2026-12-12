@@ -1,12 +1,13 @@
-// `devboard rc`: a Claude Code session as one of your profiles, steerable from the Claude app, with this
+// `devboard rc`: an interactive session of the profile's runner (Claude Code), as one of your profiles, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
 import { readFileSync } from 'node:fs'
 import { hostsFor, type CodeHost } from './hosts'
 import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
-import { pluginArgs } from './plugin'
+import { pluginDir } from './plugin'
 import { profilesFile, type Profile } from './profiles'
+import { runnerFor, type Runner } from './runners'
 import { tailnetHost } from './tailnet'
 
 const CLI = new URL('./cli.ts', import.meta.url).pathname
@@ -27,16 +28,16 @@ export function parseEnvFile(text: string): Record<string, string> {
   return env
 }
 
-// What a session is launched with: a profile's env file (absolute) and the Claude args.
+// What a session is launched with: a profile's env file (absolute) and the runner's args.
 type Launch = Pick<Profile, 'envFile' | 'secrets' | 'claudeArgs'>
 
 type ReadEnv = (path: string) => string
 const readFile: ReadEnv = (p) => readFileSync(p, 'utf8')
 
-// The claude command line, and any env it needs on top of ours. `plugin` loads the bundled plugin.
-// The passed args come last so a one-off --model/--effort wins over the claudeArgs pin.
-function launchCommand(l: Launch, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv, plugin: string[]) {
-  let cmd = ['claude', '--permission-mode', 'auto', '--remote-control', ...plugin, ...l.claudeArgs, ...args]
+// The runner's command line, and any env it needs on top of ours. `plugin` is the bundled plugin's folder.
+// The passed args come last so a one-off --model/--effort wins over the pinned args.
+function launchCommand(runner: Runner, l: Launch, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv, plugin: string | null) {
+  let cmd = runner.interactive({ args: [...l.claudeArgs, ...args], plugin })
   // --no-masking keeps stdin a TTY, otherwise Claude Code falls into --print mode.
   if (l.secrets === 'op') cmd = ['op', 'run', `--env-file=${l.envFile}`, '--no-masking', '--', ...cmd]
   // -i blocks idle sleep, -s system sleep on AC; neither survives a closed lid without an external display.
@@ -47,15 +48,15 @@ function launchCommand(l: Launch, args: string[], has: (cmd: string) => boolean,
 
 // A set-up repo's session: the repo's Claude args then the profile's, DEVBOARD_PORT so the session's hooks
 // reach its board, and DEVBOARD_PROFILE so a devboard started from the session runs as the same profile.
-export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs()) {
-  const { cmd, env } = launchCommand({ ...p, claudeArgs: [...c.claudeArgs, ...p.claudeArgs] }, args, has, readEnv, plugin)
+export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), runner: Runner = runnerFor('claude')) {
+  const { cmd, env } = launchCommand(runner, { ...p, claudeArgs: [...c.claudeArgs, ...p.claudeArgs] }, args, has, readEnv, plugin)
   const withBoard: Record<string, string> = { DEVBOARD_PORT: String(dashboardPort(c)), DEVBOARD_PROFILE: p.name, ...env }
   return { cmd, env: withBoard }
 }
 
 // A profile's session where there is no devboard.json: no board, so no DEVBOARD_PORT either.
-export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string[] = pluginArgs()) {
-  return launchCommand(p, args, has, readEnv, plugin)
+export function profileCommand(p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), runner: Runner = runnerFor('claude')) {
+  return launchCommand(runner, p, args, has, readEnv, plugin)
 }
 
 // The board runs in its own tmux session, outside <prefix>-*, so the board doesn't adopt it as a ticket session.
@@ -138,9 +139,9 @@ async function ensureBoard(c: Config, root: string, port: number, profile: Profi
   console.log()
 }
 
-async function runClaude(cmd: string[], env: Record<string, string>, cwd: string): Promise<number> {
+async function runSession(cmd: string[], env: Record<string, string>, cwd: string): Promise<number> {
   const proc = Bun.spawn(cmd, { cwd, env: { ...process.env, ...env }, stdio: ['inherit', 'inherit', 'inherit'] })
-  // Ctrl-C reaches claude through the terminal's process group, so this process only waits for it.
+  // Ctrl-C reaches the harness through the terminal's process group, so this process only waits for it.
   process.on('SIGINT', () => {})
   process.on('SIGTERM', () => proc.kill('SIGTERM'))
   return proc.exited
@@ -157,24 +158,25 @@ function profileToken(p: Profile): string | null {
 }
 
 // Never blocks the launch: a check that cannot run prints nothing.
-async function reportAccess(p: Profile, root: string, code: CodeHost) {
+async function reportAccess(p: Profile, root: string, code: CodeHost, runner: Runner) {
   const lines = await code.launchAccess(root, () => profileToken(p))
   for (const line of lines) console.log(line)
   if (!lines.length) return
-  // Claude Code takes over the terminal, so hold the message on screen; Ctrl-C here cancels the launch.
-  if (process.stdin.isTTY) prompt('Press Enter to start Claude Code, or Ctrl-C to cancel.')
+  // The harness takes over the terminal, so hold the message on screen; Ctrl-C here cancels the launch.
+  if (process.stdin.isTTY) prompt(`Press Enter to start ${runner.label}, or Ctrl-C to cancel.`)
   console.log()
 }
 
 export async function rc(c: Config, root: string, p: Profile, argv: string[]): Promise<number> {
   const noBoard = argv.includes('--no-devb')
   const args = argv.filter((a) => a !== '--no-devb')
-  console.log(`Claude Code with profile "${p.name}" in ${root}`)
+  const runner = runnerFor('claude')
+  console.log(`${runner.label} with profile "${p.name}" in ${root}`)
   console.log()
-  await reportAccess(p, root, hostsFor(c).code)
+  await reportAccess(p, root, hostsFor(c).code, runner)
   if (!noBoard) await ensureBoard(c, root, dashboardPort(c), p)
-  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null)
-  return runClaude(cmd, env, root)
+  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null, readFile, pluginDir(), runner)
+  return runSession(cmd, env, root)
 }
 
 // A session from a user profile, with no board: at the repo root, or where you are outside a checkout.
@@ -183,19 +185,20 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
   try {
     root = findRepoRoot(cwd)
   } catch {}
-  console.log(`Claude Code with profile "${p.name}", no devboard, in ${root}`)
+  const runner = runnerFor('claude')
+  console.log(`${runner.label} with profile "${p.name}", no devboard, in ${root}`)
   console.log()
   // No config to declare a code host outside a set-up repo, so GitHub's check, as before.
-  await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code)
-  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null)
-  return runClaude(cmd, env, root)
+  await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code, runner)
+  const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null, readFile, pluginDir(), runner)
+  return runSession(cmd, env, root)
 }
 
-// The session that sets a repo up, with the bundled plugin loaded so /devboard:setup exists.
-export const setupCommand = (plugin: string[] = pluginArgs()) => ['claude', ...plugin, '/devboard:setup']
+// The session that sets a repo up, with the bundled plugin loaded so /devboard:setup exists. Always Claude Code: it runs as you, with no profile.
+export const setupCommand = (plugin: string | null = pluginDir()) => ['claude', ...runnerFor('claude').pluginArgs(plugin), '/devboard:setup']
 
 // What to tell someone running rc in a checkout that isn't set up, and whether rc can launch /devboard:setup for them.
-export function setupAdvice(cwd: string, root: string | null, plugin: string[] = pluginArgs(), userFile: (root: string) => string = userConfigFile): { lines: string[]; canRun: boolean } {
+export function setupAdvice(cwd: string, root: string | null, plugin: string | null = pluginDir(), userFile: (root: string) => string = userConfigFile): { lines: string[]; canRun: boolean } {
   if (!root) {
     return {
       lines: [

@@ -11,13 +11,9 @@ const PACKAGE = new URL('..', import.meta.url).pathname
 // The checkout's plugin first, so a stale packed copy never wins over it.
 const CANDIDATES = [join(PACKAGE, '..', 'plugin'), join(PACKAGE, 'plugin')]
 
-// The plugin folder sessions load with --plugin-dir; null when the package has none.
+// The plugin folder sessions load (the runner says how); null when the package has none.
 export function pluginDir(candidates: string[] = CANDIDATES, exists: (path: string) => boolean = existsSync): string | null {
   return candidates.find((dir) => exists(join(dir, '.claude-plugin', 'plugin.json'))) ?? null
-}
-
-export function pluginArgs(dir: string | null = pluginDir()): string[] {
-  return dir ? ['--plugin-dir', dir] : []
 }
 
 type Settings = { enabledPlugins?: Record<string, unknown>; extraKnownMarketplaces?: Record<string, unknown> }

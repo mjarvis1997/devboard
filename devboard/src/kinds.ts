@@ -31,3 +31,6 @@ export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, C
   issues: { github: { actions: ['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'], keys: ['project'] } },
   code: { github: { actions: ['create', 'ready', 'edit', 'comment', 'reply'] } },
 }
+
+// The runner types a profile can declare; implementations are in src/runners.ts.
+export const RUNNER_TYPES = ['claude'] as const
