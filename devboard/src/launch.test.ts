@@ -116,9 +116,21 @@ describe('serveWorktree', () => {
 })
 
 describe('launcherEnv', () => {
-  test("the board's profile gives the env file and adds its Claude args after the plugin and the plan folder; no profile, neither", () => {
-    const env = launcherEnv({ name: 'work', envFile: '/h/work.env', secrets: 'op', claudeArgs: ['--effort', 'low'] }, ['--plugin-dir', '/pkg/plugin'])
-    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env', DEVBOARD_CLAUDE_ARGS: '["--plugin-dir","/pkg/plugin","--effort","low"]' })
-    expect(launcherEnv(null, [])).toMatchObject({ DEVBOARD_ENV_FILE: '', DEVBOARD_CLAUDE_ARGS: '[]' })
+  test("the board's profile gives the env file; no launch, no runner command", () => {
+    const env = launcherEnv(null, { name: 'work', envFile: '/h/work.env', secrets: 'op', claudeArgs: [] }, '/pkg/plugin')
+    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env' })
+    expect(env.DEVBOARD_CMD).toBeUndefined()
+    expect(launcherEnv(null, null, null)).toMatchObject({ DEVBOARD_ENV_FILE: '' })
+  })
+
+  test("a launch: the runner's command with the plugin then the profile's args, the skill's prompt, the ready pattern, and the runner type", () => {
+    const env = launcherEnv({ verb: 'plan', issue: '42' }, { name: 'work', envFile: '/h/work.env', secrets: 'op', claudeArgs: ['--effort', 'low'] }, '/pkg/plugin')
+    expect(env).toMatchObject({
+      DEVBOARD_CMD: JSON.stringify(['claude', '--permission-mode', 'auto', '--remote-control', 'af-plan-42', '--plugin-dir', '/pkg/plugin', '--effort', 'low']),
+      DEVBOARD_PROMPT: '/devboard:p 42',
+      DEVBOARD_READY: '^❯',
+      DEVBOARD_RUNNER: 'claude',
+    })
+    expect(launcherEnv({ verb: 'work', issue: '7' }, null, null).DEVBOARD_PROMPT).toBe('/devboard:work 7')
   })
 })

@@ -6,6 +6,7 @@ import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
+import { runnerFor } from './runners'
 
 
 // Only required checks can fail; optional ones are ok or info, with a hint on how to add the thing.
@@ -55,19 +56,17 @@ function tools(d: DoctorDeps): Line[] {
     ['git', 'install git'],
     ['gh', 'brew install gh'],
     ['tmux', 'brew install tmux (devboard launches sessions in tmux)'],
-    ['claude', 'install Claude Code: https://claude.com/claude-code'],
   ]
   if ('profile' in d.profile && d.profile.profile.secrets === 'op') wanted.push(['op', 'brew install --cask 1password-cli, then turn on 1Password → Settings → Developer → Integrate with 1Password CLI'])
   return wanted.map(([cmd, fix]) => (d.has(cmd) ? ok(`${cmd} on PATH`) : fail(`${cmd} on PATH`, 'not found', fix)))
 }
 
+// The runner's own checks (Claude Code: on PATH and logged in), then the claim's login.
 async function laptop(d: DoctorDeps): Promise<Line[]> {
-  const out = [d.env.GITHUB_USERNAME ? ok('GITHUB_USERNAME', d.env.GITHUB_USERNAME) : fail('GITHUB_USERNAME', 'unset', 'export GITHUB_USERNAME=<your GitHub login> in ~/.zshrc (the devboard claim)')]
-  if (d.has('claude')) {
-    const auth = await d.run(['claude', 'auth', 'status'])
-    out.push(/"loggedIn":\s*true/.test(auth.stdout) ? ok('Claude Code logged in') : fail('Claude Code logged in', 'not logged in', 'run claude once and log in with your claude.ai account (Remote Control needs it)'))
-  }
-  return out
+  return [
+    ...(await runnerFor('claude').doctor({ has: d.has, run: d.run })),
+    d.env.GITHUB_USERNAME ? ok('GITHUB_USERNAME', d.env.GITHUB_USERNAME) : fail('GITHUB_USERNAME', 'unset', 'export GITHUB_USERNAME=<your GitHub login> in ~/.zshrc (the devboard claim)'),
+  ]
 }
 
 async function board(c: Config, d: DoctorDeps): Promise<Line> {

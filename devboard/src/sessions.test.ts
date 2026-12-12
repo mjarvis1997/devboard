@@ -2,22 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nextState, Registry, remoteUrlFromTranscript } from './sessions'
+import { Registry } from './sessions'
 
 const t0 = new Date('2026-10-03T12:00:00Z')
-
-describe('nextState', () => {
-  test('hook transition table', () => {
-    expect(nextState('SessionStart', {})).toEqual({ state: 'running', waitingOn: null })
-    expect(nextState('PermissionRequest', { tool_name: 'Bash' })).toEqual({ state: 'waiting', waitingOn: 'permission' })
-    expect(nextState('PreToolUse', { tool_name: 'AskUserQuestion' })).toEqual({ state: 'waiting', waitingOn: 'question' })
-    expect(nextState('PreToolUse', { tool_name: 'Bash' })).toEqual({ state: 'running', waitingOn: null })
-    expect(nextState('PostToolUse', { tool_name: 'AskUserQuestion' })).toEqual({ state: 'running', waitingOn: null })
-    expect(nextState('Stop', {})).toEqual({ state: 'idle', waitingOn: null })
-    expect(nextState('SessionEnd', {})).toEqual({ state: 'ended', waitingOn: null })
-    expect(nextState('SomethingNew', {})).toEqual({ state: 'running', waitingOn: null })
-  })
-})
 
 function transcript(lines: object[]): string {
   const path = join(mkdtempSync(join(tmpdir(), 'devboard-')), 'transcript.jsonl')
@@ -27,17 +14,6 @@ function transcript(lines: object[]): string {
 
 const URL = 'https://claude.ai/code/session_01abc'
 const BRIDGE = { type: 'system', subtype: 'bridge_status', content: '/remote-control is active', url: URL }
-
-describe('remoteUrlFromTranscript', () => {
-  test('reads the bridge_status url', () => {
-    expect(remoteUrlFromTranscript(transcript([{ type: 'user', message: 'hi' }, BRIDGE]))).toBe(URL)
-  })
-
-  test('null without remote control, or without a file', () => {
-    expect(remoteUrlFromTranscript(transcript([{ type: 'user', message: URL }]))).toBeNull()
-    expect(remoteUrlFromTranscript('/nonexistent/transcript.jsonl')).toBeNull()
-  })
-})
 
 describe('Registry', () => {
   test('ignores hooks without an issue (a dev\'s own session)', () => {

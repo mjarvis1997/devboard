@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { enabledIn, pluginArgs, pluginDir, repoEntries } from './plugin'
+import { enabledIn, pluginDir, repoEntries } from './plugin'
 
 const settings = (marketplace: object | null, enabled: unknown = true) =>
   JSON.stringify({ enabledPlugins: { 'factory@ragtag': enabled }, ...(marketplace ? { extraKnownMarketplaces: { ragtag: marketplace } } : {}) })
@@ -43,12 +43,5 @@ describe('pluginDir', () => {
 
   test("this checkout's plugin by default", () => {
     expect(pluginDir()).toBe(new URL('../../plugin', import.meta.url).pathname)
-  })
-})
-
-describe('pluginArgs', () => {
-  test('the flag and the folder, or nothing without one', () => {
-    expect(pluginArgs('/p')).toEqual(['--plugin-dir', '/p'])
-    expect(pluginArgs(null)).toEqual([])
   })
 })
