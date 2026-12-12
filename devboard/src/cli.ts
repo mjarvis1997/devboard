@@ -8,7 +8,7 @@ import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitte
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { assignIssue, commentIssue, getStatus, gh, setField, setStatus, type Gh } from './github'
+import { issueTracker, type IssueTracker } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
@@ -58,7 +58,7 @@ export class UsageError extends Error {}
 
 // What the helpers touch outside the process, stubbed in tests.
 export interface Deps {
-  gh: Gh
+  tracker: () => IssueTracker
   config: () => Config
   tailnet: () => Promise<string | null>
   out: (line: string) => void
@@ -88,7 +88,7 @@ export interface ConfigFiles {
 }
 
 const realDeps: Deps = {
-  gh,
+  tracker: issueTracker,
   config,
   tailnet: () => tailnetHost(),
   out: (line) => console.log(line),
@@ -438,16 +438,25 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     case 'status': {
       if (rest.length < 1 || rest.length > 2) break
       const issue = issueArg(rest[0])
+      const tracker = deps.tracker()
       if (rest.length === 1) {
-        deps.out((await getStatus(issue, deps.gh)) ?? '')
+        if (!tracker.state) {
+          deps.err(`the ${tracker.kind} tracker has no status to print`)
+          return 1
+        }
+        deps.out((await tracker.state(issue)) ?? '')
         return 0
+      }
+      if (!tracker.move || !tracker.actions.has('move')) {
+        deps.err(`the ${tracker.kind} tracker can't move issues`)
+        return 1
       }
       const status = rest[1]
       if (!isStatus(status)) {
         deps.err(`unknown status "${status}"; one of: ${Object.values(STATUS).join(', ')}`)
         return 1
       }
-      await setStatus(issue, status, deps.gh)
+      await tracker.move(issue, { field: 'Status', option: status })
       deps.out(`${issueRef(issue)} → ${status}`)
       return 0
     }
@@ -459,11 +468,13 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         deps.err(`unknown moment "${moment}"; one of: ${MOMENTS.join(', ')}`)
         return 1
       }
-      const run = deps.gh
-      const results = await runMoment(moment, issue, deps.config().tracker[moment] ?? [], {
-        move: (n, field, option) => setField(n, field, option, run),
-        comment: (n, body) => commentIssue(n, body, run),
-        assign: (n, login) => assignIssue(n, login, run),
+      const actions = deps.config().tracker[moment] ?? []
+      // The config load already rejected actions the tracker can't run, so the methods are there when an action needs them.
+      const t = actions.length ? deps.tracker() : null
+      const results = await runMoment(moment, issue, actions, {
+        move: (n, field, option) => t!.move!(n, { field, option }),
+        comment: (n, body) => t!.comment!(n, body),
+        assign: (n, login) => t!.assign!(n, login),
         username: deps.username(),
       })
       for (const r of results) (r.ok ? deps.out : deps.err)(r.line)

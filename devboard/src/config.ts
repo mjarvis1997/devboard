@@ -3,9 +3,9 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { githubRepo } from './access'
+import { githubRepo } from './github/access'
 import { devboardHome } from './home'
-import { KINDS, type CodeConfig, type IssuesConfig } from './hosts'
+import { KINDS, type CodeConfig, type IssuesConfig } from './kinds'
 import { MOMENTS, parseTracker, type Moments } from './tracker'
 
 export interface TestDbStation {

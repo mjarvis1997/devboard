@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { config, dashboardPort, repoRoot } from './config'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
-import { gh } from './github'
+import { HostError, issueTracker } from './hosts'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
 import { pluginArgs } from './plugin'
 import { activeProfile, type Profile } from './profiles'
@@ -71,7 +71,7 @@ export async function tmuxSessions(): Promise<string[]> {
 }
 
 export async function claim(issue: PipelineIssue, login: string) {
-  if (!issue.claimedBy.includes(login)) await gh(['issue', 'edit', issue.id, '--add-assignee', login])
+  if (!issue.claimedBy.includes(login)) await assign(issue.id, login)
 }
 
 // Assigning from Backlog: only an issue the board currently lists as unassigned and open, so a stale page can't take a claim.
@@ -82,7 +82,9 @@ export function checkAssign(issueId: IssueId, ctx: { login: string | null; backl
 }
 
 export async function assign(issue: IssueId, login: string) {
-  await gh(['issue', 'edit', String(issue), '--add-assignee', login])
+  const t = issueTracker()
+  if (!t.assign) throw new HostError('unsupported', `the ${t.kind} tracker can't assign issues`)
+  await t.assign(issue, login)
 }
 
 export async function launch(verb: Verb, issue: IssueId) {

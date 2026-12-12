@@ -3,13 +3,13 @@ import type { Session } from './sessions'
 import { checkAssign, checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
 import { DEFAULT_BRANCH_PREFIX as P } from './config'
-import { deriveStage, type GhIssue, type GhPull, type LocalState } from './stage'
+import { deriveStage, type Issue, type Pull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
 const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
 
-function issue(over: Partial<GhIssue> = {}, hasPlan = false) {
-  const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
+function issue(over: Partial<Issue> = {}, hasPlan = false) {
+  const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
   return deriveStage(base, [], { ...NONE, plan: hasPlan ? { steps: [], approachChoice: false } : null }, P)
 }
 
@@ -46,8 +46,8 @@ describe('checkLaunch', () => {
   test('refuses work without a plan file on this machine, unless a work PR is open; Work on a plan ready to work is allowed', () => {
     const r = checkLaunch('work', '42', ctx({ issue: issue({}) }))
     expect(r).toMatchObject({ ok: false, reason: 'no plan for #42 on this machine; plan it here first' })
-    const base: GhIssue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [] }
-    const pr = (state: GhPull['state']): GhPull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
+    const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [] }
+    const pr = (state: Pull['state']): Pull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft: false, state, mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
     const noPlan = NONE
     expect(checkLaunch('work', '42', ctx({ issue: deriveStage(base, [pr('OPEN')], noPlan, P) })).ok).toBe(true)
     expect(checkLaunch('work', '42', ctx({ issue: deriveStage(base, [pr('CLOSED')], noPlan, P) })).ok).toBe(false)

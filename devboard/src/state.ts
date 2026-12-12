@@ -1,16 +1,16 @@
-// The dashboard snapshot: GitHub polled every minute (backing off after an error), sessions and locks every few seconds and
+// The dashboard snapshot: the tracker and code host polled every minute (backing off after an error), sessions and locks every few seconds and
 // on every hook. Served by /api/state and pushed to /api/events subscribers on change.
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { boardsDir, readBoards } from './boards'
 import { config, dashboardPort, repoRoot, stateDir } from './config'
-import { fetchMerged, fetchPipeline, fetchRateLimit } from './github'
+import { codeHost, HostError, issueTracker } from './hosts'
 import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
 import { Registry, type Session } from './sessions'
-import { backlogIssues, deriveStage, keepRecentDone, onBoard, type GhIssue, type GhPull, type PipelineIssue } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type PipelineIssue } from './stage'
 import { workWorktree } from './traces'
 import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './types'
 
@@ -31,7 +31,7 @@ export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
 // This repo's per-user plan folder (docs/devboard.md#plans).
 export const PLANS_DIR = plansDir(repoRoot())
 // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
-let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: GhIssue[]; prs: GhPull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
+let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
 let stations: Stations = readStations()
 let activity: { prs: MergedPr[]; error?: string } = { prs: [] }
 let boards: BoardRef[] = []
@@ -102,15 +102,10 @@ export function refresh() {
 }
 
 // Pause GitHub calls until the budget resets when it is spent, else for the backoff; returns the error to show.
-async function pauseGithub(e: unknown): Promise<string> {
+function pauseGithub(e: unknown): string {
   const message = e instanceof Error ? e.message : String(e)
   let until = Date.now() + GITHUB_BACKOFF_MS
-  try {
-    const { remaining, resetAt } = await fetchRateLimit()
-    if (remaining === 0) until = Math.max(until, Date.parse(resetAt))
-  } catch {
-    // Keep the plain backoff.
-  }
+  if (e instanceof HostError && e.retryAt) until = Math.max(until, e.retryAt)
   githubPausedUntil = Math.max(githubPausedUntil, until)
   return `${message} (retrying at ${new Date(githubPausedUntil).toLocaleTimeString()})`
 }
@@ -118,12 +113,13 @@ async function pauseGithub(e: unknown): Promise<string> {
 export async function pollGithub() {
   if (Date.now() < githubPausedUntil) return
   try {
-    const { issues, prs, rateLimit } = await fetchPipeline()
-    console.log(`GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
+    const [issues, prs] = await Promise.all([issueTracker().listIssues(), codeHost().listWorkPulls(config().branchPrefix)])
+    const rateLimit = codeHost().budget?.() ?? null
+    if (rateLimit) console.log(`GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
     pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues, prs }
   } catch (e) {
     // Keep the last good issues so a GitHub hiccup does not blank the board.
-    pipeline = { ...pipeline, error: await pauseGithub(e) }
+    pipeline = { ...pipeline, error: pauseGithub(e) }
   }
   refresh()
 }
@@ -133,9 +129,9 @@ export async function pollActivity() {
   // A day of slack, since the page buckets by local day and the search date is UTC.
   const since = new Date(Date.now() - (ACTIVITY_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)
   try {
-    activity = { prs: await fetchMerged(since) }
+    activity = { prs: await codeHost().listMerged(since) }
   } catch (e) {
-    activity = { ...activity, error: await pauseGithub(e) }
+    activity = { ...activity, error: pauseGithub(e) }
   }
   refresh()
 }

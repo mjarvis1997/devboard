@@ -1,0 +1,55 @@
+import { describe, expect, test } from 'bun:test'
+import { HostError } from '../hosts'
+import { GitHubClient } from './gh'
+import { GitHubIssueTracker } from './issues'
+
+// Records gh calls; `replies` answers by the first two arguments.
+function tracker(replies: Record<string, string> = {}) {
+  const calls: string[][] = []
+  const client = new GitHubClient(async (args) => {
+    calls.push(args)
+    return replies[args.slice(0, 2).join(' ')] ?? ''
+  })
+  return { t: new GitHubIssueTracker({ kind: 'github', project: 'Board' }, client), calls }
+}
+
+describe('GitHubIssueTracker', () => {
+  test('supports move, comment, and assign', () => {
+    expect([...tracker().t.actions]).toEqual(['move', 'comment', 'assign'])
+  })
+
+  test('comment and assign', async () => {
+    const { t, calls } = tracker()
+    await t.comment('7', 'Ready.')
+    await t.assign('7', 'dev')
+    expect(calls).toEqual([['issue', 'comment', '7', '--body', 'Ready.'], ['issue', 'edit', '7', '--add-assignee', 'dev']])
+  })
+
+  test('move adds the issue to the board and sets the option', async () => {
+    const { t, calls } = tracker({
+      'repo view': 'o\n',
+      'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
+      'project field-list': JSON.stringify({ fields: [{ id: 'F', name: 'Status', options: [{ id: 'O', name: 'To Do' }] }] }),
+      'issue view': 'https://github.com/o/r/issues/7\n',
+      'project item-add': JSON.stringify({ id: 'I' }),
+    })
+    await t.move('7', { field: 'Status', option: 'To Do' })
+    expect(calls.slice(-2)).toEqual([
+      ['project', 'item-add', '3', '--owner', 'o', '--url', 'https://github.com/o/r/issues/7', '--format', 'json'],
+      ['project', 'item-edit', '--id', 'I', '--project-id', 'P', '--field-id', 'F', '--single-select-option-id', 'O'],
+    ])
+  })
+
+  test('a missing board is a not-found HostError', async () => {
+    const { t } = tracker({ 'repo view': 'o\n', 'project list': JSON.stringify({ projects: [] }) })
+    const e = await t.move('7', { field: 'Status', option: 'To Do' }).catch((e) => e)
+    expect(e).toBeInstanceOf(HostError)
+    expect(e.reason).toBe('not-found')
+  })
+
+  test('state reads the configured board', async () => {
+    const projectItems = [{ title: 'other', status: { name: 'Done' } }, { title: 'Board', status: { name: 'In Review' } }]
+    expect(await tracker({ 'issue view': JSON.stringify({ projectItems }) }).t.state('7')).toBe('In Review')
+    expect(await tracker({ 'issue view': JSON.stringify({ projectItems: [] }) }).t.state('7')).toBeNull()
+  })
+})

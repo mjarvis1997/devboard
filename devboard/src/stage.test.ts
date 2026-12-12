@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { backlogIssues, deriveStage, keepRecentDone, onBoard, type GhIssue, type GhPull, type LocalState, type PlanSummary } from './stage'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type LocalState, type PlanSummary } from './stage'
 import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { workBranch } from './traces'
 
-function issue(over: Partial<GhIssue> = {}): GhIssue {
+function issue(over: Partial<Issue> = {}): Issue {
   return {
     number: 42,
     title: 'A ticket',
@@ -20,7 +20,7 @@ function issue(over: Partial<GhIssue> = {}): GhIssue {
 }
 
 let nextPr = 100
-function pr(headRefName: string, over: Partial<GhPull> = {}): GhPull {
+function pr(headRefName: string, over: Partial<Pull> = {}): Pull {
   const number = nextPr++
   return {
     number,
