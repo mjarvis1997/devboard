@@ -34,6 +34,8 @@ export interface DoctorContext {
   committer: (login: string) => DoctorLine[]
   // How to run doctor authenticated, for the skip line.
   notAuthenticated: string
+  // Every move target the config's tracker names, for the tracker's check that each exists.
+  moves: { moment: string; field: string; option: string }[]
 }
 
 // The account and repo the code host's checks found, for the tracker's own checks; absent when they could not run.

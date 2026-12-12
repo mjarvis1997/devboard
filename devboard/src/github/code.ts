@@ -145,7 +145,7 @@ export class GitHubCodeHost implements CodeHost {
       : info('bot-branches ruleset', `branches outside ${ctx.branchPrefix}* are writable`, 'a repo admin applies templates/ruleset-bot-branches.json with the branch prefix (repo-setup.md#5-github-repo-settings)'))
     optional.push(repo.deleteBranchOnMerge
       ? ok('delete branch on merge')
-      : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', `gh api --method PATCH repos/${nwo} -F delete_branch_on_merge=true (a repo admin)`))
+      : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', 'a repo admin turns on Automatically delete head branches (repo-setup.md#5-github-repo-settings)'))
     return { required, optional, account: { login, repo: nwo } }
   }
 

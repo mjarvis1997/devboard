@@ -3,7 +3,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { parseBoardOptions, planStatusOptions } from './board'
 import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
@@ -42,7 +41,6 @@ export const USAGE = `usage: devboard <command>
   doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
   serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
   link [--plan] <issue>         print this repo's devboard URLs with the issue's card highlighted, or its plan page with --plan
-  board-options                 read the Status options (JSON) on stdin; print the rename/add plan for devboard's names
   status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
   track <moment> <issue>        run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})
   issue view <issue>            print the issue as JSON (id, title, body, url, state, labels, assignees, comments)
@@ -626,13 +624,6 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
       deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
-      return 0
-    }
-    case 'board-options': {
-      if (rest.length) break
-      const current = parseBoardOptions((await deps.stdin()) ?? '')
-      if (!current) break
-      deps.out(JSON.stringify(planStatusOptions(current), null, 2))
       return 0
     }
     case 'status': {
