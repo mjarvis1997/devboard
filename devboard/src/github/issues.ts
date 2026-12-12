@@ -1,5 +1,4 @@
 // GitHub as the issue tracker: issues, and moves on the GitHub Projects board issues.project names. See docs/devboard.md#trackers-and-code-hosts.
-import { planStatusOptions, type BoardOption } from '../board'
 import type { CloseReason, DoctorContext, DoctorLine, HostAccount, IssueTracker, IssueView } from '../hosts'
 import { HostError } from '../hosts'
 import type { IssueId } from '../issueId'
@@ -9,8 +8,8 @@ import type { GitHubClient } from './gh'
 
 interface BoardNode {
   viewerCanUpdate: boolean
-  repositories: { nodes: { nameWithOwner: string }[] }
-  field: { options: BoardOption[] } | null
+  // Fields other than single-selects come back as {}.
+  fields: { nodes: { name?: string; options?: { name: string }[] }[] }
 }
 
 interface BoardField {
@@ -134,25 +133,27 @@ export class GitHubIssueTracker implements IssueTracker {
     await this.client.call(['issue', 'edit', id, '--add-assignee', login])
   }
 
-  // The project board: found, writable, its Status options, and linked to the repo.
+  // The project board: found, writable, and holding every move target the config names.
   async doctor(ctx: DoctorContext, { login, repo: nwo }: HostAccount): Promise<DoctorLine[]> {
     const gh = (args: string[]) => ctx.run(['gh', ...args])
     const owner = nwo.split('/')[0]
     const project = this.c.project
     const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', owner, '--format', 'json', '--limit', '100'])).stdout)
     const found = projects?.projects.find((p) => p.title === project)
-    if (!found) return [fail('project board', `no project titled "${project}" visible to ${login}`, `create it under ${owner}, give ${login} Write, then run /devboard:setup`)]
-    const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { viewerCanUpdate repositories(first: 50) { nodes { nameWithOwner } } field(name: "Status") { ... on ProjectV2SingleSelectField { options { id name color description } } } } } }'
+    if (!found) return [fail('project board', `no project titled "${project}" visible to ${login}`, `create it under ${owner}, give ${login} Write, and set issues.project to its exact title`)]
+    const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { viewerCanUpdate fields(first: 50) { nodes { ... on ProjectV2SingleSelectField { name options { name } } } } } } }'
     const node = json<{ data: { node: BoardNode } }>((await gh(['api', 'graphql', '-F', `id=${found.id}`, '-f', `query=${query}`])).stdout)?.data.node
     if (!node) return [fail('project board', 'could not read the board', 'check the token has the project scope')]
+    const options = new Map(node.fields.nodes.filter((f) => f.name && f.options).map((f) => [f.name!, f.options!.map((o) => o.name)]))
+    const missing = ctx.moves.filter((m) => !options.get(m.field)?.includes(m.option))
     return [
       node.viewerCanUpdate ? ok('project board', `"${project}" (#${found.number}), writable`) : fail('project board', 'not writable', `give ${login} Write on the board (Manage access)`),
-      node.field && !planStatusOptions(node.field.options).changes
-        ? ok('board Status options')
-        : fail('board Status options', 'missing or misnamed', 'run /devboard:setup (its board step renames them, keeping every item\'s Status)'),
-      node.repositories.nodes.some((r) => r.nameWithOwner === nwo)
-        ? ok('board linked to repo')
-        : fail('board linked to repo', `${nwo} not linked`, `gh project link ${found.number} --owner ${owner} --repo ${nwo}`),
+      ...missing.map((m) =>
+        options.has(m.field)
+          ? fail('tracker move', `no "${m.option}" option on ${m.field} (${m.moment})`, `add "${m.option}" to the board's ${m.field} field, or change tracker.${m.moment}`)
+          : fail('tracker move', `no ${m.field} field on the board (${m.moment})`, `add a single-select ${m.field} field to the board, or change tracker.${m.moment}`),
+      ),
+      ...(ctx.moves.length && !missing.length ? [ok('tracker moves', `${ctx.moves.length} targets found`)] : []),
     ]
   }
 }

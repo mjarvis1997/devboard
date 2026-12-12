@@ -216,6 +216,7 @@ async function hostLines(c: Config, d: DoctorDeps): Promise<{ required: Line[]; 
     branchPrefix: c.branchPrefix,
     committer: (login) => committer(d, login),
     notAuthenticated: p?.envFile && p.secrets === 'op' ? `run inside _rc, or: op run --env-file=${p.envFile} -- devboard doctor` : 'run inside _rc',
+    moves: Object.entries(c.tracker).flatMap(([moment, actions]) => (actions ?? []).flatMap((a) => ('move' in a ? [{ moment, ...a.move }] : []))),
   }
   const hosts = d.hosts(c)
   const code = await hosts.code.doctor(ctx)

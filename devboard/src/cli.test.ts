@@ -258,23 +258,6 @@ describe('cli helpers', () => {
     expect(JSON.parse(s.out[0])).toMatchObject({ verify: '', commitFormat: DEFAULT_COMMIT_FORMAT })
   })
 
-  test('board-options prints the plan for the piped options, without gh', async () => {
-    const s = stub({}, '[{"id":"b","name":"Ready","color":"BLUE","description":""}]')
-    expect(await cli(['board-options'], s.deps)).toBe(0)
-    const plan = JSON.parse(s.out.join('\n'))
-    expect(plan.changes).toBe(true)
-    expect(plan.options.map((o: { id?: string; name: string }) => [o.id ?? null, o.name])).toEqual([['b', 'To Do'], [null, 'Backlog'], [null, 'In Progress'], [null, 'In Review']])
-    expect(s.calls).toEqual([])
-  })
-
-  test('board-options with no stdin, bad JSON, or arguments exits 2 with the usage', async () => {
-    for (const [stdin, args] of [[null, []], ['nope', []], ['[]', ['x']]] as const) {
-      const s = stub({}, stdin)
-      expect(await cli(['board-options', ...args], s.deps)).toBe(2)
-      expect(s.err).toEqual([USAGE])
-    }
-  })
-
   test('serving prints the lock\'s checkout and the app URLs', async () => {
     const s = stub({}, null, undefined, 'mac.tail.ts.net')
     expect(await cli(['serving'], s.deps)).toBe(0)

@@ -195,7 +195,7 @@ Required:
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.claude/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
 - the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
-- as the profile's account, from the [code host](#trackers-and-code-hosts): the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, and Write on the repo; then, from the tracker, the board (found by title, writable, Status options, repo linked).
+- as the profile's account, from the [code host](#trackers-and-code-hosts): the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, and Write on the repo; then, from the tracker, the board (found by title, writable) and each `move` target in `tracker` present: a missing field or option fails with the moment that names it.
 
 Optional:
 
@@ -219,8 +219,6 @@ The code host and tracker supply their own lines; for GitHub they need `gh` auth
 `devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand.
 
 `devboard track <moment> <issue>` runs the [tracker](#tracker) actions `devboard.json` maps to a workflow moment; the skills call it wherever they used to set Status.
-
-`devboard board-options` reads a board's Status options as JSON on stdin (`[{ id, name, color, description }]`) and prints the plan for matching them to the [Project board](#project-board) names: `changes`, a `rows` table (keep, rename, or add), and the full `options` list for `updateProjectV2Field`, with each existing option's `id` kept ([`src/board.ts`](../src/board.ts)). The `/devboard:setup` skill sends that list unchanged.
 
 For UI work: `bun run dev:server` (API on 4300) and `bun run dev` (Vite on 4301, proxying `/api` and `/hooks`) in `devboard/`, both started from the target repo's checkout so the config is found. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
 
@@ -357,11 +355,11 @@ Each action is an object with one key:
 
 Unknown moments, unknown action keys, empty strings, and an action the configured tracker kind can't run (`tracker.plan-started[0]: move is not supported by the <kind> tracker`) are config errors. `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next. It exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
 
-The standard mapping, which `/devboard:setup` offers and this repo uses, keeps a GitHub board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `work-ready` → `In Review`, each a `move` on `Status`. `plan-ready` has no action, so the issue stays `In Progress` while its plan waits for approval: `In Review` means finished work that waits for review, as on an agile board.
+`/devboard:setup` builds the mapping from the board's own states ([`devboard issue states`](#issue-and-pr-commands)), asking which state each moment moves to, or none. For example, this repo keeps its board's Status in step with the workflow: `filed` → `Backlog`, `refined` → `To Do`, `plan-started` and `work-started` → `In Progress`, `work-ready` → `In Review`, each a `move` on `Status`. `plan-ready` has no action, so the issue stays `In Progress` while its plan waits for approval: `In Review` means finished work that waits for review, as on an agile board.
 
 ### Project board
 
-devboard finds the board by exact title among the repo owner's projects: the title must equal `issues.project`, case included. The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); only the [tracker](#tracker)'s `move` actions write to it. With the standard mapping its Status field needs the options `Backlog`, `To Do`, `In Progress`, and `In Review`, matched exactly, so a board made from GitHub's default template (`Ready`, `In progress`, `In review`) needs them renamed ([`STATUS`](../src/traces.ts)). Other options, such as `Done`, are ignored. `/devboard:setup` makes those changes, when it writes the standard mapping, as an account with Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)). `devboard status <n> [<status>]` prints or sets an issue's Status by hand.
+devboard finds the board by exact title among the repo owner's projects: the title must equal `issues.project`, case included. The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([Pipeline stages](#pipeline-stages)); only the [tracker](#tracker)'s `move` actions write to it. devboard needs no option names of its own: you set up the board's states by hand, as on any tracker, and the mapping names whichever ones you have, matched exactly. The account the sessions run as needs Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)). [Doctor](#doctor) fails when a `move` names a field or option the board doesn't have. `devboard status <n> [<status>]` prints or sets an issue's Status by hand.
 
 ## Happy path
 

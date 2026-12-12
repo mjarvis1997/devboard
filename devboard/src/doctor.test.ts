@@ -20,14 +20,15 @@ const FILES: Record<string, string> = {
 const USER_FILES: Record<string, string> = {
   'settings.json': JSON.stringify({ enabledPlugins: { 'other@x': true } }),
 }
-const OPTIONS = ['Backlog', 'To Do', 'In Progress', 'In Review'].map((name, i) => ({ id: String(i), name, color: 'GRAY', description: '' }))
+const FIELDS = [{}, { name: 'Status', options: ['To Do', 'In Progress', 'In Review'].map((name) => ({ name })) }]
+const graphql = (nodes: unknown[]) => JSON.stringify({ data: { node: { viewerCanUpdate: true, fields: { nodes } } } })
 const GH: Record<string, string> = {
   'api user': 'bot\n',
   'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', deleteBranchOnMerge: true }),
   'api repos/o/r/rules/branches/main': JSON.stringify([{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }]),
   'api repos/o/r/rules/branches/devboard-doctor-probe': JSON.stringify([{ type: 'update' }]),
   'project list': JSON.stringify({ projects: [{ title: 'Board', number: 3, id: 'P' }] }),
-  'api graphql': JSON.stringify({ data: { node: { viewerCanUpdate: true, repositories: { nodes: [{ nameWithOwner: 'o/r' }] }, field: { options: OPTIONS } } } }),
+  'api graphql': graphql(FIELDS),
 }
 
 const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
@@ -92,8 +93,23 @@ describe('doctor', () => {
     expect(await line('bot-branches ruleset', { 'api repos/o/r/rules/branches/devboard-doctor-probe': null })).toMatchObject({ status: 'info', group: 'optional' })
     expect(await line('delete branch on merge', {})).toMatchObject({ status: 'ok', group: 'optional' })
     const repo = (extra: object) => ({ 'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', ...extra }) })
-    expect(await line('delete branch on merge', repo({ deleteBranchOnMerge: false }))).toMatchObject({ status: 'info', detail: 'off', hint: 'gh api --method PATCH repos/o/r -F delete_branch_on_merge=true (a repo admin)' })
+    expect(await line('delete branch on merge', repo({ deleteBranchOnMerge: false }))).toMatchObject({ status: 'info', detail: 'off', hint: 'a repo admin turns on Automatically delete head branches (repo-setup.md#5-github-repo-settings)' })
     expect(await line('delete branch on merge', repo({}))).toMatchObject({ status: 'info', detail: 'could not read the setting' })
+  })
+
+  test('the board holds every move target the tracker names', async () => {
+    const lines = async (tracker: unknown, gh: Record<string, string> = {}) => {
+      const config = parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, tracker })
+      return (await doctor(config, deps({ gh }))).filter((r) => r.name === 'project board' || r.name.startsWith('tracker move'))
+    }
+    expect((await lines({})).map((r) => r.name)).toEqual(['project board'])
+    const tracker = { 'work-started': [{ move: { option: 'In Progress' } }], 'work-ready': [{ move: { option: 'In Review' } }, { comment: 'Ready.' }] }
+    expect(await lines(tracker)).toMatchObject([{ name: 'project board', status: 'ok' }, { name: 'tracker moves', status: 'ok', detail: '2 targets found' }])
+    expect(await lines({ ...tracker, 'work-ready': [{ move: { option: 'Nope' } }] })).toMatchObject([
+      { name: 'project board', status: 'ok' },
+      { name: 'tracker move', status: 'fail', detail: 'no "Nope" option on Status (work-ready)', fix: 'add "Nope" to the board\'s Status field, or change tracker.work-ready' },
+    ])
+    expect((await lines({ filed: [{ move: { field: 'Stage', option: 'New' } }] }))[1]).toMatchObject({ status: 'fail', detail: 'no Stage field on the board (filed)' })
   })
 
   test('no servers station and no test DB give two info lines and no failure', async () => {
