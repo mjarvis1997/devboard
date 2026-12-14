@@ -105,12 +105,15 @@ describe('checkAssign', () => {
 })
 
 describe('serveWorktree', () => {
-  test('only serve-* worktrees under this repo', () => {
-    const wt = `${REPO_ROOT}/.claude/worktrees/serve-104`
-    expect(serveWorktree(wt)).toBe(wt)
+  test('only serve-* worktrees under this repo, in the new folder or the old one', () => {
+    for (const dir of ['.devboard/worktrees', '.claude/worktrees']) {
+      const wt = `${REPO_ROOT}/${dir}/serve-104`
+      expect(serveWorktree(wt)).toBe(wt)
+      expect(serveWorktree(`${REPO_ROOT}/${dir}/plan-13`)).toBeNull()
+      expect(serveWorktree(`${REPO_ROOT}/${dir}/serve-1/../../..`)).toBeNull()
+    }
     expect(serveWorktree(REPO_ROOT)).toBeNull()
-    expect(serveWorktree(`${REPO_ROOT}/.claude/worktrees/plan-13`)).toBeNull()
-    expect(serveWorktree(`${REPO_ROOT}/.claude/worktrees/serve-1/../../..`)).toBeNull()
+    expect(serveWorktree(`${REPO_ROOT}/elsewhere/serve-1`)).toBeNull()
     expect(serveWorktree(null)).toBeNull()
   })
 })

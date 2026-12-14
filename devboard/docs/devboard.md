@@ -193,13 +193,14 @@ Required:
 
 - tools on `PATH` (`op` only when the profile has `secrets: "op"`), the [runner](#runners)'s own checks (Claude Code: `claude` on `PATH` and logged in), `GITHUB_USERNAME`, the board port, and no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](#profiles));
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
-- the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.claude/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
+- the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.devboard/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
 - the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
 - as the profile's account, from the [code host](#trackers-and-code-hosts): the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, and Write on the repo; then, from the tracker, the board (found by title, writable) and each `move` target in `tracker` present: a missing field or option fails with the moment that names it.
 
 Optional:
 
 - `dev servers`: each script of the servers station present (a configured script that is missing fails), or `·` with how to add the station;
+- `serve worktree prefix`: `·` when the config still states the old default `.claude/worktrees/serve-`, with the `devboard config set` command that moves it to `.devboard/worktrees/serve-`;
 - `test DB`: the test-DB station's `lockDir`, or `·` with the `devboard config set stations.testDb` command;
 - `OKF docs bundle`: an [OKF](../../plugin/docs/okf.md) bundle at `docs/index.md`, for either config location;
 - `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-setup.md](../../plugin/docs/repo-setup.md#5-github-repo-settings));
@@ -216,7 +217,7 @@ The code host and tracker supply their own lines; for GitHub they need `gh` auth
 
 `devboard link <issue>` prints this repo's dashboard URLs for one issue, as one line: `local=http://localhost:<port>/#<issue> tailnet=http://<host>:<port>/#<issue>` (no `tailnet=` without Tailscale), with the port as `devboard start` picks it. The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)). `devboard link --plan <issue>` prints the issue's [plan page](#the-page) instead (`/plan/<issue>` in place of `/#<issue>`), which `/p` gives when it finishes a plan.
 
-`devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand.
+`devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand. `devboard worktree add|remove <name>` makes and removes a session's [worktree](#worktrees).
 
 `devboard track <moment> <issue>` runs the [tracker](#tracker) actions `devboard.json` maps to a workflow moment; the skills call it wherever they used to set Status.
 
@@ -270,8 +271,8 @@ The committed file wins when it exists, and the per-user file is then ignored; t
       "down": "bin/dev/dev-stack.sh down",
       // the served app, linked from the station; default 3000
       "appPort": 3000,
-      // Stop serving only removes worktrees under this; default shown
-      "serveWorktreePrefix": ".claude/worktrees/serve-"
+      // Stop serving only removes worktrees under this (or the old default, .claude/worktrees/serve-); default shown
+      "serveWorktreePrefix": ".devboard/worktrees/serve-"
     }
   },
   // what `devboard track` does at each workflow moment; omitted: nothing
@@ -502,10 +503,19 @@ An issue is named by its **issue id**, a string ([`src/issueId.ts`](../src/issue
 | --- | --- | --- |
 | work branch | `<branchPrefix><id>-<slug>` (`claude/` by default), the slug lower-cased words joined by `-`, at most 40 characters | `devboard branch work <id> <title…>`; `devboard branch prefix` prints the prefix, `claude/` in a repo with no config |
 | approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
-| work worktree | `.claude/worktrees/work-<id>` in the checkout | none: `/devboard:work` enters it with `EnterWorktree`, named `work-<id>` |
+| work worktree | `.devboard/worktrees/work-<id>` in the checkout; `.claude/worktrees/work-<id>`, where Claude Code's `EnterWorktree` made it before 0.33, is still read | `devboard worktree add work-<id>` ([Worktrees](#worktrees)) |
 | tracker actions (written, not read by the board) | whatever the repo's [`tracker`](#tracker) maps to the moment: project fields, comments, assignees | `devboard track <moment> <id>` |
 
 The helpers run `gh` in the repo root with whatever token it has, and read the project from `devboard.json`.
+
+### Worktrees
+
+The skills' sessions each work in a worktree under `.devboard/worktrees/` in the main checkout, named `work-<id>`, `plan-<id>`, `serve-<id>`, or `no-plan-<slug>`, so they never switch or dirty the dev's own checkout. The folder is git-ignored ([doctor](#doctor) checks). Any harness can make one, since entering and leaving it is the session's own job ([`src/worktrees.ts`](../src/worktrees.ts)):
+
+- `devboard worktree add <name> [<ref>]` fetches `origin`, adds the worktree detached at `<ref>` (default: origin's default branch), and prints its absolute path. When it already exists, it is reused as it is and its path printed. Detached, so the session's `git switch -c` names the branch and no stray branch is left behind.
+- `devboard worktree remove <name>` removes it, even with changes in it or locked, then runs `git worktree prune`; it is a no-op when the worktree is gone. Both work from the checkout or from inside any of its worktrees.
+
+Any other name is refused, so nothing is written outside the folder. Sessions started before 0.33 made theirs under `.claude/worktrees/` with Claude Code's `EnterWorktree`; devboard still reads a work worktree there, and Stop serving still removes a serve worktree there.
 
 ## Sessions
 
@@ -553,6 +563,6 @@ A board running a devboard older than 0.12.0 never registers, so it is not liste
 
 A serve is one thing with one stop. **Serve** launches `<prefix>-serve-<id>`, which runs the [`serve`](../../plugin/skills/serve/SKILL.md) skill: it checks the branch out in a `serve-<id>` worktree and starts the dev servers. The session then shows as **serving #n** and stays up for follow-ups (restart the backend, look at a log) while you test. The served app has a tailnet URL only with Tailscale running; on localhost it works without it.
 
-**Stop serving** (on the served card, in the Dev servers station, and on the serve session; `POST /api/serve-stop`, or `/api/stop` with `verb: "serve"`) is done by devboard directly, without a Claude session: it kills every `<prefix>-serve-*` session, runs the station's `down` command (for example `bin/dev/dev-stack.sh down`), and removes the served checkout recorded in `servers.lock`'s `root` with `git worktree remove --force --force`, but only when it is under `serveWorktreePrefix`. Without the servers station, `serve` launches and Stop serving are refused (409). Serving a different issue (after the confirm) stops the current serve the same way first. `/devboard:serve stop` in a terminal session still works as before.
+**Stop serving** (on the served card, in the Dev servers station, and on the serve session; `POST /api/serve-stop`, or `/api/stop` with `verb: "serve"`) is done by devboard directly, without a Claude session: it kills every `<prefix>-serve-*` session, runs the station's `down` command (for example `bin/dev/dev-stack.sh down`), and removes the served checkout recorded in `servers.lock`'s `root` with `git worktree remove --force --force`, but only when it is under `serveWorktreePrefix` or the old default `.claude/worktrees/serve-`. Without the servers station, `serve` launches and Stop serving are refused (409). Serving a different issue (after the confirm) stops the current serve the same way first. `/devboard:serve stop` in a terminal session still works as before.
 
 The server only answers loopback and Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), since it listens on `0.0.0.0`, and POSTs must be `Content-Type: application/json` so another site's page cannot trigger a launch. With `curl`, pass `-H 'Content-Type: application/json'`.

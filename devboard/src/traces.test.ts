@@ -6,9 +6,12 @@ import {
   isStatus,
   parseWorkBranch,
   planPath,
+  sessionWorktree,
   slugify,
   STATUS,
   workBranch,
+  workWorktree,
+  workWorktrees,
 } from './traces'
 
 describe('branches', () => {
@@ -44,6 +47,21 @@ describe('branches', () => {
   test('the plan page path', () => {
     expect(planPath('42')).toBe('/plan/42')
     expect(planPath('ENG-45')).toBe('/plan/ENG-45')
+  })
+})
+
+describe('session worktrees', () => {
+  test('live under .devboard/worktrees/, and the work one is read in the old folder too', () => {
+    expect(sessionWorktree('plan-12')).toBe('.devboard/worktrees/plan-12')
+    expect(sessionWorktree('no-plan-fix-typo')).toBe('.devboard/worktrees/no-plan-fix-typo')
+    expect(workWorktree('ENG-45')).toBe('.devboard/worktrees/work-ENG-45')
+    expect(workWorktrees('7')).toEqual(['.devboard/worktrees/work-7', '.claude/worktrees/work-7'])
+  })
+
+  test('other names are refused, so nothing lands outside the folder', () => {
+    for (const bad of ['../x', 'work-1/../../x', 'work-..', 'review-3', 'work-', 'plan-a b', '/tmp/work-1']) {
+      expect(() => sessionWorktree(bad)).toThrow('not a session worktree name')
+    }
   })
 })
 
