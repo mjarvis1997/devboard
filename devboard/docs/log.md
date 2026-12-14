@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-14
+* **Session rules path**: the plugin's session rules are `rules/AGENTS.md` (were `hooks/session-rules.md`), in [Session hooks](/devboard.md#session-hooks).
 * **Why worktrees stay in the checkout**: the Worktrees section says they sit inside the checkout so they stay within the folder the session started in, and Session hooks lists the plugin's hook that approves entering one, in [Worktrees](/devboard.md#worktrees) and [Session hooks](/devboard.md#session-hooks).
 * **Worktrees move to `.devboard/worktrees/`**: `devboard worktree add|remove <name>` makes a session's worktree there, detached at origin's default branch, or reuses it, and removes it; the board reads a work worktree there and still in `.claude/worktrees/`, doctor checks the new folder is ignored and notes a config still stating the old `serveWorktreePrefix`, whose default is now `.devboard/worktrees/serve-`, and Stop serving still removes a serve worktree under the old prefix, in [Worktrees](/devboard.md#worktrees), [Traces](/devboard.md#traces), [doctor](/devboard.md#doctor), and [Configuration](/devboard.md#configuration).
 

@@ -1,0 +1,26 @@
+{
+  "devboard": {
+    "SessionStart": [
+      { "type": "command", "command": "command -v devboard-hook >/dev/null && devboard-hook SessionStart || true" }
+    ],
+    "Stop": [
+      { "type": "command", "command": "command -v devboard-hook >/dev/null && devboard-hook Stop || true" }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          { "type": "command", "command": "command -v devboard-hook >/dev/null && devboard-hook PreToolUse || true" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "command -v devboard-hook >/dev/null && devboard-hook PostToolUse || true" }
+        ]
+      }
+    ]
+  }
+}

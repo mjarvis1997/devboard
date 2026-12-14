@@ -45,3 +45,36 @@ describe('pluginDir', () => {
     expect(pluginDir()).toBe(new URL('../../plugin', import.meta.url).pathname)
   })
 })
+
+describe('the Antigravity layout', () => {
+  const PLUGIN = new URL('../../plugin/', import.meta.url).pathname
+  const GUARD = /^command -v devboard-hook >\/dev\/null && devboard-hook (\w+) \|\| true$/
+
+  test('a plain manifest named devboard, with no $schema (agy then ignores skills)', async () => {
+    const manifest = await Bun.file(`${PLUGIN}.antigravity-plugin/plugin.json`).json()
+    expect(manifest.name).toBe('devboard')
+    expect(manifest).not.toHaveProperty('$schema')
+  })
+
+  test('hooks.json at the root has the devboard hook, each command guarded and naming its event', async () => {
+    const hook = (await Bun.file(`${PLUGIN}hooks.json`).json()).devboard
+    expect(Object.keys(hook).sort()).toEqual(['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop'])
+    for (const event of ['SessionStart', 'Stop']) {
+      for (const h of hook[event]) expect(h.command.match(GUARD)?.[1]).toBe(event)
+    }
+    for (const event of ['PreToolUse', 'PostToolUse']) {
+      for (const group of hook[event]) {
+        expect(typeof group.matcher).toBe('string')
+        for (const h of group.hooks) expect(h.command.match(GUARD)?.[1]).toBe(event)
+      }
+    }
+    expect(hook.PreToolUse.map((g: { matcher: string }) => g.matcher)).toEqual(['ask_question'])
+  })
+
+  test('rules/AGENTS.md holds the session rules, and the Claude Code hook prints it', async () => {
+    expect(await Bun.file(`${PLUGIN}rules/AGENTS.md`).text()).toContain('## Links in replies')
+    const claude = await Bun.file(`${PLUGIN}hooks/hooks.json`).text()
+    expect(claude).toContain('${CLAUDE_PLUGIN_ROOT}/rules/AGENTS.md')
+    expect(claude).not.toContain('session-rules.md')
+  })
+})
