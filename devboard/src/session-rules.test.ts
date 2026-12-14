@@ -4,7 +4,7 @@ const PLUGIN = new URL('../../plugin/', import.meta.url).pathname
 const hooks = await Bun.file(`${PLUGIN}hooks/hooks.json`).json()
 const COMMAND: string = hooks.hooks.SessionStart.flatMap((e: { hooks: { command: string }[] }) => e.hooks)
   .map((h: { command: string }) => h.command)
-  .find((c: string) => c.includes('session-rules.md'))
+  .find((c: string) => c.includes('rules/AGENTS.md'))
 
 async function run(root: string) {
   const proc = Bun.spawn(['sh', '-c', COMMAND], { env: { ...process.env, CLAUDE_PLUGIN_ROOT: root }, stdout: 'pipe', stderr: 'pipe' })
