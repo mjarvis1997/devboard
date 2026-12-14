@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-14
+* **Purpose**: Claude Code and the Antigravity CLI are devboard's runners, in [purpose](/purpose.md).
+
 ## 2026-12-12
 * **Runners**: the Harness layer and the Open list say Claude Code is devboard's only runner today, behind the runner seam, in [Purpose](/purpose.md).
 
