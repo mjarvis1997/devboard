@@ -36,16 +36,19 @@ const BASE = ['claude', '--permission-mode', 'auto', '--remote-control']
 export class ClaudeRunner implements Runner {
   readonly type = 'claude'
   readonly label = 'Claude Code'
-  readonly supports = { join: { app: 'Claude app' }, question: true }
+  readonly supports = { join: { app: 'Claude app' }, question: true, permission: true }
 
-  session({ name, args, plugin }: { name: string; prompt: string; args: string[]; plugin: string | null }) {
+  session({ name, args, plugin }: { name: string; prompt: string; args: string[]; plugin: string | null; root: string }) {
     // The prompt is typed once the input prompt shows, as a slash command.
     return { cmd: [...BASE, name, ...this.pluginArgs(plugin), ...args], ready: '^❯' }
   }
 
-  interactive({ args, plugin }: { args: string[]; plugin: string | null }) {
+  interactive({ args, plugin }: { args: string[]; plugin: string | null; root: string | null }) {
     return [...BASE, ...this.pluginArgs(plugin), ...args]
   }
+
+  // --plugin-dir loads the plugin where it is.
+  prepare() {}
 
   prompt(skill: string, issue: string) {
     return `/devboard:${skill} ${issue}`
@@ -53,6 +56,10 @@ export class ClaudeRunner implements Runner {
 
   pluginArgs(dir: string | null) {
     return dir ? ['--plugin-dir', dir] : []
+  }
+
+  payload(raw: unknown): HookPayload {
+    return raw && typeof raw === 'object' ? (raw as HookPayload) : {}
   }
 
   nextState(event: string, payload: HookPayload): Pick<Session, 'state' | 'waitingOn'> {

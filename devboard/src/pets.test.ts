@@ -61,7 +61,7 @@ function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     issues: [],
     backlog: [],
     sessions: [],
-    runners: { claude: { join: { app: 'Claude app' }, question: true } },
+    runners: { claude: { join: { app: 'Claude app' }, question: true, permission: true } },
     sessionPrefix: 'af',
     branchPrefix: 'claude/',
     stations: { testdb: { holder: null, waiters: [] }, servers: { holder: null } },

@@ -1,4 +1,5 @@
 // The seam devboard drives an agent harness through, and the implementations by type. See docs/devboard.md#runners.
+import { AntigravityRunner } from './runners/antigravity'
 import { ClaudeRunner } from './runners/claude'
 import type { HookPayload, Session } from './sessions'
 
@@ -8,6 +9,8 @@ export interface RunnerSupports {
   join: { app: string } | null
   // Whether a session can stop to ask the user a question.
   question: boolean
+  // Whether a session shows when it waits on a permission prompt.
+  permission: boolean
 }
 
 // A doctor line, as hosts.ts's DoctorLine; declared here so the web build, which reads sessions.ts, never loads the hosts.
@@ -25,22 +28,26 @@ export interface Runner {
   label: string
   supports: RunnerSupports
   // An unattended board launch: the argv, and the regex of the line that means the harness is ready for the typed
-  // prompt; null means the prompt is already in cmd. plugin is the bundled plugin's folder.
-  session(o: { name: string; prompt: string; args: string[]; plugin: string | null }): { cmd: string[]; ready: string | null }
-  // devboard rc's interactive session.
-  interactive(o: { args: string[]; plugin: string | null }): string[]
+  // prompt; null means the prompt is already in cmd. plugin is the bundled plugin's folder, root the repo's checkout.
+  session(o: { name: string; prompt: string; args: string[]; plugin: string | null; root: string }): { cmd: string[]; ready: string | null }
+  // devboard rc's interactive session; root is null outside a set-up repo.
+  interactive(o: { args: string[]; plugin: string | null; root: string | null }): string[]
+  // Run before session or interactive starts the harness, e.g. to put the plugin where the harness loads it.
+  prepare(o: { plugin: string | null; root: string | null }): void
   // The text that starts a plugin skill on an issue.
   prompt(skill: string, issue: string): string
   // How the bundled plugin is loaded.
   pluginArgs(dir: string | null): string[]
+  // A hook post's body in the common shape the board reads.
+  payload(raw: unknown): HookPayload
   // A hook event's session state.
   nextState(event: string, payload: HookPayload): Pick<Session, 'state' | 'waitingOn'>
-  // The session's Join link, from a hook's payload; null when it has none (yet).
-  joinUrl(payload: HookPayload): string | null
+  // The session's Join link, from a hook's payload and the session's name; null when it has none (yet).
+  joinUrl(payload: HookPayload, session: { name: string }): string | null
   doctor(ctx: RunnerDoctorContext): Promise<RunnerDoctorLine[]>
 }
 
-const builtIn = (): Record<string, Runner> => ({ claude: new ClaudeRunner() })
+const builtIn = (): Record<string, Runner> => ({ claude: new ClaudeRunner(), antigravity: new AntigravityRunner() })
 
 let runners: Record<string, Runner> | null = null
 

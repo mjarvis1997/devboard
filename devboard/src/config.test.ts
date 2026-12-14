@@ -61,6 +61,11 @@ describe('parseConfig', () => {
     })
   })
 
+  test('runnerArgs takes each runner type', () => {
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { claude: ['--effort', 'low'], antigravity: ['--model', 'm'] } }, env)
+    expect(c.runnerArgs).toEqual({ claude: ['--effort', 'low'], antigravity: ['--model', 'm'] })
+  })
+
   test("defaultConfig parses to every key's default", () => {
     const c = parseConfig(defaultConfig('p'), env)
     expect(c).toEqual(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env))

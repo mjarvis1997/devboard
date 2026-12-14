@@ -17,15 +17,15 @@ const BRIDGE = { type: 'system', subtype: 'bridge_status', content: '/remote-con
 
 describe('commands', () => {
   test('a board session: auto mode, Remote Control named after the session, the plugin, then the args; the prompt is typed at ❯', () => {
-    expect(claude.session({ name: 'af-plan-42', prompt: '/devboard:p 42', args: ['--effort', 'low'], plugin: '/pkg/plugin' })).toEqual({
+    expect(claude.session({ name: 'af-plan-42', prompt: '/devboard:p 42', args: ['--effort', 'low'], plugin: '/pkg/plugin', root: '/repo' })).toEqual({
       cmd: ['claude', '--permission-mode', 'auto', '--remote-control', 'af-plan-42', '--plugin-dir', '/pkg/plugin', '--effort', 'low'],
       ready: '^❯',
     })
   })
 
   test('an interactive session, with and without the plugin', () => {
-    expect(claude.interactive({ args: ['--model', 'm'], plugin: '/p' })).toEqual(['claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/p', '--model', 'm'])
-    expect(claude.interactive({ args: [], plugin: null })).toEqual(['claude', '--permission-mode', 'auto', '--remote-control'])
+    expect(claude.interactive({ args: ['--model', 'm'], plugin: '/p', root: '/repo' })).toEqual(['claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/p', '--model', 'm'])
+    expect(claude.interactive({ args: [], plugin: null, root: null })).toEqual(['claude', '--permission-mode', 'auto', '--remote-control'])
   })
 
   test('a skill is a plugin slash command', () => {

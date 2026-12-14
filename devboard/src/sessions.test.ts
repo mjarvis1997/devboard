@@ -137,10 +137,12 @@ describe('Registry', () => {
       interactive: (o) => claude.interactive(o),
       prompt: (skill, issue) => claude.prompt(skill, issue),
       pluginArgs: (dir) => claude.pluginArgs(dir),
+      prepare: () => {},
+      payload: (raw) => claude.payload(raw),
       doctor: async () => [],
       type: 'stub',
       label: 'Stub',
-      supports: { join: null, question: true },
+      supports: { join: null, question: true, permission: false },
       nextState: (event) => (event === 'Stop' ? { state: 'waiting', waitingOn: 'question' } : { state: 'running', waitingOn: null }),
       joinUrl: () => 'https://never',
     }
@@ -164,6 +166,13 @@ describe('Registry', () => {
       r.hook('Stop', '42', 'plan', {}, t0, 'claude')
       expect(r.list()[0]).toMatchObject({ runner: 'claude', state: 'idle' })
     })
+  })
+
+  test('an Antigravity post is read through its runner: the session id from conversationId, a question from ask_question', () => {
+    const r = new Registry()
+    r.starting('refine', '42', t0, 'antigravity')
+    r.hook('PreToolUse', '42', 'refine', { conversationId: 'conv-1', toolCall: { name: 'ask_question' } }, t0, 'antigravity')
+    expect(r.list()[0]).toMatchObject({ runner: 'antigravity', sessionId: 'conv-1', state: 'waiting', waitingOn: 'question' })
   })
 
   test('tracker keys name sessions too', () => {

@@ -118,18 +118,19 @@ export class Registry {
 
   // Returns false for a hook from a session devboard did not launch (no verb or no issue), which is ignored.
   // `runner` is the hook's X-Devboard-Runner; without a known one, the session's stored runner reads the event.
-  hook(event: string, issue: IssueId | null, verb: string, payload: HookPayload, now = new Date(), runner: string | null = null): boolean {
+  hook(event: string, issue: IssueId | null, verb: string, raw: unknown, now = new Date(), runner: string | null = null): boolean {
     if (!verb || issue === null) return false
     const name = sessionName(verb, issue)
     const session = this.sessions.get(name) ?? blank(name, 'running', now)
     const type = runner && hasRunner(runner) ? runner : hasRunner(session.runner) ? session.runner : DEFAULT_RUNNER
     const r = runnerFor(type)
+    const payload = r.payload(raw)
     this.sessions.set(name, {
       ...session,
       ...r.nextState(event, payload),
       runner: type,
       sessionId: payload.session_id ?? session.sessionId,
-      joinUrl: session.joinUrl ?? (r.supports.join ? r.joinUrl(payload) : null),
+      joinUrl: session.joinUrl ?? (r.supports.join ? r.joinUrl(payload, { name }) : null),
       lastEvent: event,
       lastEventAt: now.toISOString(),
     })
