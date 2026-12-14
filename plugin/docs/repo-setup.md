@@ -46,7 +46,7 @@ The app's own ports, its compose project, and its lock dir must be unique per re
 
 ### What setup writes, by config location
 
-Where the config lives also decides what setup writes into the checkout. With a **committed** config, setup writes the workflow files into the repo and commits them: `dev-stack.sh` and `worktree-setup.sh` go under `bin/dev/`, `.claude/worktrees/` goes in `.gitignore`, the OKF bundle and workflow pages go in `docs/` ([section 6](#6-docs-as-an-okf-bundle)), and the commit areas and verify commands go on a docs page and a testing skill that the `workflow` keys point at. It also applies the cleanup of old plugin entries in `.claude/settings.json`.
+Where the config lives also decides what setup writes into the checkout. With a **committed** config, setup writes the workflow files into the repo and commits them: `dev-stack.sh` and `worktree-setup.sh` go under `bin/dev/`, `.devboard/worktrees/` goes in `.gitignore`, the OKF bundle and workflow pages go in `docs/` ([section 6](#6-docs-as-an-okf-bundle)), and the commit areas and verify commands go on a docs page and a testing skill that the `workflow` keys point at. It also applies the cleanup of old plugin entries in `.claude/settings.json`.
 
 With a **per-user** config, setup writes nothing into the checkout and makes no commit, so a shared repo's team never sees a file they didn't ask for. The commit areas and verify commands go inline in `workflow.commitAreas` and `workflow.verify`, there is no docs bundle or workflow page, and the cleanups and old launcher scripts are listed in the report as found but not changed. Setup shows `devboard config` for approval instead of a diff.
 
@@ -111,7 +111,7 @@ A repo admin applies the rulesets and delete-branch-on-merge; `/devboard:setup` 
 * **Bot branches** (optional): [`templates/ruleset-bot-branches.json`](../templates/ruleset-bot-branches.json) blocks creating, updating, or deleting any branch except `claude/**` (the `branchPrefix`: edit its `exclude` pattern first when it is another one) for everyone but repo admins. Import it the same way. Then a write-role bot can push only `<prefix>*`. Use it only when every human who merges is an admin, since it also blocks merges by non-admins.
 * **Delete head branches**: turn on **Automatically delete head branches** in the repo's **Settings → General**, so merged `<prefix>*` branches don't pile up.
 * **Board**: devboard can't configure the board's views or built-in workflows. In the board's UI, give it a Board view grouped by Status; the built-in "Item closed" workflow can stay as it is.
-* **Ignore `.claude/worktrees/`**, where the ticket sessions' worktrees live: in `.gitignore` with a committed config, in `.git/info/exclude` with a per-user one ([What setup writes](#what-setup-writes-by-config-location)).
+* **Ignore `.devboard/worktrees/`**, where the ticket sessions' worktrees live: in `.gitignore` with a committed config, in `.git/info/exclude` with a per-user one ([What setup writes](#what-setup-writes-by-config-location)).
 
 ## 6. Docs as an OKF bundle
 

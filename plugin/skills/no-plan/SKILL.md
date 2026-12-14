@@ -23,7 +23,7 @@ If any of these fail, stop. In one or two lines, say what is unsettled and sugge
 
 Run `devboard branch prefix` on its own and use the printed value, written `<prefix>` below: the config's `branchPrefix`, `claude/` by default (also with no config).
 
-Enter a worktree with the `EnterWorktree` tool, named `no-plan-<slug>`, where `<slug>` is a short kebab-case name for the change. From its root:
+Run `devboard worktree add no-plan-<slug>` on its own, where `<slug>` is a short kebab-case name for the change, then make the printed path the session's working directory for everything after (in Claude Code, `EnterWorktree` with `path` set to it; in a harness without such a tool, `cd` there and run every later command from it). From its root:
 
 ```bash
 git switch -c <prefix><slug>
@@ -49,7 +49,7 @@ It prints `id=<pr> url=<url>`. If it exits 3, the repo's code host can't open PR
 
 Body: one short paragraph on what changed and where, then one line on what was run to verify it. No `Closes` line, since there is no issue.
 
-Then leave the worktree with `ExitWorktree` (`action: "remove"`, `discard_changes: true`) and delete the local branch with `git branch -D <prefix><slug>`, so a later `/devboard:serve` can check it out fresh; it lives on GitHub. Never merge and never push `main`.
+Then leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove no-plan-<slug>`. Delete the local branch with `git branch -D <prefix><slug>`, so a later `/devboard:serve` can check it out fresh; it lives on GitHub. Never merge and never push `main`.
 
 ## 5. Serve and report
 

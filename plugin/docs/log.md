@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-14
+* **Worktrees through devboard**: `/p`, `/devboard:work`, `/devboard:serve`, and `/devboard:no-plan` make their worktrees with `devboard worktree add <name>` under `.devboard/worktrees/`, enter the printed path (in Claude Code, `EnterWorktree` with `path`), and leave by returning to the repo root and running `devboard worktree remove <name>`; setup ignores `.devboard/worktrees/`, in [workflow](/workflow.md#guardrails) and [repo-setup](/repo-setup.md#what-setup-writes-by-config-location).
+
 ## 2026-12-12
 * **Setup without gh**: `/devboard:setup` no longer reconciles a GitHub Projects board (its board step is gone): the user sets up the board's states by hand, and setup asks which state each moment moves to from `devboard issue states`, or skips the mapping and says why. The account, repo access, and repo-settings suggestions come from `devboard doctor`, whose hints the report relays with no admin commands; the empty-repo pointer and repo-setup's Starting fresh section are removed, and rulesets are imported through the repo's Settings, in [repo-setup](/repo-setup.md#2-install-devboard) and [repo-setup › GitHub repo settings](/repo-setup.md#5-github-repo-settings).
 * **runnerArgs**: `/devboard:setup` offers a `runnerArgs.claude` model and effort pin in place of `claudeArgs`, which devboard no longer reads.
