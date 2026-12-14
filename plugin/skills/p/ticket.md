@@ -4,7 +4,7 @@
 
 Produces a plan for a GitHub issue as a local file the board shows. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the issue and the board. It never implements anything, and it pushes nothing: no branch, no commit, no PR, no issue comment. Implementation is `/devboard:work <issue>`, which the user starts by clicking **Work** on the card; that click is the approval.
 
-The full lifecycle and guardrails are in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
+The full lifecycle and guardrails are in [workflow.md](../../docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
 
 ## 1. Preconditions and worktree
 
@@ -13,7 +13,7 @@ command -v devboard
 devboard auth
 ```
 
-Stop and report if `devboard` is not on `PATH`, or if `devboard auth` exits 1 (report the fix it prints) (point at [repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#2-install-devboard)). A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works, and neither merges or pushes `main`.
+Stop and report if `devboard` is not on `PATH`, or if `devboard auth` exits 1 (report the fix it prints) (point at [repo-setup.md](../../docs/repo-setup.md#2-install-devboard)). A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works, and neither merges or pushes `main`.
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. If `<plan>` already exists, this is a **re-plan** (section 5).
 
@@ -64,7 +64,7 @@ devboard track plan-ready <issue>
 
 ## 5. Re-plan
 
-When `<plan>` already exists, the user wants it changed. Nothing is read from GitHub for this: show the plan's title and its Steps checklist in a few lines, then ask what to change, in the session (the user answers in the terminal or the Claude app). Revise the file in place to match, keeping the format, then fire `plan-ready` as above. If the answer is that nothing should change, fire `plan-ready` and stop.
+When `<plan>` already exists, the user wants it changed. Nothing is read from GitHub for this: show the plan's title and its Steps checklist in a few lines, then ask what to change, in the session (the user answers in the terminal or the harness's app). Revise the file in place to match, keeping the format, then fire `plan-ready` as above. If the answer is that nothing should change, fire `plan-ready` and stop.
 
 ## 6. Report and stop
 
@@ -72,6 +72,6 @@ Tell the user in one paragraph what the plan does, how many steps it has, and wh
 
 Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove plan-<issue>`. It holds no changes.
 
-End the report by handing off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `tailnet=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
+End the report by handing off to devboard as [workflow.md](../../docs/workflow.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `tailnet=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
 
 Then stop. Do not start implementing, do not merge, do not touch `main`.

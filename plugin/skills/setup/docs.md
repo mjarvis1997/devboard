@@ -1,6 +1,6 @@
 # Setup: the docs bundle
 
-Step 5.7 of [SKILL.md](./SKILL.md), run only with a committed config: with a per-user one, setup writes no docs into the repo. The repo's `docs/` becomes, or stays, an [OKF](${CLAUDE_PLUGIN_ROOT}/docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `${CLAUDE_PLUGIN_ROOT}/templates/okf/` and `templates/docs/`.
+Step 5.7 of [SKILL.md](./SKILL.md), run only with a committed config: with a per-user one, setup writes no docs into the repo. The repo's `docs/` becomes, or stays, an [OKF](../../docs/okf.md) bundle with a check, plus the workflow pages the other steps link. Templates are in `../../templates/okf/` and `templates/docs/`.
 
 ## Already a bundle
 
@@ -19,7 +19,7 @@ With no `docs/` at all, create a bundle: `index.md` and `log.md` from the templa
 
 The diff can be large, so keep it mechanical and show a summary (pages moved, pages given frontmatter) with the diff in SKILL.md step 6.
 
-1. **Layout**: keep the existing folders unless one clearly fits a suggested folder in okf.md. Moving a page means fixing every link to it, in the docs, the README, `CLAUDE.md`, skills, and code comments (`grep -rn '<old path>'`).
+1. **Layout**: keep the existing folders unless one clearly fits a suggested folder in okf.md. Moving a page means fixing every link to it, in the docs, the README, the repo's agent instructions file (`CLAUDE.md`, `AGENTS.md`, …), skills, and code comments (`grep -rn '<old path>'`).
 2. **Frontmatter** on every page that isn't `index.md` or `log.md`:
    * `type`, from what the page is (a feature page is `Feature`, a runbook `Playbook`, a how-to `Guide`, an API or schema page `Reference`), reusing the same few types throughout;
    * `title`, the page's `#` heading;

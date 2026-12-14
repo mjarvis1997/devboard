@@ -9,7 +9,7 @@ description: Turn a short request into a small, well-scoped issue. Grounds the a
 
 Turns a one-line request into a GitHub issue that captures exactly what was asked — no more. It is the stage before `/p <issue>`: a tight ticket keeps the plan tight, so the job here is to scope well, not to design the feature.
 
-Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)). In a session started with `_rc`, devboard acts as the profile's account and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
+Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)). In a session started with `_rc`, devboard acts as the profile's account and the issue is authored as that account. Filing an issue needs nothing else — no worktree, no branch, no checkout changes.
 
 ## The rule that matters
 
@@ -43,9 +43,9 @@ Be honest about which bucket each item is in. "A volume slider" does not imply p
 
 ## 4. Ask before committing scope
 
-If there are candidates worth raising, or the ask itself is ambiguous, ask before writing the issue using the `AskUserQuestion` tool. The candidates are discrete opt-ins, which the tool's multi-select fits well: one question, `multiSelect: true`, one option per candidate, each option's description saying what it adds and the rough cost. Anything the user does not select stays out — that is the default, so make the label and description honest about the trade-off (e.g. an option "Touch/mobile support" described as "we've not needed mobile so far"). Use a second question only for a genuine ambiguity in the ask itself.
+If there are candidates worth raising, or the ask itself is ambiguous, ask the user before writing the issue (in Claude Code, `AskUserQuestion`). The candidates are discrete opt-ins, so ask them as one multi-select question (`multiSelect: true` in Claude Code), one option per candidate, each option's description saying what it adds and the rough cost. Anything the user does not select stays out — that is the default, so make the label and description honest about the trade-off (e.g. an option "Touch/mobile support" described as "we've not needed mobile so far"). Use a second question only for a genuine ambiguity in the ask itself. In a harness with no question tool, ask in one message: the candidates as a numbered list the user picks any of, none picked meaning none, and wait for the answer.
 
-Keep it to the candidates that matter; do not manufacture options to fill the menu. Only skip the tool when the request is already unambiguous and self-contained and there are no meaningful candidates — then file it directly and note in your report that you kept it to the literal ask.
+Keep it to the candidates that matter; do not manufacture options to fill the menu. Only skip the question when the request is already unambiguous and self-contained and there are no meaningful candidates — then file it directly and note in your report that you kept it to the literal ask.
 
 Whatever the user confirms is in; everything else stays out. Do not smuggle a rejected candidate back in as a "Note".
 
@@ -78,6 +78,6 @@ devboard track filed <n>
 
 Pick one label that fits from the repo's set (`devboard issue labels`): usually `feature`, `bug`, `tech debt`, `visual`, or `documentation`. Use the title to name the change plainly (`Add a volume slider to the audio player`), not to describe the problem. `<n>` is the `id=` that `devboard issue create` prints, and the issue URL its `url=`. If it exits 3, the tracker can't file issues: give the user the title, label, and body to file by hand, and stop as usual; `devboard track` runs what the repo's `tracker` maps to `filed`, and if it prints a failure or `devboard` is not on `PATH`, say so in one line and carry on.
 
-Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Plan**, once the issue is assigned (assigning puts it on the board).
+Then report to the user in one or two lines: the issue URL, the one-sentence scope you filed, and — if you dropped candidates — a note that they were left out and can be added later. Then hand off to devboard as [workflow.md](../../docs/workflow.md#handing-off) describes: link the new issue's card and name **Refine** (when product decisions are still open) or **Plan**, once the issue is assigned (assigning puts it on the board).
 
 Then stop. Do not plan or implement the issue; later stages start from devboard.

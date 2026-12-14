@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-14
+* **Harness-neutral skills**: the skills describe the action they need and name a Claude Code tool (`AskUserQuestion`, `EnterWorktree`, `ExitWorktree`, the artifacts connector) only as the example, with what to do in a harness without it; they say "the repo's agent instructions file (`CLAUDE.md`, `AGENTS.md`, …)" for `CLAUDE.md`, and link the plugin's docs and templates relatively in place of `${CLAUDE_PLUGIN_ROOT}`. The read-approval hook resolves a path with `..` before its check, so those links don't prompt, in [repo-setup](/repo-setup.md#1-the-plugin-comes-with-devboard).
 * **Worktrees through devboard**: `/p`, `/devboard:work`, `/devboard:serve`, and `/devboard:no-plan` make their worktrees with `devboard worktree add <name>` under `.devboard/worktrees/`, enter the printed path (in Claude Code, `EnterWorktree` with `path`), and leave by returning to the repo root and running `devboard worktree remove <name>`; setup ignores `.devboard/worktrees/`, in [workflow](/workflow.md#guardrails) and [repo-setup](/repo-setup.md#what-setup-writes-by-config-location).
 
 ## 2026-12-12

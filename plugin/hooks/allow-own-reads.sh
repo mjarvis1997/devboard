@@ -17,8 +17,18 @@ field() {
 
 path=$(field file_path)
 case "$path" in
-  *\\* | */../* | */..) exit 0 ;;
-  "$root"/?*) ;;
+  *\\*) exit 0 ;;
+  /*) ;;
+  *) exit 0 ;;
+esac
+
+# Resolved through the filesystem, so a skill's relative link (skills/p/../../docs/x.md) is approved too; never a symlinked file.
+[ -f "$path" ] && [ ! -L "$path" ] || exit 0
+dir=${path%/*}
+real_dir=$(cd -P "${dir:-/}" 2>/dev/null && pwd -P) || exit 0
+real_root=$(cd -P "$root" 2>/dev/null && pwd -P) || exit 0
+case "$real_dir" in
+  "$real_root" | "$real_root"/*) ;;
   *) exit 0 ;;
 esac
 
