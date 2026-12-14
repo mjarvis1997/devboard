@@ -63,9 +63,17 @@ const failing = async (d: DoctorDeps) => (await doctor(c, d)).filter((r) => r.st
 
 describe('doctor', () => {
   test('the worktrees ignore fix names the file that matches the config', async () => {
-    const fix = async (committed: boolean) => (await doctor(c, deps({ committed, ignored: false }))).find((r) => r.name === '.claude/worktrees/ ignored')?.fix
-    expect(await fix(true)).toBe('add .claude/worktrees/ to .gitignore')
-    expect(await fix(false)).toBe('add .claude/worktrees/ to .git/info/exclude')
+    const fix = async (committed: boolean) => (await doctor(c, deps({ committed, ignored: false }))).find((r) => r.name === '.devboard/worktrees/ ignored')?.fix
+    expect(await fix(true)).toBe('add .devboard/worktrees/ to .gitignore')
+    expect(await fix(false)).toBe('add .devboard/worktrees/ to .git/info/exclude')
+  })
+
+  test('a config still stating the old serve worktree prefix gets an info line', async () => {
+    const withPrefix = (serveWorktreePrefix?: string) => parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/l', up: 'bin/dev/dev-stack.sh up', down: 'bin/dev/dev-stack.sh down', ...(serveWorktreePrefix ? { serveWorktreePrefix } : {}) } } })
+    const line = async (prefix?: string) => (await doctor(withPrefix(prefix), deps())).find((r) => r.name === 'serve worktree prefix')
+    expect(await line('.claude/worktrees/serve-')).toMatchObject({ status: 'info', hint: 'devboard config set stations.servers.serveWorktreePrefix .devboard/worktrees/serve-' })
+    expect(await line()).toBeUndefined()
+    expect(await line('wt/serve-')).toBeUndefined()
   })
 
   test('a missing OKF bundle is an optional info line, for either config location', async () => {

@@ -81,7 +81,7 @@ describe('parseConfig', () => {
       env,
     )
     expect(c.stations.testDb).toEqual({ lockDir: '/var/tmp/my-app-dev-stack' })
-    expect(c.stations.servers).toEqual({ lockDir: '/var/tmp/my-app-dev-stack', up: 'up.sh', down: 'down.sh', appPort: 3000, serveWorktreePrefix: '.claude/worktrees/serve-' })
+    expect(c.stations.servers).toEqual({ lockDir: '/var/tmp/my-app-dev-stack', up: 'up.sh', down: 'down.sh', appPort: 3000, serveWorktreePrefix: '.devboard/worktrees/serve-' })
     expect(Object.isFrozen(c)).toBe(true)
   })
 

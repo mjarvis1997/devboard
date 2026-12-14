@@ -63,6 +63,7 @@ function stub(
     me: async () => 'dev',
     readFile: (path) => disk[path] ?? '',
     configFile: () => '/r/devboard.json',
+    git: async () => { throw new Error('not in this test') },
     files: () => ({
       committed: '/r/devboard.json',
       user: '/h/.devboard/repos/o/r/devboard.json',

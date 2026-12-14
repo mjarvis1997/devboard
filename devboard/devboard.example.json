@@ -12,7 +12,7 @@
       "up": "bin/dev/dev-stack.sh up --app",
       "down": "bin/dev/dev-stack.sh down",
       "appPort": 3000,
-      "serveWorktreePrefix": ".claude/worktrees/serve-"
+      "serveWorktreePrefix": ".devboard/worktrees/serve-"
     }
   },
   "tracker": {

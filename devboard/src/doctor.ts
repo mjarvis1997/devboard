@@ -1,12 +1,13 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
-import { configKeys, dashboardPort, type Config } from './config'
+import { configKeys, dashboardPort, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
 import { runnerFor } from './runners'
+import { WORKTREES_DIR } from './traces'
 
 
 // Only required checks can fail; optional ones are ok or info, with a hint on how to add the thing.
@@ -179,10 +180,17 @@ function okf(d: DoctorDeps): Line {
 }
 
 async function ignored(d: DoctorDeps): Promise<Line> {
-  const r = await d.run(['git', 'check-ignore', '-q', '.claude/worktrees/x'])
+  const r = await d.run(['git', 'check-ignore', '-q', `${WORKTREES_DIR}/x`])
   // A per-user config keeps devboard's traces out of the checkout, so the ignore goes in the local exclude file.
   const file = d.configFile.committed ? '.gitignore' : '.git/info/exclude'
-  return r.code === 0 ? ok('.claude/worktrees/ ignored') : fail('.claude/worktrees/ ignored', 'session worktrees would show as untracked', `add .claude/worktrees/ to ${file}`)
+  const name = `${WORKTREES_DIR}/ ignored`
+  return r.code === 0 ? ok(name) : fail(name, 'session worktrees would show as untracked', `add ${WORKTREES_DIR}/ to ${file}`)
+}
+
+// A config that still states the old default keeps serve worktrees in the old folder.
+function servePrefix(c: Config): Line[] {
+  if (c.stations.servers?.serveWorktreePrefix !== LEGACY_SERVE_PREFIX) return []
+  return [info('serve worktree prefix', `${LEGACY_SERVE_PREFIX} is the old default`, `devboard config set stations.servers.serveWorktreePrefix ${DEFAULT_SERVE_PREFIX}`)]
 }
 
 function serverScript(c: Config, d: DoctorDeps): Line[] {
@@ -240,7 +248,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
     ...worktreeSetupScript(c, d),
     ...gh.required,
   ]
-  const optional: Line[] = [...serverScript(c, d), testDb(c), okf(d), ...gh.optional]
+  const optional: Line[] = [...serverScript(c, d), ...servePrefix(c), testDb(c), okf(d), ...gh.optional]
   return [...required.map((r): Result => ({ ...r, group: 'required' })), ...optional.map((r): Result => ({ ...r, group: 'optional' }))]
 }
 

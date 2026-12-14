@@ -20,6 +20,7 @@ import { tailnetHost } from './tailnet'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
+import { addWorktree, removeWorktree, type Git } from './worktrees'
 import { version as VERSION } from '../package.json'
 
 const PKG = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
@@ -65,6 +66,8 @@ export const USAGE = `usage: devboard <command>
   approach-marker               print the line a plan's Decisions carries when the pick is given at work time
   plan dir                      create this repo's per-user plan folder and print it
   plan path <issue>             print the issue's plan file in that folder
+  worktree add <name> [<ref>]   fetch, add .devboard/worktrees/<name> detached at <ref> (origin's default branch), or reuse it; print its path
+  worktree remove <name>        remove that worktree, even dirty, and prune
   install-local [<ref>]         in a clone of the devboard repo, install devboard globally from origin/main or <ref>
   plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
   version                       print the installed devboard version (also --version, -v)`
@@ -94,6 +97,8 @@ export interface Deps {
   configFile: () => string
   // The repo's two config locations and file access, for init and config set; never reads the config itself.
   files: () => ConfigFiles
+  // git in the current directory, for the worktree commands.
+  git: Git
 }
 
 export interface ConfigFiles {
@@ -142,6 +147,7 @@ const realDeps: Deps = {
   me: () => githubUsername(),
   readFile: (path) => readFileSync(path, 'utf8'),
   configFile,
+  git: (args) => run(['git', ...args], process.cwd()),
   files: () => {
     const root = findRepoRoot()
     return {
@@ -707,6 +713,16 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       }
       if (rest[0] === 'path' && rest.length === 2) {
         deps.out(planFile(deps.plansDir(), issueArg(rest[1])))
+        return 0
+      }
+      break
+    case 'worktree':
+      if (rest[0] === 'add' && (rest.length === 2 || rest.length === 3)) {
+        deps.out(await addWorktree(deps.git, rest[1], rest[2]))
+        return 0
+      }
+      if (rest[0] === 'remove' && rest.length === 2) {
+        deps.out(await removeWorktree(deps.git, rest[1]))
         return 0
       }
       break

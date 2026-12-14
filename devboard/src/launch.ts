@@ -1,7 +1,7 @@
 // Launch/stop: the pre-checks (pure, tested) and the side effects around
 // bin/devboard-launch.sh. The claim rules are in docs/devboard.md.
 import { join } from 'node:path'
-import { config, dashboardPort, repoRoot } from './config'
+import { config, dashboardPort, LEGACY_SERVE_PREFIX, repoRoot } from './config'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { HostError, issueTracker } from './hosts'
@@ -124,8 +124,8 @@ export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profi
 // The served checkout, if it is a /serve worktree devboard may remove; never anything else.
 export function serveWorktree(root: string | null): string | null {
   const prefix = config().stations.servers?.serveWorktreePrefix
-  if (!prefix) return null
-  return root?.startsWith(join(repoRoot(), prefix)) && !root.includes('..') ? root : null
+  if (!prefix || !root || root.includes('..')) return null
+  return [prefix, LEGACY_SERVE_PREFIX].some((p) => root.startsWith(join(repoRoot(), p))) ? root : null
 }
 
 // Stop serving: end every <prefix>-serve-* session, take the dev servers down, and remove the
@@ -139,6 +139,6 @@ export async function stopServing(root: string | null) {
   }
   await runOk(['sh', '-c', servers.down])
   const worktree = serveWorktree(root)
-  // Twice --force: Claude Code locks the worktrees it creates.
+  // Twice --force: a worktree may be locked (Claude Code's EnterWorktree locks the ones it creates).
   if (worktree) await runOk(['git', 'worktree', 'remove', '--force', '--force', worktree])
 }

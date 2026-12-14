@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-14
+* **Worktrees move to `.devboard/worktrees/`**: `devboard worktree add|remove <name>` makes a session's worktree there, detached at origin's default branch, or reuses it, and removes it; the board reads a work worktree there and still in `.claude/worktrees/`, doctor checks the new folder is ignored and notes a config still stating the old `serveWorktreePrefix`, whose default is now `.devboard/worktrees/serve-`, and Stop serving still removes a serve worktree under the old prefix, in [Worktrees](/devboard.md#worktrees), [Traces](/devboard.md#traces), [doctor](/devboard.md#doctor), and [Configuration](/devboard.md#configuration).
+
 ## 2026-12-12
 * **Doctor checks move targets**: the tracker's doctor lines are the board (found, writable) and each `move` target in `tracker` present, failing with the moment that names a missing one; the Status-options and repo-linked lines and `devboard board-options` are gone, the standard mapping is now an example that `/devboard:setup` builds from the board's own states, and the board needs no option names, in [doctor](/devboard.md#doctor), [Tracker](/devboard.md#tracker), and [Project board](/devboard.md#project-board).
 * **Tracker states**: `devboard issue states` prints the board's single-select fields and their options as JSON through the tracker's new optional `states` read, exiting 3 when the tracker can't list them, in [Issue and PR commands](/devboard.md#issue-and-pr-commands).

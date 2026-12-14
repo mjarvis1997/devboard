@@ -37,9 +37,31 @@ export function parseWorkBranch(ref: string, prefix: string): { issue: IssueId; 
   return m ? { issue: m[1], slug: m[2] } : null
 }
 
+// Session worktrees live here under the checkout, made by `devboard worktree add`; see docs/devboard.md#worktrees.
+export const WORKTREES_DIR = '.devboard/worktrees'
+// Where Claude Code's EnterWorktree put them before; still read so sessions started before the move stay on the board.
+export const LEGACY_WORKTREES_DIR = '.claude/worktrees'
+
+const SESSION_WORKTREE = /^(?:work|plan|serve|no-plan)-[A-Za-z0-9._-]+$/
+
+export function isSessionWorktree(name: string): boolean {
+  return SESSION_WORKTREE.test(name) && !name.includes('..')
+}
+
+// A session's worktree, relative to the checkout; refuses any other name, so nothing is written outside the folder.
+export function sessionWorktree(name: string): string {
+  if (!isSessionWorktree(name)) throw new Error(`not a session worktree name: ${name} (work-, plan-, serve- or no-plan- and letters, digits, ., _, -)`)
+  return `${WORKTREES_DIR}/${name}`
+}
+
 // The worktree a work session enters, under the checkout; its presence says work has started on this machine.
 export function workWorktree(issue: IssueId): string {
-  return `.claude/worktrees/work-${issue}`
+  return sessionWorktree(`work-${issue}`)
+}
+
+// The work worktree in the new folder and the old one: either says work has started.
+export function workWorktrees(issue: IssueId): string[] {
+  return [workWorktree(issue), `${LEGACY_WORKTREES_DIR}/work-${issue}`]
 }
 
 // The board's page for an issue's local plan.

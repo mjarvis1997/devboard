@@ -12,7 +12,7 @@ import { plansDir, readPlan } from './plans'
 import { runnerSupports } from './runners'
 import { Registry, type Session } from './sessions'
 import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type PipelineIssue } from './stage'
-import { workWorktree } from './traces'
+import { workWorktrees } from './traces'
 import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './types'
 
 // Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
@@ -58,7 +58,7 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
       planUpdatedAt: plan?.updatedAt ?? null,
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === String(i.number)),
-      workTree: existsSync(join(repoRoot(), workWorktree(String(i.number)))),
+      workTree: workWorktrees(String(i.number)).some((w) => existsSync(join(repoRoot(), w))),
     }, config().branchPrefix)
   })
   return keepRecentDone(issues, RECENT_DONE)

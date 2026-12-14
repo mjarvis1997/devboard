@@ -7,6 +7,7 @@ import { githubRepo } from './github/access'
 import { devboardHome } from './home'
 import { KINDS, RUNNER_TYPES, type CodeConfig, type IssuesConfig } from './kinds'
 import { MOMENTS, parseTracker, type Moments } from './tracker'
+import { LEGACY_WORKTREES_DIR, WORKTREES_DIR } from './traces'
 
 export interface TestDbStation {
   lockDir: string
@@ -52,6 +53,9 @@ export interface Config {
 export const CONFIG_FILE = 'devboard.json'
 export const DEFAULT_PORT = 4300
 export const DEFAULT_BRANCH_PREFIX = 'claude/'
+export const DEFAULT_SERVE_PREFIX = `${WORKTREES_DIR}/serve-`
+// The default before 0.33; Stop serving still removes a serve worktree under it.
+export const LEGACY_SERVE_PREFIX = `${LEGACY_WORKTREES_DIR}/serve-`
 export const DEFAULT_COMMIT_FORMAT = '`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.'
 
 const WORKFLOW_KEYS = ['worktreeSetup', 'verify', 'commitAreas', 'commitFormat', 'tryIt', 'docs', 'scale', 'serveNotes'] as const
@@ -192,7 +196,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
       up: str(s, 'up', at, label, null),
       down: str(s, 'down', at, label)!,
       appPort,
-      serveWorktreePrefix: str(s, 'serveWorktreePrefix', at, label, '.claude/worktrees/serve-')!,
+      serveWorktreePrefix: str(s, 'serveWorktreePrefix', at, label, DEFAULT_SERVE_PREFIX)!,
     }
   }
 
