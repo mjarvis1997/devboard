@@ -50,13 +50,20 @@ describe('parseProfiles', () => {
     expect(runnerForStage(null, 'plan')).toEqual({ name: 'claude', type: 'claude', args: [] })
   })
 
+  test('an antigravity runner as the default and for a stage', () => {
+    const p = parseProfiles({ profiles: { a: { runners: { claude: { type: 'claude' }, agy: { type: 'antigravity', args: ['--mode', 'accept-edits'] } }, defaultRunner: 'agy', stages: { refine: 'agy', work: 'claude' } } } }, FILE).profiles.a
+    expect(defaultRunnerOf(p)).toEqual({ name: 'agy', type: 'antigravity', args: ['--mode', 'accept-edits'] })
+    expect(runnerForStage(p, 'refine').type).toBe('antigravity')
+    expect(runnerForStage(p, 'work').type).toBe('claude')
+  })
+
   test('the only runner is the default without defaultRunner', () => {
     expect(parseProfiles({ profiles: { a: { runners: { mine: { type: 'claude' } } } } }, FILE).profiles.a.defaultRunner).toBe('mine')
   })
 
   test('rejects an unknown runner type, a missing or unknown default, and an unknown stage or runner in stages', () => {
     const two = { x: { type: 'claude' }, y: { type: 'claude' } }
-    expect(() => parseProfiles({ profiles: { a: { runners: { x: { type: 'codex' } } } } }, FILE)).toThrow('profiles.a.runners.x.type must be one of claude')
+    expect(() => parseProfiles({ profiles: { a: { runners: { x: { type: 'codex' } } } } }, FILE)).toThrow('profiles.a.runners.x.type must be one of claude, antigravity')
     expect(() => parseProfiles({ profiles: { a: { runners: { x: { type: 'claude', model: 'm' } } } } }, FILE)).toThrow('unknown key profiles.a.runners.x.model')
     expect(() => parseProfiles({ profiles: { a: { runners: {} } } }, FILE)).toThrow('at least one runner')
     expect(() => parseProfiles({ profiles: { a: { runners: two } } }, FILE)).toThrow('defaultRunner is needed')

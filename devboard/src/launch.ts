@@ -90,6 +90,7 @@ export async function assign(issue: IssueId, login: string) {
 }
 
 export async function launch(verb: Verb, issue: IssueId) {
+  runnerFor(runnerForStage(activeProfile(), verb).type).prepare({ plugin: pluginDir(), root: repoRoot() })
   const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], undefined, launcherEnv({ verb, issue }))
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
@@ -117,7 +118,7 @@ export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profi
   const runner = runnerFor(chosen.type)
   const prompt = runner.prompt(SKILLS[launch.verb], launch.issue)
   const args = [...(c.runnerArgs[chosen.type] ?? []), ...chosen.args]
-  const { cmd, ready } = runner.session({ name: sessionName(launch.verb, launch.issue), prompt, args, plugin })
+  const { cmd, ready } = runner.session({ name: sessionName(launch.verb, launch.issue), prompt, args, plugin, root: repoRoot() })
   return { ...env, DEVBOARD_CMD: JSON.stringify(cmd), DEVBOARD_PROMPT: prompt, DEVBOARD_READY: ready ?? '', DEVBOARD_RUNNER: runner.type }
 }
 
