@@ -510,7 +510,7 @@ export function Pets() {
           {waiting.length === 0 ? (
             <p className="mt-1 text-zinc-400">Nothing is waiting on you.</p>
           ) : (
-            <div className="max-h-72 overflow-y-auto">{board && <WaitingGroups board={board} rows={waiting} />}</div>
+            <div className="max-h-72 overflow-y-auto">{board && <WaitingGroups board={board} rows={waiting} columns={1} />}</div>
           )}
         </div>
       )}

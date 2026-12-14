@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { BoardRef } from '../../src/types'
 import { boardUrl } from './servedApp'
 
-const NAME = 'text-lg font-semibold text-zinc-200'
+const NAME = 'inline-flex items-center gap-1 rounded-full bg-zinc-800/70 px-3 py-1 text-sm font-medium text-zinc-200'
 
 export function Switcher({ repo, boards }: { repo: string; boards: BoardRef[] }) {
   const [open, setOpen] = useState(false)
@@ -32,7 +32,7 @@ export function Switcher({ repo, boards }: { repo: string; boards: BoardRef[] })
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`${NAME} inline-flex items-center gap-1 rounded px-1 hover:bg-zinc-800 hover:text-sky-300`}
+        className={`${NAME} hover:bg-zinc-700 hover:text-sky-300`}
       >
         {repo}
         <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

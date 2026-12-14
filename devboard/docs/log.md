@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-14
+* **Board restyle**: the header is sticky, Stations and Sessions are one Stations & sessions panel beside Waiting on you (2/3 and 1/3 on a laptop), each lane has its own colour carried onto its cards, and an empty lane says "Nothing here", in [The page](/devboard.md#the-page).
+
 ## 2026-12-12
 * **Doctor checks move targets**: the tracker's doctor lines are the board (found, writable) and each `move` target in `tracker` present, failing with the moment that names a missing one; the Status-options and repo-linked lines and `devboard board-options` are gone, the standard mapping is now an example that `/devboard:setup` builds from the board's own states, and the board needs no option names, in [doctor](/devboard.md#doctor), [Tracker](/devboard.md#tracker), and [Project board](/devboard.md#project-board).
 * **Tracker states**: `devboard issue states` prints the board's single-select fields and their options as JSON through the tracker's new optional `states` read, exiting 3 when the tracker can't list them, in [Issue and PR commands](/devboard.md#issue-and-pr-commands).

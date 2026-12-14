@@ -75,3 +75,6 @@ export const CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tex
 export const BUTTON = 'inline-block rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-50'
 export const BUTTON_NEUTRAL = 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
 export const BUTTON_PRIMARY = 'bg-sky-400 text-sky-950 hover:bg-sky-300'
+
+// The header's round icon buttons (Cat room, Activity).
+export const ICON_BUTTON = 'inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-zinc-800 text-zinc-400'

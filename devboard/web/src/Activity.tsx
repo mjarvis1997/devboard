@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ACTIVITY_DAYS, activityLevel, activityWeeks, localDate, prKind, type ActivityDay, type PrKind } from '../../src/activity'
 import type { Snapshot } from '../../src/types'
+import { ICON_BUTTON } from './ui'
 
 const LEVELS = ['bg-zinc-800', 'bg-emerald-900', 'bg-emerald-700', 'bg-emerald-500', 'bg-emerald-300']
 const KIND_TONES: Record<PrKind, string> = {
@@ -128,9 +129,9 @@ export function ActivityButton({ activity, branchPrefix }: { activity: Snapshot[
         aria-label="PR activity"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-emerald-400"
+        className={`${ICON_BUTTON} hover:bg-zinc-700 hover:text-emerald-400`}
       >
-        <svg viewBox="0 0 16 16" className="h-6 w-6" fill="currentColor" aria-hidden>
+        <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden>
           <rect x="1" y="1" width="6" height="6" rx="1" opacity="0.4" />
           <rect x="9" y="1" width="6" height="6" rx="1" />
           <rect x="1" y="9" width="6" height="6" rx="1" />
