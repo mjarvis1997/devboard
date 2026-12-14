@@ -7,7 +7,7 @@ description: Implement a plan from the per-user plan folder (`devboard plan dir`
 
 `/devboard:work <plan file>` or `/devboard:work <issue-number>`
 
-Implements a plan written in the [`plan`](../p/SKILL.md) skill format: one markdown file in the per-user plan folder. Read the whole plan before touching code, and apply the `plan` skill's tracking rules throughout. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
+Implements a plan written in the [`plan`](../p/SKILL.md) skill format: one markdown file in the per-user plan folder. Read the whole plan before touching code, and apply the `plan` skill's tracking rules throughout. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
 
 ## Which mode
 
@@ -22,8 +22,8 @@ Take the steps in order, starting from the first one without ✅ in the plan's S
 
 1. Re-read the step's section. Do the tasks it lists, and nothing that is not in the plan. If a step turns out to be wrong or impossible as written, do not improvise a different design: finish what can be finished, note the problem in the step's **Notes**, and ask the user if a decision is needed. A plan change that alters scope needs the user, not a silent rewrite.
 2. Verify per the repo's **Verify**: run the narrowest check that covers the change, and only when the change can affect it. A step is not done until the checks **Verify** requires for what it touched pass.
-3. Update any doc the change affects. The plan was written against the docs, so a doc that now disagrees with the code is a bug in the step. When the repo's docs are an OKF bundle (`docs/index.md` declares `okf_version`; [okf.md](${CLAUDE_PLUGIN_ROOT}/docs/okf.md)), keep each touched page's frontmatter valid, list a new page in its folder's `index.md`, and add a bullet under today's `## YYYY-MM-DD` at the top of `docs/log.md`. If the README has a generated docs tree, run `bun test/okf.ts tree`.
-4. Tick the step ✅ in the plan's Steps checklist (`- [✅] [3. ...](#step-3)`) with the Edit tool, not `sed -i` (see [Limits](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#limits)).
+3. Update any doc the change affects. The plan was written against the docs, so a doc that now disagrees with the code is a bug in the step. When the repo's docs are an OKF bundle (`docs/index.md` declares `okf_version`; [okf.md](../../docs/okf.md)), keep each touched page's frontmatter valid, list a new page in its folder's `index.md`, and add a bullet under today's `## YYYY-MM-DD` at the top of `docs/log.md`. If the README has a generated docs tree, run `bun test/okf.ts tree`.
+4. Tick the step ✅ in the plan's Steps checklist (`- [✅] [3. ...](#step-3)`) with the Edit tool, not `sed -i` (see [Limits](../../docs/workflow.md#limits)).
 5. Tell the user one line: `step <n>/<total> done: <title>`. Keep terminal output short; the user may be following from a phone over Remote Control.
 
 Do not start the dev servers as part of working a plan; serving a branch is `/devboard:serve`. The exception is a stack already serving this branch: after pushing, refresh it as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes and link the page being tried.

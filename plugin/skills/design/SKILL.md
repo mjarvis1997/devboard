@@ -7,7 +7,7 @@ description: Draw two to four distinct directions for a UI element on a design c
 
 `/devboard:design <element and goal>`
 
-The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, or GitHub write, and no code edit. That makes it the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it. Where it sits in the flow is in [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#design-step); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](${CLAUDE_PLUGIN_ROOT}/docs/repo-setup.md#3-the-workflow-settings)).
+The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, or GitHub write, and no code edit. That makes it the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it. Where it sits in the flow is in [workflow.md](../../docs/workflow.md#design-step); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
 
 ## When a caller runs it
 
@@ -20,7 +20,7 @@ Do not run it when the feedback names the fix ("make the button blue", "use the 
 
 ## 1. Can this session publish?
 
-Before anything else, check that the session has artifact publishing tools (the claude.ai artifacts connector) and that the connector's `guide`, called with intent `design`, offers a design canvas. If not, or if publishing fails later, reply with exactly one line, `A design canvas cannot be published in this session.`, and stop. A calling skill then carries on as it would without this step. Do not substitute local HTML, ASCII, or alternatives described in prose.
+Before anything else, check that the session has a tool that publishes a design canvas (in Claude Code, the claude.ai artifacts connector, whose `guide` called with intent `design` offers one). If not, or if publishing fails later, reply with exactly one line, `A design canvas cannot be published in this session.`, and stop. A calling skill then carries on as it would without this step. Do not substitute local HTML, ASCII, or alternatives described in prose.
 
 ## 2. Ground it
 
@@ -40,7 +40,7 @@ A frame of the current design is welcome when it helps the comparison; it is not
 
 ## 4. Ask
 
-Ask once with `AskUserQuestion`. The question text carries the canvas URL as a bare link, since earlier text may not be on screen while the dialog is open. The options are the directions by name, the recommended one first, each description its trade-off. The built-in "Other" covers "none of these" and mixes.
+Ask the user once (in Claude Code, `AskUserQuestion`). The question text carries the canvas URL as a bare link, since earlier text may not be on screen while the question is open. The options are the directions by name, the recommended one first, each description its trade-off. A free-text answer (Claude Code's built-in "Other") covers "none of these" and mixes. In a harness with no question tool, ask in one message with the link and the directions as numbered options, recommended first, and wait for the answer.
 
 ## 5. Stop with the pick
 

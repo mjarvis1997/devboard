@@ -18,7 +18,7 @@ Plans are local files in a per-user folder outside the checkout, never committed
 
 ## The plan file
 
-A plan is one markdown file. Anyone (including a fresh Claude session) should be able to read it and understand what the plan is for and how far along it is. It contains, in this order:
+A plan is one markdown file. Anyone (including a fresh session) should be able to read it and understand what the plan is for and how far along it is. It contains, in this order:
 
 1. A title and a short summary of the goal.
 2. `## Context`: the problem, relevant background, and links to the repo docs or code paths that matter. A ticket plan starts it with the issue link.
@@ -49,7 +49,7 @@ Each step section must stand on its own: a fresh session given only the plan's t
 
 ## Tracking progress
 
-- When you finish the work for a step (its tasks are done and its **Verification** checks pass), tick it in the Steps checklist: `- [✅] [3. ...](#step-3)`. Use the Edit tool, not `sed -i` ([Limits](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#limits)). Do this as you go: the board reads progress from these ticks.
+- When you finish the work for a step (its tasks are done and its **Verification** checks pass), tick it in the Steps checklist: `- [✅] [3. ...](#step-3)`. Use the Edit tool, not `sed -i` ([Limits](../../docs/workflow.md#limits)). Do this as you go: the board reads progress from these ticks.
 - A step you could not finish stays unticked; say what is missing in its **Notes** so the next session can pick it up.
 - When a plan changes mid-flight (a step is split, dropped, or reordered), update the step sections and the checklist together so they never disagree.
 - A finished plan stays where it is, as history; the board still links it from the done card.
