@@ -17,7 +17,7 @@ Stop and report if `devboard` is not on `PATH`, or if `devboard auth` exits 1 (r
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. If `<plan>` already exists, this is a **re-plan** (section 5).
 
-Then enter a worktree with the `EnterWorktree` tool, named `plan-<issue>`, only so you read the latest `origin/main` rather than whatever the user's checkout has. All later reading happens inside it. The worktree lives under `.claude/worktrees/` (ignored by git) and leaves the user's own checkout, branch, and uncommitted changes untouched. Plans are markdown only, so skip the repo's **Worktree setup**. The plan file itself is outside the worktree, at `<plan>`.
+Then run `devboard worktree add plan-<issue>` on its own and make the printed path the session's working directory for everything after (in Claude Code, `EnterWorktree` with `path` set to it; in a harness without such a tool, `cd` there and run every later command from it). The worktree is only so you read the latest `origin/main` rather than whatever the user's checkout has; all later reading happens inside it. It lives under `.devboard/worktrees/` (ignored by git), detached at `origin/main`, and leaves the user's own checkout, branch, and uncommitted changes untouched. Plans are markdown only, so skip the repo's **Worktree setup**. The plan file itself is outside the worktree, at `<plan>`.
 
 Then claim the issue. Someone else may already have it: stop and ask the user before going on if the issue's `assignees` (`devboard issue view <issue>`) are not empty and do not include the login `devboard me` prints, or if this is not a re-plan and `devboard pr find <issue> --open` prints an open work PR. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
 
@@ -70,7 +70,7 @@ When `<plan>` already exists, the user wants it changed. Nothing is read from Gi
 
 Tell the user in one paragraph what the plan does, how many steps it has, and whether an approach needs choosing. The user may be reading from a phone over Remote Control, so keep it to that: the plan itself is read on devboard's plan page.
 
-Leave the worktree with `ExitWorktree` using `action: "remove"`; it holds no changes.
+Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove plan-<issue>`. It holds no changes.
 
 End the report by handing off to devboard as [workflow.md](${CLAUDE_PLUGIN_ROOT}/docs/workflow.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `tailnet=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
 
