@@ -6,6 +6,7 @@ import { issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
 import { appLink } from './appLink'
 import { copyText, useSupports } from './runners'
+import { BUTTON, BUTTON_NEUTRAL, BUTTON_PRIMARY } from './ui'
 import { post } from './useBoard'
 
 export interface Action {
@@ -94,7 +95,7 @@ export function Tip({ text, children }: { text: string; children: React.ReactNod
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden w-64 rounded bg-zinc-700 px-2.5 py-1.5 text-sm leading-snug font-normal text-zinc-100 shadow-lg pointer-fine:group-focus-within:block pointer-fine:group-hover:block"
+        className="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden w-64 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-sm leading-snug font-normal text-zinc-100 shadow-lg ring-1 ring-zinc-700 pointer-fine:group-focus-within:block pointer-fine:group-hover:block"
       >
         {text}
       </span>
@@ -103,8 +104,8 @@ export function Tip({ text, children }: { text: string; children: React.ReactNod
 }
 
 // A row of action buttons with inline errors, and an inline confirm for a 409 that asks for one.
-// `lead` (a link, such as Join) goes first in the button row.
-export function Actions({ actions, lead }: { actions: Action[]; lead?: React.ReactNode }) {
+// `lead` (a link, such as Join) goes first in the button row; `accent` fills the first non-danger action (default sky).
+export function Actions({ actions, lead, accent }: { actions: Action[]; lead?: React.ReactNode; accent?: string }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ action: Action; reason: string } | null>(null)
@@ -121,18 +122,18 @@ export function Actions({ actions, lead }: { actions: Action[]; lead?: React.Rea
   }
 
   if (actions.length === 0 && !lead) return null
+  const primary = actions.find((a) => !a.danger)
+  const tone = (a: Action) => (a === primary ? (accent ?? BUTTON_PRIMARY) : a.danger ? `${BUTTON_NEUTRAL} text-red-300` : BUTTON_NEUTRAL)
   return (
-    <div className="mt-2 space-y-1">
-      <div className="flex flex-wrap gap-1">
+    <div className="mt-2.5 space-y-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {lead}
         {actions.map((a) => (
           <Tip key={a.label} text={a.hint}>
             <button
               disabled={busy !== null}
               onClick={() => run(a)}
-              className={`rounded px-2 py-0.5 text-xs font-medium disabled:opacity-50 ${
-                a.danger ? 'bg-zinc-800 text-red-300 hover:bg-zinc-700' : 'bg-sky-700 text-white hover:bg-sky-600'
-              }`}
+              className={`${BUTTON} ${tone(a)}`}
             >
               {busy === a.label ? `${a.label}…` : a.label}
             </button>
@@ -140,7 +141,7 @@ export function Actions({ actions, lead }: { actions: Action[]; lead?: React.Rea
         ))}
       </div>
       {confirm && (
-        <div className="rounded bg-amber-950 p-2 text-xs text-amber-200">
+        <div className="rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-200 ring-1 ring-amber-400/30">
           {confirm.reason}.{' '}
           <button className="font-semibold underline" onClick={() => run(confirm.action, true)}>
             {confirm.action.label} anyway
@@ -159,29 +160,29 @@ const joinHint = (app: string) => `Open this session in the ${app} to answer pro
 
 const NO_URL_HINT = "No Join link yet: it comes from the session's hook events, so it shows after its next one (a branch preview devboard never gets them)"
 
-const JOIN_CLASS = 'inline-block rounded bg-sky-700 px-2 py-0.5 text-xs font-medium text-white hover:bg-sky-600'
 
 // A session's Join: its runner's app link (disabled, saying why, until the link is known), or a copy of its tmux attach command when the runner has no app.
-export function JoinButton({ session }: { session: Session }) {
+export function JoinButton({ session, accent }: { session: Session; accent?: string }) {
   const supports = useSupports(session)
-  if (!supports?.join) return <AttachButton name={session.name} />
+  const cls = `${BUTTON} ${accent ?? BUTTON_PRIMARY}`
+  if (!supports?.join) return <AttachButton name={session.name} className={cls} />
   const url = session.joinUrl
   if (!url)
     return (
       <Tip text={NO_URL_HINT}>
-        <span className="inline-block cursor-not-allowed rounded bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-500">Join</span>
+        <span className={`${BUTTON} cursor-not-allowed bg-zinc-800 text-zinc-500`}>Join</span>
       </Tip>
     )
   return (
     <Tip text={joinHint(supports.join.app)}>
-      <a {...appLink(url)} className={JOIN_CLASS}>
+      <a {...appLink(url)} className={cls}>
         Join
       </a>
     </Tip>
   )
 }
 
-function AttachButton({ name }: { name: string }) {
+function AttachButton({ name, className }: { name: string; className: string }) {
   const command = `tmux attach -t ${name}`
   const [copied, setCopied] = useState(false)
   const copy = async () => {
@@ -191,7 +192,7 @@ function AttachButton({ name }: { name: string }) {
   }
   return (
     <Tip text={copied ? `Copied: ${command}` : `Copy ${command}, to answer prompts or follow up in a terminal on this machine`}>
-      <button type="button" onClick={copy} className={JOIN_CLASS}>
+      <button type="button" onClick={copy} className={className}>
         {copied ? 'Copied' : 'Join'}
       </button>
     </Tip>
