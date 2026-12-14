@@ -40,11 +40,11 @@ export function Switcher({ repo, boards }: { repo: string; boards: BoardRef[] })
         </svg>
       </button>
       {open && (
-        <div className="absolute top-full left-0 z-20 pt-1">
-          <ul role="menu" className="min-w-40 max-w-[calc(100vw-2rem)] rounded-lg bg-zinc-900 p-1 text-sm font-normal text-zinc-200 shadow-xl ring-1 ring-zinc-700">
+        <div className="absolute top-full left-0 z-20 pt-1.5">
+          <ul role="menu" className="min-w-40 max-w-[calc(100vw-2rem)] rounded-xl bg-zinc-900 p-1.5 text-sm font-normal text-zinc-200 shadow-2xl ring-1 ring-zinc-800">
             {boards.map((b) => (
               <li key={b.port} role="none">
-                <a role="menuitem" href={boardUrl(b.port)} className="block truncate rounded px-2 py-1 hover:bg-zinc-800 hover:text-sky-300">
+                <a role="menuitem" href={boardUrl(b.port)} className="block truncate rounded-lg px-2.5 py-1.5 hover:bg-zinc-800 hover:text-sky-300">
                   {b.name}
                 </a>
               </li>
