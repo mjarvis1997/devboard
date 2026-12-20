@@ -209,6 +209,14 @@ describe('doctor', () => {
     expect((await doctor(c, deps({ raw: noPort }))).find((r) => r.name === 'config')?.detail).toBe('/r/devboard.json — not stated: port')
   })
 
+  test('with no config, the config line fails naming the GitHub defaults, and the board check skips', async () => {
+    const defaults = { ...c, issues: { kind: 'github' as const } }
+    const results = await doctor(defaults, { ...deps({ ignored: false }), configFile: null })
+    expect(results.find((r) => r.name === 'config')).toEqual({ name: 'config', status: 'fail', group: 'required', detail: 'none; running on GitHub defaults (no project board)', fix: 'devboard init' })
+    expect(results.find((r) => r.name === 'project board')?.status).toBe('skip')
+    expect(results.find((r) => r.name === '.devboard/worktrees/ ignored')?.fix).toBe('add .devboard/worktrees/ to .git/info/exclude')
+  })
+
   test('notStated: an absent workflow is listed once, and stations that are off list no keys', () => {
     const { workflow, ...noWorkflow } = defaultConfig('Board')
     expect(notStated(noWorkflow)).toEqual(['workflow'])

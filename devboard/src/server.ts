@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
 import { boardsDir, registerBoard, unregisterBoard } from './boards'
-import { config, dashboardPort, repoRoot } from './config'
+import { dashboardPort, repoRoot, setupConfig } from './config'
 import { streamSSE } from 'hono/streaming'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
@@ -15,7 +15,7 @@ import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readPlan } from './plans'
 import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollLocal, refresh, registry, startPolling, subscribe } from './state'
 
-const PORT = dashboardPort(config())
+const PORT = dashboardPort(setupConfig())
 // Under Bun's idle timeout, so an idle SSE stream is never cut.
 const HEARTBEAT_MS = 20_000
 // How soon a page retries a dropped stream: keeps reconnects inside OPEN_WAIT_MS.

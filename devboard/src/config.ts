@@ -87,6 +87,8 @@ export function configKeys(): string[] {
 }
 
 export class ConfigError extends Error {}
+// No config at either location; unlike an invalid one, commands that need only a branch prefix carry on.
+export class NoConfigError extends ConfigError {}
 
 type Obj = Record<string, unknown>
 
@@ -286,7 +288,7 @@ export function readConfig(root: string, env: Env = process.env, home: string = 
       const { issues: _, ...rest } = defaultConfig('')
       return { config: parse(rest, env, CONFIG_FILE, true), source: null, raw: {} }
     }
-    throw new ConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}, and origin isn't a GitHub repo; run devboard init (docs/devboard.md#configuration)`)
+    throw new NoConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}, and origin isn't a GitHub repo; run devboard init (docs/devboard.md#configuration)`)
   }
   const raw = readRaw(source.path)
   return { config: parseConfig(raw, env, source.path), source, raw }
@@ -333,7 +335,7 @@ export function setupConfig(): Config {
   const l = current()
   if (!l.source) {
     const r = repoRoot()
-    throw new ConfigError(`no ${CONFIG_FILE} in ${r} or ${userConfigFile(r)}; run devboard init (docs/devboard.md#configuration)`)
+    throw new NoConfigError(`no ${CONFIG_FILE} in ${r} or ${userConfigFile(r)}; run devboard init (docs/devboard.md#configuration)`)
   }
   return l.config
 }
