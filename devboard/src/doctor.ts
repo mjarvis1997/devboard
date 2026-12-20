@@ -33,8 +33,8 @@ export interface DoctorDeps {
   home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
   pluginDir: string | null
-  // The config file devboard read, its JSON as written, and whether it is the committed one.
-  configFile: { path: string; raw: Record<string, unknown>; committed: boolean }
+  // The config file devboard read, its JSON as written, and whether it is the committed one; null on the GitHub defaults.
+  configFile: { path: string; raw: Record<string, unknown>; committed: boolean } | null
   // The config's tracker and code host, whose own checks doctor prints.
   hosts: (c: Config) => { issues: IssueTracker; code: CodeHost }
 }
@@ -162,6 +162,7 @@ export function notStated(raw: Record<string, unknown>): string[] {
 }
 
 function configResult(d: DoctorDeps): Line {
+  if (!d.configFile) return fail('config', 'none; running on GitHub defaults (no project board)', 'devboard init')
   const missing = notStated(d.configFile.raw)
   return ok('config', `${d.configFile.path}${missing.length ? ` — not stated: ${missing.join(', ')}` : ''}`)
 }
@@ -182,7 +183,7 @@ function okf(d: DoctorDeps): Line {
 async function ignored(d: DoctorDeps): Promise<Line> {
   const r = await d.run(['git', 'check-ignore', '-q', `${WORKTREES_DIR}/x`])
   // A per-user config keeps devboard's traces out of the checkout, so the ignore goes in the local exclude file.
-  const file = d.configFile.committed ? '.gitignore' : '.git/info/exclude'
+  const file = d.configFile?.committed ? '.gitignore' : '.git/info/exclude'
   const name = `${WORKTREES_DIR}/ ignored`
   return r.code === 0 ? ok(name) : fail(name, 'session worktrees would show as untracked', `add ${WORKTREES_DIR}/ to ${file}`)
 }

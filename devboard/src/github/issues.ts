@@ -31,12 +31,20 @@ function json<T>(text: string): T | null {
 
 export class GitHubIssueTracker implements IssueTracker {
   readonly kind = 'github'
-  readonly actions: ReadonlySet<ActionName> = new Set(KINDS.issues.github.actions)
+  readonly actions: ReadonlySet<ActionName>
 
   constructor(
     private readonly c: IssuesConfig,
     private readonly client: GitHubClient,
-  ) {}
+  ) {
+    // No board (the defaults tier): nothing to move.
+    this.actions = new Set(KINDS.issues.github.actions.filter((a) => c.project || a !== 'move'))
+  }
+
+  private project(): string {
+    if (!this.c.project) throw new HostError('unsupported', 'no project board set up; devboard init sets one')
+    return this.c.project
+  }
 
   async listIssues(): Promise<Issue[]> {
     return (await this.client.pipeline()).issues
@@ -44,6 +52,7 @@ export class GitHubIssueTracker implements IssueTracker {
 
   // The issue's Status on the configured project; null when it is not on the project or has none.
   async state(id: IssueId): Promise<string | null> {
+    if (!this.c.project) return null
     const { projectItems } = JSON.parse(await this.client.call(['issue', 'view', id, '--json', 'projectItems'])) as {
       projectItems: { title: string; status?: { name?: string } | null }[]
     }
@@ -53,7 +62,7 @@ export class GitHubIssueTracker implements IssueTracker {
   // The configured project and its fields; not-found when the project is not visible to the token.
   private async board(): Promise<{ owner: string; project: { title: string; number: number; id: string }; fields: BoardField[] }> {
     const run = (args: string[]) => this.client.call(args)
-    const title = this.c.project
+    const title = this.project()
     const owner = (await run(['repo', 'view', '--json', 'owner', '--jq', '.owner.login'])).trim()
     const { projects } = JSON.parse(await run(['project', 'list', '--owner', owner, '--format', 'json'])) as { projects: { title: string; number: number; id: string }[] }
     const project = projects.find((x) => x.title === title)
@@ -70,10 +79,11 @@ export class GitHubIssueTracker implements IssueTracker {
   // Set a single-select field of the configured project, adding the issue to the project first if it is not on it yet.
   async move(id: IssueId, to: { field: string; option: string }): Promise<void> {
     const run = (args: string[]) => this.client.call(args)
+    const title = this.project()
     const { owner, project: p, fields } = await this.board()
     const field = fields.find((f) => f.name === to.field)
     const option = field?.options?.find((o) => o.name === to.option)
-    if (!field || !option) throw new HostError('not-found', `no "${to.option}" option on the ${this.c.project} project's ${to.field} field`)
+    if (!field || !option) throw new HostError('not-found', `no "${to.option}" option on the ${title} project's ${to.field} field`)
     const url = (await run(['issue', 'view', id, '--json', 'url', '--jq', '.url'])).trim()
     // Returns the existing item when the issue is already on the project.
     const item = JSON.parse(await run(['project', 'item-add', String(p.number), '--owner', owner, '--url', url, '--format', 'json'])) as { id: string }
@@ -138,6 +148,7 @@ export class GitHubIssueTracker implements IssueTracker {
     const gh = (args: string[]) => ctx.run(['gh', ...args])
     const owner = nwo.split('/')[0]
     const project = this.c.project
+    if (!project) return [{ name: 'project board', status: 'skip', detail: 'none set up (issues.project); devboard init sets one' }]
     const projects = json<{ projects: { title: string; number: number; id: string }[] }>((await gh(['project', 'list', '--owner', owner, '--format', 'json', '--limit', '100'])).stdout)
     const found = projects?.projects.find((p) => p.title === project)
     if (!found) return [fail('project board', `no project titled "${project}" visible to ${login}`, `create it under ${owner}, give ${login} Write, and set issues.project to its exact title`)]

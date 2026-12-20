@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, isConfigured, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -93,8 +93,8 @@ export interface Deps {
   me: () => Promise<string>
   // A --body-file that is not -.
   readFile: (path: string) => string
-  // The file the loaded config came from.
-  configFile: () => string
+  // The file the loaded config came from; null on the GitHub defaults.
+  configFile: () => string | null
   // The repo's two config locations and file access, for init and config set; never reads the config itself.
   files: () => ConfigFiles
   // git in the current directory, for the worktree commands.
@@ -137,7 +137,7 @@ const realDeps: Deps = {
       listening: serving,
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
-      configFile: { path: configFile(), raw: rawConfig(), committed: configCommitted() },
+      configFile: isConfigured() ? { path: configFile()!, raw: rawConfig(), committed: configCommitted() } : null,
       hosts: hostsFor,
     }
   },
