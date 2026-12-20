@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-20
+* **Running without a config**: in a repo with no `devboard.json`, the skills' commands still run: `plan`, `branch`, and `worktree` need only the repo root, and with a GitHub origin `config`, `auth`, `issue …`, `pr …`, and `status` run on GitHub defaults with no project board, `track` prints one line, and doctor's config line fails with `devboard init`. With another origin they fail naming `devboard init`; the board and its commands still need a config, in [Running without a config](/devboard.md#running-without-a-config), [Configuration](/devboard.md#configuration), [doctor](/devboard.md#doctor), and [Plans](/devboard.md#plans).
+
 ## 2026-12-14
 * **Antigravity runner**: a profile can run its sessions in Google's Antigravity CLI with a `"type": "antigravity"` runner, and `runnerArgs.antigravity` pins its args. Board sessions and `rc` run `agy` in auto mode with remote control, the repo trusted for the session only, and the plugin from a self-ignoring copy under `<repo>/.devboard/agy/` refreshed on every launch. The board reads its hooks through the runner, with Join opening the Antigravity app, and doctor checks `agy` is installed and signed in. The runner seam gains `prepare`, `payload`, the repo root, and `supports.permission`, in [Runners](/devboard.md#runners), [Antigravity](/devboard.md#antigravity), [Session hooks](/devboard.md#session-hooks), [Launching sessions](/devboard.md#launching-sessions), and [doctor](/devboard.md#doctor).
 * **Session rules path**: the plugin's session rules are `rules/AGENTS.md` (were `hooks/session-rules.md`), in [Session hooks](/devboard.md#session-hooks).
