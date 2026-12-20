@@ -144,6 +144,11 @@ function parseCode(v: unknown, label: string): CodeConfig {
 }
 
 export function parseConfig(raw: unknown, env: Record<string, string | undefined> = process.env, label: string = CONFIG_FILE): Config {
+  return parse(raw, env, label, false)
+}
+
+// noProject: the defaults tier, a GitHub tracker with no board; a parsed file always needs issues.project.
+function parse(raw: unknown, env: Record<string, string | undefined>, label: string, noProject: boolean): Config {
   if (!isObj(raw)) throw new ConfigError(`${label}: must be a JSON object`)
   if ('project' in raw) {
     throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
@@ -152,7 +157,7 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
     throw new ConfigError(`${label}: claudeArgs is no longer read: replace it with "runnerArgs": { "claude": ${JSON.stringify(raw.claudeArgs)} } (docs/devboard.md#configuration)`)
   }
   only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'runnerArgs', 'port', 'stations', 'tracker', 'workflow'], label)
-  const issues = parseIssues(raw.issues, label)
+  const issues = noProject ? (Object.freeze({ kind: 'github' }) as IssuesConfig) : parseIssues(raw.issues, label)
   const code = parseCode(raw.code, label)
   const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
   // Used in tmux session names and a regex, so keep it to plain characters.
@@ -256,7 +261,8 @@ export function configSource(root: string, env: Env = process.env, home: string 
 
 export interface Loaded {
   config: Config
-  source: ConfigSource
+  // null: no config at either location, running on the GitHub defaults.
+  source: ConfigSource | null
   raw: Obj
 }
 
@@ -275,7 +281,12 @@ export function readRaw(path: string): Obj {
 export function readConfig(root: string, env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): Loaded {
   const source = configSource(root, env, home, origin)
   if (!source) {
-    throw new ConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}; run devboard init (docs/devboard.md#configuration)`)
+    const url = origin(root)
+    if (url && githubRepo(url)) {
+      const { issues: _, ...rest } = defaultConfig('')
+      return { config: parse(rest, env, CONFIG_FILE, true), source: null, raw: {} }
+    }
+    throw new ConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}, and origin isn't a GitHub repo; run devboard init (docs/devboard.md#configuration)`)
   }
   const raw = readRaw(source.path)
   return { config: parseConfig(raw, env, source.path), source, raw }
@@ -300,22 +311,32 @@ export function defaultConfig(project: string): Obj {
   }
 }
 
-let loaded: ({ root: string } & Loaded) | null = null
+let root: string | null = null
+let loaded: Loaded | null = null
 
-// Read once, on first use, from the checkout devboard was started in.
-function current() {
-  if (!loaded) {
-    const root = findRepoRoot()
-    loaded = { root, ...readConfig(root) }
-  }
-  return loaded
+// The checkout devboard was started in; found apart from the config, so plan and state commands work without one.
+export const repoRoot = (): string => (root ??= findRepoRoot())
+
+// Read once, on first use.
+function current(): Loaded {
+  return (loaded ??= readConfig(repoRoot()))
 }
 
 export const config = (): Config => current().config
-export const repoRoot = (): string => current().root
-export const configFile = (): string => current().source.path
-export const configCommitted = (): boolean => current().source.committed
+export const configFile = (): string | null => current().source?.path ?? null
+export const configCommitted = (): boolean => current().source?.committed ?? false
 export const rawConfig = (): Obj => current().raw
+export const isConfigured = (): boolean => current().source !== null
+
+// The config of a repo that ran devboard init: the board and its commands need one, not the defaults.
+export function setupConfig(): Config {
+  const l = current()
+  if (!l.source) {
+    const r = repoRoot()
+    throw new ConfigError(`no ${CONFIG_FILE} in ${r} or ${userConfigFile(r)}; run devboard init (docs/devboard.md#configuration)`)
+  }
+  return l.config
+}
 
 // devboard's own files for this repo (sessions registry), apart from any lock dir; a preview keeps its own.
 export function stateDir(env: Record<string, string | undefined> = process.env): string {
@@ -329,6 +350,7 @@ export function dashboardPort(c: Config, env: Record<string, string | undefined>
 }
 
 // Tests only: use this config and root instead of reading the checkout's.
-export function setConfig(c: Config, root: string, raw: Obj = {}) {
-  loaded = { root, config: c, source: { path: join(root, CONFIG_FILE), committed: true }, raw }
+export function setConfig(c: Config, r: string, raw: Obj = {}) {
+  root = r
+  loaded = { config: c, source: { path: join(r, CONFIG_FILE), committed: true }, raw }
 }

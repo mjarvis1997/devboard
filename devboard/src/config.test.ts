@@ -191,9 +191,30 @@ describe('loadConfig', () => {
     expect(userConfigFile('/x/checkout', {}, '/h', () => null)).toBe('/h/.devboard/repos/local/checkout/devboard.json')
   })
 
-  test('neither file is an error naming both paths and devboard init', () => {
-    const { root, env, user } = dirs()
-    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`no devboard.json in ${root} or ${user}; run devboard init`)
+  test('neither file with a GitHub origin is the defaults: GitHub issues and code, no board', () => {
+    const { root, env } = dirs()
+    const l = readConfig(root, env, '/h', origin)
+    expect(l.source).toBeNull()
+    expect(l.raw).toEqual({})
+    expect(l.config.issues).toEqual({ kind: 'github' })
+    expect(l.config.code).toEqual({ kind: 'github' })
+    expect(l.config.branchPrefix).toBe('claude/')
+    expect(l.config.workflow.commitFormat).toBe(DEFAULT_COMMIT_FORMAT)
+    expect(l.config.tracker).toEqual({})
+  })
+
+  test('neither file and no GitHub origin is an error naming both paths and devboard init', () => {
+    for (const o of [() => null, () => 'https://gitlab.com/o/r.git']) {
+      const { root, env } = dirs()
+      const user = userConfigFile(root, env, '/h', o)
+      expect(() => loadConfig(root, env, '/h', o)).toThrow(`no devboard.json in ${root} or ${user}, and origin isn't a GitHub repo; run devboard init`)
+    }
+  })
+
+  test('an invalid committed file is still its own error, never the defaults', () => {
+    const { root, env } = dirs()
+    writeFileSync(join(root, 'devboard.json'), '{ "issues": { "kind": "github" }, "code": { "kind": "github" } }')
+    expect(() => loadConfig(root, env, '/h', origin)).toThrow('issues.project must be a non-empty string')
   })
 
   test('the per-user file when nothing is committed; invalid JSON names the file', () => {

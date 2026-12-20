@@ -4,18 +4,28 @@ import { GitHubClient } from './gh'
 import { GitHubIssueTracker } from './issues'
 
 // Records gh calls; `replies` answers by the first two arguments.
-function tracker(replies: Record<string, string> = {}) {
+function tracker(replies: Record<string, string> = {}, project: string | null = 'Board') {
   const calls: string[][] = []
   const client = new GitHubClient(async (args) => {
     calls.push(args)
     return replies[args.slice(0, 2).join(' ')] ?? ''
   })
-  return { t: new GitHubIssueTracker({ kind: 'github', project: 'Board' }, client), calls }
+  return { t: new GitHubIssueTracker({ kind: 'github', ...(project ? { project } : {}) }, client), calls }
 }
 
 describe('GitHubIssueTracker', () => {
   test('supports every action', () => {
     expect([...tracker().t.actions]).toEqual(['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'])
+  })
+
+  test('with no project board: no move, no state, and doctor skips the board', async () => {
+    const { t, calls } = tracker({}, null)
+    expect(t.actions.has('move')).toBe(false)
+    expect(await t.state('7')).toBeNull()
+    expect(t.move('7', { field: 'Status', option: 'Done' })).rejects.toMatchObject({ reason: 'unsupported' })
+    const ctx = { env: {}, run: async () => ({ code: 0, stdout: '' }), branchPrefix: 'claude/', committer: () => [], notAuthenticated: '', moves: [] }
+    expect(await t.doctor(ctx, { login: 'dev', repo: 'o/r' })).toEqual([{ name: 'project board', status: 'skip', detail: 'none set up (issues.project); devboard init sets one' }])
+    expect(calls).toEqual([])
   })
 
   test('create parses the number from the URL gh prints', async () => {

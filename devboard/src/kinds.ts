@@ -8,8 +8,8 @@ export type CodeActionName = 'create' | 'ready' | 'edit' | 'comment' | 'reply'
 
 export interface IssuesConfig {
   kind: 'github'
-  // The GitHub Projects board the tracker's move writes to.
-  project: string
+  // The GitHub Projects board the tracker's move writes to; absent on the defaults tier, with no board.
+  project?: string
 }
 
 export interface CodeConfig {
