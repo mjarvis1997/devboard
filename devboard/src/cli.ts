@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-// The devboard command. Run it from the root (or anywhere) of a checkout with a devboard.json, committed or per-user. See docs/devboard.md.
+// The devboard command. Run it from anywhere in a checkout; the board needs a devboard.json, the skills' commands don't. See docs/devboard.md.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, isConfigured, parseConfig, rawConfig, repoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, isConfigured, NoConfigError, parseConfig, rawConfig, repoRoot, setupConfig, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -78,7 +78,12 @@ export class UsageError extends Error {}
 export interface Deps {
   tracker: () => IssueTracker
   code: () => CodeHost
+  // The config, or the GitHub defaults when the repo has none.
   config: () => Config
+  // The config of a repo that ran devboard init; throws without one. For the board and its commands.
+  setupConfig: () => Config
+  // Whether the repo has a config, committed or per-user.
+  configured: () => boolean
   tailnet: () => Promise<string | null>
   out: (line: string) => void
   err: (line: string) => void
@@ -114,6 +119,8 @@ const realDeps: Deps = {
   tracker: issueTracker,
   code: codeHost,
   config,
+  setupConfig,
+  configured: isConfigured,
   tailnet: () => tailnetHost(),
   out: (line) => console.log(line),
   err: (line) => console.error(line),
@@ -288,10 +295,7 @@ async function prCommand(rest: string[], deps: Deps): Promise<number> {
   switch (verb) {
     case 'find': {
       const id = issueArg(pr())
-      const f = deps.files()
-      // The default prefix without a config, as branch prefix does.
-      const prefix = f.exists(f.committed) || f.exists(f.user) ? deps.config().branchPrefix : DEFAULT_BRANCH_PREFIX
-      const found = await h.findWorkPull(prefix, id, { open: on.has('--open') })
+      const found = await h.findWorkPull(deps.config().branchPrefix, id, { open: on.has('--open') })
       if (found) deps.out(JSON.stringify(found))
       return 0
     }
@@ -489,7 +493,7 @@ async function githubUsername(): Promise<string> {
 }
 
 async function start(): Promise<number> {
-  const c = config()
+  const c = setupConfig()
   const root = repoRoot()
   const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
   const port = String(dashboardPort(c))
@@ -513,8 +517,8 @@ async function start(): Promise<number> {
 // op run or caffeinate, since it inherits the profile's env from the session or shell that starts it.
 async function preview(root: string): Promise<number> {
   process.chdir(root)
-  // Fail on a bad devboard.json before building.
-  config()
+  // Fail on a bad or missing devboard.json before building.
+  setupConfig()
   const profile = activeProfile()
   await buildPage()
   const host = await tailnetHost()
@@ -560,7 +564,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return start()
     case 'stop': {
       if (rest.length) break
-      const { line, code } = await deps.stop(deps.config())
+      const { line, code } = await deps.stop(deps.setupConfig())
       ;(code === 0 ? deps.out : deps.err)(line)
       return code
     }
@@ -576,7 +580,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const { profile, args } = takeProfileFlag(rest)
       const profiles = loadProfiles()
       const name = profile ?? (process.env.DEVBOARD_PROFILE || undefined)
-      if (isSetUp()) return rc(deps.config(), repoRoot(), requireProfile(profiles, name), args)
+      if (isSetUp()) return rc(deps.setupConfig(), repoRoot(), requireProfile(profiles, name), args)
       if (profiles) return rcProfile(pickProfile(profiles, name), args)
       const moved = movedProfiles()
       if (moved) throw new ConfigError(moved)
@@ -597,8 +601,9 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return init(rest, deps)
     case 'config': {
       if (rest.length === 0) {
-        deps.out(`file=${deps.configFile()}`)
-        deps.out(JSON.stringify(deps.config(), null, 2))
+        const c = deps.config()
+        deps.out(`file=${deps.configFile() ?? 'none (GitHub defaults)'}`)
+        deps.out(JSON.stringify(c, null, 2))
         return 0
       }
       if (rest[0] === 'set') {
@@ -616,12 +621,13 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'serving': {
       if (rest.length) break
-      const servers = deps.config().stations.servers
+      const c = deps.setupConfig()
+      const servers = c.stations.servers
       if (!servers) {
         deps.err('devboard.json has no stations.servers')
         return 1
       }
-      const holder = readStations({ testDb: null, servers }, undefined, deps.config().branchPrefix).servers?.holder
+      const holder = readStations({ testDb: null, servers }, undefined, c.branchPrefix).servers?.holder
       if (holder) deps.out(servingLine(holder, servers.appPort, await deps.tailnet()))
       return 0
     }
@@ -629,7 +635,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const plan = rest[0] === '--plan'
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
-      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.config()), await deps.tailnet(), plan))
+      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.setupConfig()), await deps.tailnet(), plan))
       return 0
     }
     case 'status': {
@@ -665,6 +671,10 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         deps.err(`unknown moment "${moment}"; one of: ${MOMENTS.join(', ')}`)
         return 1
       }
+      if (!deps.configured()) {
+        deps.out('no board set up for this repo; nothing tracked (devboard init sets one up)')
+        return 0
+      }
       const actions = deps.config().tracker[moment] ?? []
       // The config load already rejected actions the tracker can't run, so the methods are there when an action needs them.
       const t = actions.length ? deps.tracker() : null
@@ -692,13 +702,11 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return auth(deps)
     case 'branch':
       if (rest[0] === 'work' && rest.length >= 3) {
-        deps.out(workBranch(issueArg(rest[1]), rest.slice(2).join(' '), deps.config().branchPrefix))
+        deps.out(workBranch(issueArg(rest[1]), rest.slice(2).join(' '), branchPrefix(deps)))
         return 0
       }
       if (rest[0] === 'prefix' && rest.length === 1) {
-        const f = deps.files()
-        // A repo with no config still gets the default, so the skills work there; an invalid one still errors.
-        deps.out(f.exists(f.committed) || f.exists(f.user) ? deps.config().branchPrefix : DEFAULT_BRANCH_PREFIX)
+        deps.out(branchPrefix(deps))
         return 0
       }
       break
@@ -746,6 +754,16 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       return 0
   }
   throw new UsageError(USAGE)
+}
+
+// Off GitHub with no config there are no defaults, but branch names still get the default prefix; an invalid config still errors.
+function branchPrefix(deps: Deps): string {
+  try {
+    return deps.config().branchPrefix
+  } catch (e) {
+    if (e instanceof NoConfigError) return DEFAULT_BRANCH_PREFIX
+    throw e
+  }
 }
 
 // main with errors turned into exit codes: 2 and the usage for bad arguments, 3 for an action the tracker or code host can't do, 1 for anything else.

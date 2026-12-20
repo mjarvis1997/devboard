@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
-import { DEFAULT_COMMIT_FORMAT, defaultConfig, parseConfig, type Config } from './config'
+import { ConfigError, DEFAULT_COMMIT_FORMAT, defaultConfig, NoConfigError, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 import { GitHubClient } from './github/gh'
 import { GitHubCodeHost } from './github/code'
@@ -52,6 +52,8 @@ function stub(
     tracker: () => new GitHubIssueTracker({ kind: 'github', project: 'test-project' }, client),
     code: () => new GitHubCodeHost(client),
     config: () => c,
+    setupConfig: () => c,
+    configured: () => true,
     tailnet: async () => host,
     out: (l) => out.push(l),
     err: (l) => err.push(l),
@@ -165,6 +167,15 @@ describe('cli helpers', () => {
     expect(s.out).toEqual(['Open'])
   })
 
+  test('status with no project board: an empty Status, and no move', async () => {
+    const s = stub()
+    s.deps.tracker = () => new GitHubIssueTracker({ kind: 'github' }, new GitHubClient(async () => ''))
+    expect(await cli(['status', '252'], s.deps)).toBe(0)
+    expect(await cli(['status', '252', 'In Progress'], s.deps)).toBe(1)
+    expect(s.out).toEqual([''])
+    expect(s.err).toEqual(["the github tracker can't move issues"])
+  })
+
   test('track with nothing mapped prints nothing and exits 0', async () => {
     const s = stub()
     expect(await cli(['track', 'plan-ready', '252'], s.deps)).toBe(0)
@@ -207,13 +218,50 @@ describe('cli helpers', () => {
     expect(s.out).toEqual(['feature/24-a-ticket', 'feature/'])
   })
 
-  test('branch prefix prints the default when the repo has no config file', async () => {
+  test('branch prefix and branch work use the default off GitHub with no config; an invalid config still errors', async () => {
     const s = stub()
     s.deps.config = () => {
-      throw new Error('no devboard.json')
+      throw new NoConfigError('no devboard.json')
     }
     expect(await cli(['branch', 'prefix'], s.deps)).toBe(0)
-    expect(s.out).toEqual(['claude/'])
+    expect(await cli(['branch', 'work', '5', 'Fix it'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['claude/', 'claude/5-fix-it'])
+    const bad = stub()
+    bad.deps.config = () => {
+      throw new ConfigError('devboard.json: port must be a port number')
+    }
+    expect(await cli(['branch', 'prefix'], bad.deps)).toBe(1)
+    expect(bad.err).toEqual(['devboard.json: port must be a port number'])
+  })
+
+  test('with no config: track prints one line and exits 0, running nothing', async () => {
+    const s = stub()
+    s.deps.configured = () => false
+    s.deps.config = () => {
+      throw new Error('not read')
+    }
+    expect(await cli(['track', 'work-started', '7'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['no board set up for this repo; nothing tracked (devboard init sets one up)'])
+    expect(s.err).toEqual([])
+    expect(s.calls).toEqual([])
+  })
+
+  test('the board commands need a config: setupConfig\'s error, exit 1', async () => {
+    for (const args of [['stop'], ['serving'], ['link', '7']]) {
+      const s = stub()
+      s.deps.setupConfig = () => {
+        throw new NoConfigError('no devboard.json in /r; run devboard init')
+      }
+      expect(await cli(args, s.deps)).toBe(1)
+      expect(s.err).toEqual(['no devboard.json in /r; run devboard init'])
+    }
+  })
+
+  test('config with no file names the defaults', async () => {
+    const s = stub()
+    s.deps.configFile = () => null
+    expect(await cli(['config'], s.deps)).toBe(0)
+    expect(s.out[0]).toBe('file=none (GitHub defaults)')
   })
 
   test('plan dir and plan path print the plan folder and an issue file in it', async () => {
@@ -470,12 +518,19 @@ const pulls = JSON.stringify([
 describe('devboard pr', () => {
   test('find prints the newest work PR by branch, or nothing', async () => {
     const s = stub({ 'pr list': pulls })
-    s.disk['/r/devboard.json'] = '{}'
     expect(await cli(['pr', 'find', '7'], s.deps)).toBe(0)
     expect(JSON.parse(s.out[0])).toEqual({ number: '9', url: 'u9', state: 'open', draft: true, branch: 'claude/7-new' })
     expect(await cli(['pr', 'find', '8', '--open'], s.deps)).toBe(0)
     expect(s.out).toHaveLength(1)
     expect(s.calls.at(-1)).toContain('open')
+  })
+
+  test('find on the defaults, with no config file, uses the default prefix', async () => {
+    const s = stub({ 'pr list': pulls })
+    s.deps.configured = () => false
+    s.deps.config = () => ({ ...s.deps.setupConfig(), issues: { kind: 'github' } })
+    expect(await cli(['pr', 'find', '7'], s.deps)).toBe(0)
+    expect(JSON.parse(s.out[0]).branch).toBe('claude/7-new')
   })
 
   test('create, ready, edit, comment, and reply', async () => {
