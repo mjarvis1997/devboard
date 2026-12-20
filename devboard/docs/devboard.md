@@ -194,7 +194,7 @@ Required:
 - tools on `PATH` (`op` only when the profile has `secrets: "op"`), the [runner](#runners)'s own checks for each runner type the profile uses (Claude Code: `claude` on `PATH` and logged in; Antigravity: `agy` on `PATH` and signed in, which `agy usage --json` exiting 0 shows), `GITHUB_USERNAME`, the board port, and no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](#profiles));
 - your [profile](#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. A profile with no env file skips these;
 - the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, and with no installed copy left in your own `~/.claude/settings.json` (the fix names the command that removes one); no duplicate hooks, `.devboard/worktrees/` ignored (the fix names `.gitignore` for a committed config and `.git/info/exclude` for a per-user one), and the `workflow.worktreeSetup` script present when that setting starts with a path;
-- the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed;
+- the config file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: port, workflow`). Defaults still apply, so it never fails; it is how a file written by an older `devboard init` catches up. Keys under a station that is off, and tracker moments, aren't listed. With no config at all it fails (`✗ config — none; running on GitHub defaults (no project board)`, fix `devboard init`), the worktrees ignore fix names `.git/info/exclude`, and the board check is skipped ([Running without a config](#running-without-a-config));
 - as the profile's account, from the [code host](#trackers-and-code-hosts): the token is one GitHub accepts, a `GIT_COMMITTER_EMAIL` in the env file is that account's noreply address, and Write on the repo; then, from the tracker, the board (found by title, writable) and each `move` target in `tracker` present: a missing field or option fails with the moment that names it.
 
 Optional:
@@ -241,7 +241,7 @@ devboard finds the repo root with `git rev-parse --show-toplevel` from where it 
 - **Committed**: `devboard.json` at the repo root, for a team that shares one config.
 - **Per-user**: `~/.devboard/repos/<owner>/<repo>/devboard.json` (under `$DEVBOARD_HOME` when set), keyed by the origin like [plans](#plans) (`local/<checkout name>` without a GitHub origin), so every clone and worktree of the repo reads the same file. This is for a repo where only you use devboard: nothing is committed.
 
-The committed file wins when it exists, and the per-user file is then ignored; the two are never merged. `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists. Defaults stay in code, so a file that leaves a key out gets its default and a release that adds a key doesn't break an older file; [`devboard doctor`](#doctor) lists the keys a file doesn't state. With neither file, or an invalid one, devboard stops with an error naming the file and the bad key. Unknown keys are errors too, so a typo does not silently fall back to a default. [`devboard.example.json`](../devboard.example.json) is a full example.
+The committed file wins when it exists, and the per-user file is then ignored; the two are never merged. `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists. Defaults stay in code, so a file that leaves a key out gets its default and a release that adds a key doesn't break an older file; [`devboard doctor`](#doctor) lists the keys a file doesn't state. With neither file, the skills' commands still run ([Running without a config](#running-without-a-config)); an invalid file stops devboard with an error naming the file and the bad key, and never falls back to defaults. Unknown keys are errors too, so a typo does not silently fall back to a default. [`devboard.example.json`](../devboard.example.json) is a full example.
 
 `issues` and `code` are required: they declare the issue tracker (issues, the board, its moves, comments, and assignees) and the code host (PRs, accounts, and repo settings) the repo uses. Each is an object with a `kind`; `github` is the only kind of either for now, and the GitHub tracker also needs `project`, the board's title. A file without either is an error that shows what to add. A top-level `project`, which older versions read, is an error that says to move it into `issues`, and a `claudeArgs` is an error that says to replace it with `"runnerArgs": { "claude": <the same array> }`.
 
@@ -306,6 +306,18 @@ The committed file wins when it exists, and the per-user file is then ignored; t
 `branchPrefix` is how the board tells work PRs from other PRs, so everyone sharing a board must use the same one: commit it (or agree on one value in each per-user file), since a teammate's board can't find work PRs made under a different prefix.
 
 `${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`). The page shows only configured stations and leaves the Stations panel out when there are none; the cat room keeps the scratching post and cat tree as furniture, empty. Below, `<prefix>` is the configured `sessionPrefix`, and paths and commands not under devboard are examples.
+
+### Running without a config
+
+With no `devboard.json` at either location, the commands the skills call still work, so a session started in a repo that was never set up (`rc` starts one with no board) can plan and work issues:
+
+- `plan dir`, `plan path`, `branch`, `worktree`, and `approach-marker` need only the repo root, whatever the origin.
+- When `origin` is a GitHub repo, `config`, `auth`, `me`, `issue …`, `pr …`, `status`, and `doctor` run on the defaults `devboard init` writes: GitHub issues, GitHub code, every other key at its default, and no project board. They print nothing extra. With no board, `status <issue>` prints an empty line and `status <issue> <status>` fails, as on any tracker that can't move issues. `devboard config` prints `file=none (GitHub defaults)`.
+- `track` prints `no board set up for this repo; nothing tracked (devboard init sets one up)` and exits 0.
+- When `origin` isn't GitHub, or there is none, the config, tracker, and code commands fail with one message: no `devboard.json`, origin isn't a GitHub repo, run `devboard init`. `branch` still uses `claude/`.
+- The board and its commands (`start`, `stop`, `preview`, `serving`, `link`, and `rc`'s board) need a config either way and fail with the `devboard init` error.
+
+[`devboard doctor`](#doctor) is where the missing setup shows.
 
 ### Trackers and code hosts
 
@@ -518,7 +530,7 @@ A plan is one markdown file in a per-user folder outside the checkout ([`src/pla
 
 A ticket's plan is `issue-<id>.md`; a ticketless plan is `YYYY-MM-DD-<slug>.md` in the same folder, and the board reads only `issue-*.md`. A re-plan rewrites the same file. The file holds a title and summary, `## Context` (the issue link first), `## Scope`, `## Decisions`, `## Steps` (the checklist, each entry linking `#step-<n>`), then one `## Step <n>: <title>` section per step with `### Goal`, `### Tasks`, `### Verification`, and `### Notes`. A step is ticked `- [✅]` (`[x]` also counts); devboard reads the checklist under `## Steps` only, and the plan's offering approaches from the [approach marker](#traces) anywhere in it.
 
-The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue's file. Sessions that `rc` or the board starts run in auto mode, which lets them edit plans outside the checkout without a prompt. They are not started with `--add-dir <plan folder>`: Claude Code asks to trust a folder added that way on every start, and a board-launched session cannot answer.
+The [`plan dir` and `plan path` helpers](#doctor) print the folder and an issue's file; they work in a repo with no `devboard.json` too. Sessions that `rc` or the board starts run in auto mode, which lets them edit plans outside the checkout without a prompt. They are not started with `--add-dir <plan folder>`: Claude Code asks to trust a folder added that way on every start, and a board-launched session cannot answer.
 
 ## Traces
 

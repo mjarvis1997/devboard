@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-20
+* **Skills without setup**: the skills work in a repo with no `devboard.json` and a GitHub origin, on GitHub defaults with no project board; setup adds the board, tracker moments, workflow settings, and dev servers, in [repo-setup](/repo-setup.md#2-install-devboard).
+
 ## 2026-12-14
 * **Antigravity layout**: the plugin folder is also a native Antigravity plugin (`.antigravity-plugin/plugin.json`, a root `hooks.json` in Antigravity's format, `rules/AGENTS.md`), and the session rules move from `hooks/session-rules.md` to `rules/AGENTS.md`, which Claude Code's SessionStart hook prints, in [repo-setup](/repo-setup.md#1-the-plugin-comes-with-devboard).
 * **Worktree approval hook**: the plugin approves Claude Code's `EnterWorktree` into a session worktree `devboard worktree add` made under the session's checkout's `.devboard/worktrees/`, so ticket runs no longer stop at Claude Code's prompt for a worktree it didn't make, in [repo-setup](/repo-setup.md#1-the-plugin-comes-with-devboard).
