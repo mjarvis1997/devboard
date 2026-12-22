@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-21
+* **Settings file and `remote`**: an optional `~/.devboard/settings.json` holds `remoteUrl`, the scheme and host other devices reach this machine at; devboard appends the port and prints it in place of the tailnet URL. The URL for other devices from `link`, `serving`, `start`, `preview`, and `rc` is now `remote`, not `tailnet`, in [Settings](/devboard.md#settings), [Upgrading](/devboard.md#upgrading), [Starting it](/devboard.md#starting-it), [Profiles](/devboard.md#profiles), and [doctor](/devboard.md#doctor).
 * **Platforms**: devboard runs on macOS and Linux, both tested in CI (macOS on pushes to `main`), and Windows support is planned, in [Install](/devboard.md#install) and [Releasing](/devboard.md#releasing).
 * **Per-user sessions and boards**: each repo's sessions registry is kept in `~/.devboard/sessions/<owner>/<repo>/` (a preview's in its `preview/` folder) and the registry of running boards in `~/.devboard/boards/`, instead of the temp folder, so users sharing a machine keep their own state; a boards entry from before the last boot is dropped, in [Upgrading](/devboard.md#upgrading), [Profiles](/devboard.md#profiles), [Previewing a branch](/devboard.md#previewing-a-branch), [Sessions](/devboard.md#sessions), and [Other boards](/devboard.md#other-boards).
 

@@ -72,6 +72,6 @@ Tell the user in one paragraph what the plan does, how many steps it has, and wh
 
 Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove plan-<issue>`. It holds no changes.
 
-End the report by handing off to devboard as [workflow.md](../../docs/workflow.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `tailnet=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
+End the report by handing off to devboard as [workflow.md](../../docs/workflow.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `remote=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
 
 Then stop. Do not start implementing, do not merge, do not touch `main`.
