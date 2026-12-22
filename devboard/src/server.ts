@@ -18,6 +18,8 @@ import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollLocal, refresh, registry
 
 setupConfig()
 const PORT = dashboardPort()
+// So the sessions it launches and everything else in this process use the port it serves on.
+process.env.DEVBOARD_PORT = String(PORT)
 // Under Bun's idle timeout, so an idle SSE stream is never cut.
 const HEARTBEAT_MS = 20_000
 // How soon a page retries a dropped stream: keeps reconnects inside OPEN_WAIT_MS.
@@ -222,7 +224,7 @@ if (import.meta.main) {
   Bun.serve({ port: PORT, hostname: '0.0.0.0', idleTimeout: 60, fetch: app.fetch })
   console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}`)
   if (!PREVIEW) {
-    registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid, boot: bootTime() })
+    registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid, boot: bootTime(), root: repoRoot() })
     process.on('exit', () => unregisterBoard(boardsDir(), PORT, process.pid))
     // A signal handler replaces the default exit, so each one exits itself.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit())
