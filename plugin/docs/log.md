@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-21
+* **No port in the repo config**: a repo's `devboard.json` holds no `port`, which is now a per-user setting, and setup no longer asks for one, in [repo-setup](/repo-setup.md#2-install-devboard).
 * **`remote=` in hand-offs**: skills give the `local=` and `remote=` URLs `devboard link` and `devboard serving` print (was `tailnet=`), and HTTPS from another device points at devboard's `remoteUrl` setting, in [workflow](/workflow.md#handing-off) and [workflow limits](/workflow.md#limits).
 
 ## 2026-12-20
