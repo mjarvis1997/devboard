@@ -38,7 +38,7 @@ function stub(
   replies: Record<string, string> = {},
   stdin: string | null = null,
   c: Config = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers } }),
-  host: string | null = null,
+  remote: string | null = null,
 ) {
   const calls: string[][] = []
   const disk: Record<string, string> = {}
@@ -54,7 +54,7 @@ function stub(
     config: () => c,
     setupConfig: () => c,
     configured: () => true,
-    tailnet: async () => host,
+    remote: async () => remote,
     out: (l) => out.push(l),
     err: (l) => err.push(l),
     stdin: async () => stdin,
@@ -80,13 +80,14 @@ function stub(
 }
 
 describe('linkLine', () => {
-  test('the board URLs with the issue in the hash; tailnet only with a host', () => {
-    expect(linkLine('7', 4300, 'mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 tailnet=http://mac.tail.ts.net:4300/#7')
+  test('the board URLs with the issue in the hash; remote only with a base URL', () => {
+    expect(linkLine('7', 4300, 'http://mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 remote=http://mac.tail.ts.net:4300/#7')
+    expect(linkLine('7', 4300, 'https://box.example.ts.net')).toBe('local=http://localhost:4300/#7 remote=https://box.example.ts.net:4300/#7')
     expect(linkLine('7', 4301, null)).toBe('local=http://localhost:4301/#7')
     expect(linkLine('ENG-45', 4301, null)).toBe('local=http://localhost:4301/#ENG-45')
   })
   test('with plan, the plan page', () => {
-    expect(linkLine('7', 4300, 'mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 tailnet=http://mac.tail.ts.net:4300/plan/7')
+    expect(linkLine('7', 4300, 'http://mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 remote=http://mac.tail.ts.net:4300/plan/7')
   })
 })
 
@@ -308,12 +309,18 @@ describe('cli helpers', () => {
   })
 
   test('serving prints the lock\'s checkout and the app URLs', async () => {
-    const s = stub({}, null, undefined, 'mac.tail.ts.net')
+    const s = stub({}, null, undefined, 'http://mac.tail.ts.net')
     expect(await cli(['serving'], s.deps)).toBe(0)
-    expect(s.out).toEqual(['worktree=/x branch=claude/7-z issue=7 app=http://localhost:3000 tailnet=http://mac.tail.ts.net:3000'])
+    expect(s.out).toEqual(['worktree=/x branch=claude/7-z issue=7 app=http://localhost:3000 remote=http://mac.tail.ts.net:3000'])
   })
 
-  test('serving without Tailscale leaves out tailnet', async () => {
+  test('serving with remoteUrl prints it with the app port', async () => {
+    const s = stub({}, null, undefined, 'https://box.example.ts.net')
+    expect(await cli(['serving'], s.deps)).toBe(0)
+    expect(s.out).toEqual(['worktree=/x branch=claude/7-z issue=7 app=http://localhost:3000 remote=https://box.example.ts.net:3000'])
+  })
+
+  test('serving without remoteUrl or Tailscale leaves out remote', async () => {
     const s = stub()
     expect(await cli(['serving'], s.deps)).toBe(0)
     expect(s.out).toEqual(['worktree=/x branch=claude/7-z issue=7 app=http://localhost:3000'])

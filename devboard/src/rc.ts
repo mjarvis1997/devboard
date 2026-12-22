@@ -8,7 +8,7 @@ import { openFlag } from './open'
 import { pluginDir } from './plugin'
 import { defaultRunnerOf, profilesFile, type Profile } from './profiles'
 import { runnerFor, type Runner } from './runners'
-import { tailnetHost } from './tailnet'
+import { loadSettings, remoteBase } from './settings'
 
 const CLI = new URL('./cli.ts', import.meta.url).pathname
 // Long enough for op's Touch ID prompt in the board's own `op run`.
@@ -135,9 +135,9 @@ async function ensureBoard(c: Config, root: string, port: number, profile: Profi
       return
     }
   }
-  const host = await tailnetHost()
+  const remote = await remoteBase(loadSettings())
   console.log(`local:   http://localhost:${port}`)
-  if (host) console.log(`tailnet: http://${host}:${port}`)
+  if (remote) console.log(`remote:  ${remote}:${port}`)
   console.log()
 }
 
