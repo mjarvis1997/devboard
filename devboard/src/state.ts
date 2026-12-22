@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { boardsDir, readBoards } from './boards'
-import { config, dashboardPort, repoRoot, stateDir } from './config'
+import { config, repoRoot, stateDir } from './config'
+import { dashboardPort } from './settings'
 import { codeHost, HostError, issueTracker } from './hosts'
 import { tmuxSessions } from './launch'
 import { readStations } from './locks'
@@ -142,7 +143,7 @@ export async function pollLocal() {
   registry.reconcile(await tmuxSessions())
   stations = readStations()
   // A preview lists no other boards.
-  boards = process.env.DEVBOARD_PREVIEW === '1' ? [] : readBoards(boardsDir(), dashboardPort(config()))
+  boards = process.env.DEVBOARD_PREVIEW === '1' ? [] : readBoards(boardsDir(), dashboardPort())
   refresh()
 }
 

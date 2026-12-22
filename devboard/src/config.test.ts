@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { KINDS } from './kinds'
-import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, stateDir, userConfigFile } from './config'
+import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, defaultConfig, expand, loadConfig, parseConfig, readConfig, stateDir, userConfigFile } from './config'
 
 const env = { TMPDIR: '/var/tmp/' }
 
@@ -15,7 +15,6 @@ describe('parseConfig', () => {
       sessionPrefix: 'dev',
       branchPrefix: 'claude/',
       runnerArgs: {},
-      port: 4300,
       stations: { testDb: null, servers: null },
       tracker: {},
       workflow: {
@@ -36,6 +35,8 @@ describe('parseConfig', () => {
     expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'dev-' }, env).branchPrefix).toBe('dev-')
     expect(defaultConfig('p').branchPrefix).toBe('claude/')
     expect(configKeys()).toContain('branchPrefix')
+    expect(defaultConfig('p')).not.toHaveProperty('port')
+    expect(configKeys()).not.toContain('port')
   })
 
   test('null stations are the same as omitted', () => {
@@ -105,8 +106,8 @@ describe('parseConfig', () => {
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: ['--model'] }, 'runnerArgs must be an object'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { codex: [] } }, 'unknown key runnerArgs.codex'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { claude: '--model m' } }, 'runnerArgs.claude must be an array of strings'],
-      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: '4301' }, 'port must be a port number'],
-      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 70000 }, 'port must be a port number'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4302 }, 'devboard.json: port is no longer read: remove it; to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/devboard.md#settings)'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 'x' }, 'port is no longer read: remove it; to choose one, set "port" in ~/.devboard/settings.json'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { db: {} } }, 'unknown key stations.db'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/x' } } }, 'stations.servers.down must be'],
@@ -221,8 +222,8 @@ describe('loadConfig', () => {
     const { root, env, user } = dirs()
     writeFileSync(user, '{ "project": ')
     expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: not valid JSON`)
-    writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" }, "port": "x" }')
-    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: port must be`)
+    writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" }, "port": 4301 }')
+    expect(() => loadConfig(root, env, '/h', origin)).toThrow(`${user}: port is no longer read`)
     writeFileSync(user, '{ "issues": { "kind": "github", "project": "u" }, "code": { "kind": "github" } }')
     const l = readConfig(root, env, '/h', origin)
     expect(l.config.issues.project).toBe('u')
@@ -258,14 +259,5 @@ describe('stateDir', () => {
 
   test('ignores TMPDIR', () => {
     expect(stateDir('/x/checkout', { TMPDIR: '/var/tmp' }, '/h', origin)).toBe('/h/.devboard/sessions/o/r')
-  })
-})
-
-describe('dashboardPort', () => {
-  test('DEVBOARD_PORT wins over the config port', () => {
-    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4301 }, env)
-    expect(dashboardPort(c, {})).toBe(4301)
-    expect(dashboardPort(c, { DEVBOARD_PORT: '4310' })).toBe(4310)
-    expect(dashboardPort(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }, env), {})).toBe(4300)
   })
 })

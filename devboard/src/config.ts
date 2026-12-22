@@ -42,8 +42,6 @@ export interface Config {
   branchPrefix: string
   // Runner type → args passed to every runner of that type, before the profile runner's own.
   runnerArgs: Record<string, string[]>
-  // The dashboard's port; DEVBOARD_PORT overrides it. Unique per repo, so two boards can run side by side.
-  port: number
   stations: { testDb: TestDbStation | null; servers: ServersStation | null }
   // Moment → actions for `devboard track`; a moment not in it runs nothing.
   tracker: Moments
@@ -51,7 +49,6 @@ export interface Config {
 }
 
 export const CONFIG_FILE = 'devboard.json'
-export const DEFAULT_PORT = 4300
 export const DEFAULT_BRANCH_PREFIX = 'claude/'
 export const DEFAULT_SERVE_PREFIX = `${WORKTREES_DIR}/serve-`
 // The default before 0.33; Stop serving still removes a serve worktree under it.
@@ -73,7 +70,6 @@ export function configKeys(): string[] {
     'branchPrefix',
     'runnerArgs',
     ...RUNNER_TYPES.map((t) => `runnerArgs.${t}`),
-    'port',
     'stations',
     'stations.testDb',
     'stations.testDb.lockDir',
@@ -87,6 +83,12 @@ export function configKeys(): string[] {
 }
 
 export class ConfigError extends Error {}
+
+// The port moved to ~/.devboard/settings.json in 0.38: how to keep one, for the config error and config set.
+export function portMoved(port: unknown): string {
+  const keep = isPort(port) ? `to keep port ${port}, set "port": ${port}` : 'to choose one, set "port"'
+  return `${keep} in ~/.devboard/settings.json (docs/devboard.md#settings)`
+}
 // No config at either location; unlike an invalid one, commands that need only a branch prefix carry on.
 export class NoConfigError extends ConfigError {}
 
@@ -100,7 +102,7 @@ function only(o: Obj, at: string, keys: readonly string[], label: string) {
   for (const k of Object.keys(o)) if (!keys.includes(k)) throw new ConfigError(`${label}: unknown key ${at}${k}`)
 }
 
-function isPort(v: unknown): v is number {
+export function isPort(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 65535
 }
 
@@ -158,7 +160,8 @@ function parse(raw: unknown, env: Record<string, string | undefined>, label: str
   if ('claudeArgs' in raw) {
     throw new ConfigError(`${label}: claudeArgs is no longer read: replace it with "runnerArgs": { "claude": ${JSON.stringify(raw.claudeArgs)} } (docs/devboard.md#configuration)`)
   }
-  only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'runnerArgs', 'port', 'stations', 'tracker', 'workflow'], label)
+  if ('port' in raw) throw new ConfigError(`${label}: port is no longer read: remove it; ${portMoved(raw.port)}`)
+  only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'runnerArgs', 'stations', 'tracker', 'workflow'], label)
   const issues = noProject ? (Object.freeze({ kind: 'github' }) as IssuesConfig) : parseIssues(raw.issues, label)
   const code = parseCode(raw.code, label)
   const sessionPrefix = str(raw, 'sessionPrefix', '', label, 'dev')!
@@ -175,8 +178,6 @@ function parse(raw: unknown, env: Record<string, string | undefined>, label: str
     if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) throw new ConfigError(`${label}: runnerArgs.${type} must be an array of strings`)
     runnerArgs[type] = [...args]
   }
-  const port = raw.port ?? DEFAULT_PORT
-  if (!isPort(port)) throw new ConfigError(`${label}: port must be a port number`)
 
   const stations = raw.stations ?? {}
   if (!isObj(stations)) throw new ConfigError(`${label}: stations must be an object`)
@@ -220,7 +221,7 @@ function parse(raw: unknown, env: Record<string, string | undefined>, label: str
   }
   const workflow = Object.freeze(Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, read(k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : '')])) as unknown as Workflow)
 
-  return Object.freeze({ issues, code, sessionPrefix, branchPrefix, runnerArgs: Object.freeze(runnerArgs), port, stations: Object.freeze({ testDb, servers }), tracker, workflow })
+  return Object.freeze({ issues, code, sessionPrefix, branchPrefix, runnerArgs: Object.freeze(runnerArgs), stations: Object.freeze({ testDb, servers }), tracker, workflow })
 }
 
 export function findRepoRoot(cwd = process.cwd()): string {
@@ -306,7 +307,6 @@ export function defaultConfig(project: string): Obj {
     sessionPrefix: 'dev',
     branchPrefix: DEFAULT_BRANCH_PREFIX,
     runnerArgs: {},
-    port: DEFAULT_PORT,
     stations: { testDb: null, servers: null },
     tracker: {},
     workflow: Object.fromEntries(WORKFLOW_KEYS.map((k) => [k, k === 'commitFormat' ? DEFAULT_COMMIT_FORMAT : ''])),
@@ -344,11 +344,6 @@ export function setupConfig(): Config {
 export function stateDir(root: string = repoRoot(), env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): string {
   const dir = join(devboardHome(env, home), 'sessions', repoKey(origin(root), root))
   return env.DEVBOARD_PREVIEW === '1' ? join(dir, 'preview') : dir
-}
-
-// The dashboard's port: DEVBOARD_PORT when set (a preview, or a launched session's hooks), else the config's.
-export function dashboardPort(c: Config, env: Record<string, string | undefined> = process.env): number {
-  return env.DEVBOARD_PORT ? Number(env.DEVBOARD_PORT) : c.port
 }
 
 // Tests only: use this config and root instead of reading the checkout's.

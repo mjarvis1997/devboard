@@ -229,10 +229,10 @@ describe('cli helpers', () => {
     expect(s.out).toEqual(['claude/', 'claude/5-fix-it'])
     const bad = stub()
     bad.deps.config = () => {
-      throw new ConfigError('devboard.json: port must be a port number')
+      throw new ConfigError('devboard.json: sessionPrefix must be letters, digits, and _')
     }
     expect(await cli(['branch', 'prefix'], bad.deps)).toBe(1)
-    expect(bad.err).toEqual(['devboard.json: port must be a port number'])
+    expect(bad.err).toEqual(['devboard.json: sessionPrefix must be letters, digits, and _'])
   })
 
   test('with no config: track prints one line and exits 0, running nothing', async () => {
@@ -299,7 +299,7 @@ describe('cli helpers', () => {
     const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['config'], s.deps)).toBe(0)
     expect(s.out[0]).toBe('file=/r/devboard.json')
-    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', runnerArgs: {}, port: 4300, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
+    expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', runnerArgs: {}, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
   })
 
   test('config workflow prints the defaults when the file has no workflow', async () => {
@@ -380,11 +380,10 @@ describe('config set', () => {
 
   test('numbers, strings, and arrays, in the file the config comes from', async () => {
     const s = withFile()
-    expect(await cli(['config', 'set', 'port', '4399'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'workflow.verify', 'bun test'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'runnerArgs.claude', '["--model","m"]'], s.deps)).toBe(0)
     expect(await cli(['config', 'set', 'stations.servers', 'null'], s.deps)).toBe(0)
-    expect(s.disk[USER]).toBe(JSON.stringify({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4399, workflow: { verify: 'bun test' }, runnerArgs: { claude: ['--model', 'm'] }, stations: { servers: null } }, null, 2) + '\n')
+    expect(s.disk[USER]).toBe(JSON.stringify({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, workflow: { verify: 'bun test' }, runnerArgs: { claude: ['--model', 'm'] }, stations: { servers: null } }, null, 2) + '\n')
   })
 
   test('issues.project is set in place', async () => {
@@ -404,14 +403,21 @@ describe('config set', () => {
     const s = withFile()
     expect(await cli(['config', 'set', 'prot', '1'], s.deps)).toBe(1)
     expect(s.err[0]).toContain('unknown key prot')
-    expect(await cli(['config', 'set', 'port', 'nope'], s.deps)).toBe(1)
-    expect(s.err[1]).toBe(`${USER}: port must be a port number`)
+    expect(await cli(['config', 'set', 'sessionPrefix', 'a-b'], s.deps)).toBe(1)
+    expect(s.err[1]).toBe(`${USER}: sessionPrefix must be letters, digits, and _`)
+    expect(s.disk[USER]).toBe('{"issues":{"kind":"github","project":"p"},"code":{"kind":"github"}}')
+  })
+
+  test('port points at the settings file and leaves the config alone', async () => {
+    const s = withFile()
+    expect(await cli(['config', 'set', 'port', '4302'], s.deps)).toBe(1)
+    expect(s.err).toEqual(['port is no longer read from devboard.json: to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/devboard.md#settings)'])
     expect(s.disk[USER]).toBe('{"issues":{"kind":"github","project":"p"},"code":{"kind":"github"}}')
   })
 
   test('with no config, points at init', async () => {
     const s = stub()
-    expect(await cli(['config', 'set', 'port', '1'], s.deps)).toBe(1)
+    expect(await cli(['config', 'set', 'sessionPrefix', 'x'], s.deps)).toBe(1)
     expect(s.err[0]).toContain('run devboard init')
   })
 })

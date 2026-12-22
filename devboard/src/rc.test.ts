@@ -6,9 +6,9 @@ const PLUGIN = '/pkg/plugin'
 
 describe('rcCommand', () => {
   test("op secrets: caffeinate, op run on the profile's env file, the plugin, the repo's pin, the profile's, then the passed args", () => {
-    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', port: 4301, runnerArgs: { claude: ['--model', 'm'] } })
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', runnerArgs: { claude: ['--model', 'm'] } })
     const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {} }
-    expect(rcCommand(c, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
+    expect(rcCommand(c, 4301, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
       cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'low', '--effort', 'high'],
       env: { DEVBOARD_PORT: '4301', DEVBOARD_PROFILE: 'work' },
     })
@@ -18,21 +18,22 @@ describe('rcCommand', () => {
   test('no secrets manager: the env file is loaded into the env, no caffeinate without it', () => {
     const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } })
     const read = (p: string) => (p === '/h/.env' ? 'GH_TOKEN=t\n' : '')
-    expect(rcCommand(c, { name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, [], () => false, read, null)).toEqual({
+    expect(rcCommand(c, 20000, { name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, [], () => false, read, null)).toEqual({
       cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
-      env: { DEVBOARD_PORT: '4300', DEVBOARD_PROFILE: 'me', GH_TOKEN: 't' },
+      env: { DEVBOARD_PORT: '20000', DEVBOARD_PROFILE: 'me', GH_TOKEN: 't' },
     })
   })
 })
 
 describe('stopBoard', () => {
-  const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', port: 4301 })
+  const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
   // `answers` is what the port check returns, in order; the last one repeats.
   function deps(killed: boolean, answers: boolean[]) {
     const seen = { kills: [] as string[], ports: [] as number[], sleeps: [] as number[] }
     let i = 0
     return {
       seen,
+      port: () => 4301,
       kill: async (session: string) => {
         seen.kills.push(session)
         return killed
