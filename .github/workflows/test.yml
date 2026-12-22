@@ -23,6 +23,25 @@ jobs:
       - run: bun run typecheck
         working-directory: devboard
 
+  devboard-macos:
+    # Pushes to main only: keeps PR checks fast, and it isn't a required check.
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun test
+        working-directory: devboard
+
+      - run: bun run typecheck
+        working-directory: devboard
+
   plugin:
     runs-on: ubuntu-latest
     steps:
