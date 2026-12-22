@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-21
+* **Per-user sessions and boards**: each repo's sessions registry is kept in `~/.devboard/sessions/<owner>/<repo>/` (a preview's in its `preview/` folder) and the registry of running boards in `~/.devboard/boards/`, instead of the temp folder, so users sharing a machine keep their own state; a boards entry from before the last boot is dropped, in [Upgrading](/devboard.md#upgrading), [Profiles](/devboard.md#profiles), [Previewing a branch](/devboard.md#previewing-a-branch), [Sessions](/devboard.md#sessions), and [Other boards](/devboard.md#other-boards).
+
 ## 2026-12-20
 * **Running without a config**: in a repo with no `devboard.json`, the skills' commands still run: `plan`, `branch`, and `worktree` need only the repo root, and with a GitHub origin `config`, `auth`, `issue …`, `pr …`, and `status` run on GitHub defaults with no project board, `track` prints one line, and doctor's config line fails with `devboard init`. With another origin they fail naming `devboard init`; the board and its commands still need a config, in [Running without a config](/devboard.md#running-without-a-config), [Configuration](/devboard.md#configuration), [doctor](/devboard.md#doctor), and [Plans](/devboard.md#plans).
 
