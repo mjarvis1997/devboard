@@ -29,10 +29,10 @@ describe('branches', () => {
   })
 
   test('other prefixes are used as written, and matched literally', () => {
-    for (const prefix of ['feature/', 'jarvis-', 'a.b/']) {
+    for (const prefix of ['feature/', 'dev-', 'a.b/']) {
       expect(parseWorkBranch(workBranch('24', 'A ticket', prefix), prefix)).toEqual({ issue: '24', slug: 'a-ticket' })
     }
-    expect(workBranch('24', 'A ticket', 'jarvis-')).toBe('jarvis-24-a-ticket')
+    expect(workBranch('24', 'A ticket', 'dev-')).toBe('dev-24-a-ticket')
     expect(parseWorkBranch('axb/24-x', 'a.b/')).toBeNull()
     expect(parseWorkBranch('claude/24-x', 'feature/')).toBeNull()
   })
