@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dashboardPort, loadSettings, parseSettings, previewPort, remoteBase, settingsFile } from './settings'
+import { dashboardPort, listenFailure, loadSettings, parseSettings, previewPort, remoteBase, settingsFile } from './settings'
 
 const FILE = '/h/.devboard/settings.json'
 
@@ -15,12 +15,12 @@ describe('settingsFile', () => {
 
 describe('parseSettings', () => {
   test('an empty object leaves remoteUrl unset and the port at 20000', () => {
-    expect(parseSettings({}, FILE)).toEqual({ remoteUrl: null, port: 20000 })
+    expect(parseSettings({}, FILE)).toEqual({ remoteUrl: null, port: 20000, host: '0.0.0.0' })
   })
 
   test('accepts a port from 1 to 65534, leaving remoteUrl alone', () => {
-    expect(parseSettings({ port: 21000 }, FILE)).toEqual({ remoteUrl: null, port: 21000 })
-    expect(parseSettings({ port: 65534, remoteUrl: 'https://box' }, FILE)).toEqual({ remoteUrl: 'https://box', port: 65534 })
+    expect(parseSettings({ port: 21000 }, FILE)).toEqual({ remoteUrl: null, port: 21000, host: '0.0.0.0' })
+    expect(parseSettings({ port: 65534, remoteUrl: 'https://box' }, FILE)).toEqual({ remoteUrl: 'https://box', port: 65534, host: '0.0.0.0' })
   })
 
   test('rejects a port outside 1 to 65534, a fraction, and a string, naming the file', () => {
@@ -39,6 +39,13 @@ describe('parseSettings', () => {
       expect(() => parseSettings({ remoteUrl: v }, FILE)).toThrow(`${FILE}: remoteUrl must be an http or https scheme and host`)
   })
 
+  test('accepts host 0.0.0.0 or 127.0.0.1, and rejects any other address', () => {
+    expect(parseSettings({ host: '127.0.0.1' }, FILE).host).toBe('127.0.0.1')
+    expect(parseSettings({ host: '0.0.0.0' }, FILE).host).toBe('0.0.0.0')
+    for (const v of ['localhost', '::1', '100.64.0.1', '', 1])
+      expect(() => parseSettings({ host: v }, FILE)).toThrow(`${FILE}: host must be "0.0.0.0" (every address) or "127.0.0.1"`)
+  })
+
   test('rejects unknown keys and a non-object', () => {
     expect(() => parseSettings({ remoteURL: 'https://box' }, FILE)).toThrow(`${FILE}: unknown key remoteURL`)
     expect(() => parseSettings([], FILE)).toThrow('must be a JSON object')
@@ -49,7 +56,7 @@ describe('loadSettings', () => {
   const dir = mkdtempSync(join(tmpdir(), 'devboard-settings-'))
 
   test('a missing file is the defaults', () => {
-    expect(loadSettings(join(dir, 'none.json'))).toEqual({ remoteUrl: null, port: 20000 })
+    expect(loadSettings(join(dir, 'none.json'))).toEqual({ remoteUrl: null, port: 20000, host: '0.0.0.0' })
   })
 
   test('bad JSON is an error naming the file', () => {
@@ -61,7 +68,7 @@ describe('loadSettings', () => {
   test('reads remoteUrl', () => {
     const file = join(dir, 'ok.json')
     writeFileSync(file, '{"remoteUrl": "https://box.example.ts.net/"}')
-    expect(loadSettings(file)).toEqual({ remoteUrl: 'https://box.example.ts.net', port: 20000 })
+    expect(loadSettings(file)).toEqual({ remoteUrl: 'https://box.example.ts.net', port: 20000, host: '0.0.0.0' })
   })
 })
 
@@ -88,12 +95,24 @@ describe('remoteBase', () => {
       asked = true
       return 'mac.tail.ts.net'
     }
-    expect(await remoteBase({ remoteUrl: 'https://box.example.ts.net', port: 20000 }, tailnet)).toBe('https://box.example.ts.net')
+    expect(await remoteBase({ remoteUrl: 'https://box.example.ts.net', port: 20000, host: '0.0.0.0' }, tailnet)).toBe('https://box.example.ts.net')
     expect(asked).toBe(false)
   })
 
   test('falls back to the tailnet name over http, and null without either', async () => {
-    expect(await remoteBase({ remoteUrl: null, port: 20000 }, async () => 'mac.tail.ts.net')).toBe('http://mac.tail.ts.net')
-    expect(await remoteBase({ remoteUrl: null, port: 20000 }, async () => null)).toBeNull()
+    expect(await remoteBase({ remoteUrl: null, port: 20000, host: '0.0.0.0' }, async () => 'mac.tail.ts.net')).toBe('http://mac.tail.ts.net')
+    expect(await remoteBase({ remoteUrl: null, port: 20000, host: '0.0.0.0' }, async () => null)).toBeNull()
+  })
+})
+
+describe('listenFailure', () => {
+  test('on 0.0.0.0 it points at a forwarder and the host setting', () => {
+    expect(listenFailure('0.0.0.0', 20100)).toContain('port 20100 is in use on 0.0.0.0')
+    expect(listenFailure('0.0.0.0', 20100)).toContain('set "host": "127.0.0.1"')
+  })
+
+  test('on 127.0.0.1 it says to stop what holds the port, with no host advice', () => {
+    expect(listenFailure('127.0.0.1', 20100)).toContain('port 20100 is in use on 127.0.0.1')
+    expect(listenFailure('127.0.0.1', 20100)).not.toContain('"host"')
   })
 })
