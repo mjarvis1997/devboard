@@ -52,19 +52,20 @@ If a run fails, re-run it from the Actions tab: it skips a version that is alrea
 - **0.28**: every `devboard.json` must declare its tracker and code host, and `project` moves into the tracker: replace `"project": "<board title>"` with `"issues": { "kind": "github", "project": "<board title>" }` and add `"code": { "kind": "github" }` ([Configuration](#configuration)). Until then devboard stops with an error that shows the change.
 - **0.31**: `claudeArgs` is gone. In `devboard.json`, replace `"claudeArgs": [...]` with `"runnerArgs": { "claude": [...] }` ([Configuration](#configuration)); in a profile in `~/.devboard/profiles.json`, with `"runners": { "claude": { "type": "claude", "args": [...] } }` ([Profiles](#profiles)). Until then devboard stops with an error that shows the change.
 - **0.36**: the sessions registry and the registry of running boards moved from the temp folder to `~/.devboard` ([Sessions](#sessions), [Other boards](#other-boards)). The old files are ignored, sessions still in tmux show as `running` until their next hook, and a board still running an older devboard doesn't show in the repo switcher until it is restarted.
+- **0.37**: the URL for other devices that `devboard link`, `serving`, `start`, `preview`, and `rc` print is now `remote` (`remote=` / `remote:`), not `tailnet`; a script that reads `tailnet=` must read `remote=`. It holds the tailnet URL as before, or the [`remoteUrl` setting](#settings) when that is set.
 
 ## Starting it
 
-Tailscale is optional. With it running, devboard also prints and links a tailnet URL for other devices; without it everything works on localhost.
+Tailscale is optional. With it running, devboard also prints and links a tailnet URL for other devices; without it everything works on localhost. To reach the machine another way, such as over HTTPS through a proxy, set [`remoteUrl`](#settings).
 
 From the root of a repo with a [`devboard.json`](#configuration), committed or per-user:
 
 ```bash
-# prints the local and tailnet URLs, and opens the board in the browser
+# prints the local and remote URLs, and opens the board in the browser
 devboard start
 ```
 
-`devboard start` ([`src/cli.ts`](../src/cli.ts)) takes your GitHub username from `GITHUB_USERNAME` (the claim; falling back to a personal `gh` keyring login if you have one), builds the page when run from a source checkout whose `web/dist` is missing or older than its sources, prints the local URL and, when Tailscale is installed (`tailscale` on `PATH` or the macOS app), the tailnet URL, and runs the server in the repo root. It runs as one of your [profiles](#profiles): the one named by `DEVBOARD_PROFILE`, else your default, and it refuses to start when you have none. With the profile's `secrets: "op"` the server runs under one `op run --env-file=<envFile>`, so the server's `gh` and every session it launches act as the profile's account without another Touch ID prompt; with `secrets: "none"` Bun loads its `envFile` (if set) as plain values. It runs under `caffeinate -is` when `caffeinate` exists (macOS), keeping the laptop awake for the sessions. It listens on `devboard.json`'s `port` (default 4300; `DEVBOARD_PORT` overrides it): open `http://localhost:4300`, or `http://<machine>.<tailnet>.ts.net:4300` from a phone; plain http is fine for a dashboard. Give each repo on a laptop its own `port`, so two boards can run at once and each session's hooks reach its own. Once it is serving, the board opens in the default browser at its local URL ([`src/open.ts`](../src/open.ts)), unless a devboard page on the laptop reconnects within a few seconds (so a restart adds no second tab) or the launch came over SSH. SSH is read from the launching shell's environment, so inside tmux it is whoever started that tmux session that counts, not who is attached to it now. A foreground `devboard start` is stopped with Ctrl-C, and a board `rc` started with [`devboard stop`](#stop).
+`devboard start` ([`src/cli.ts`](../src/cli.ts)) takes your GitHub username from `GITHUB_USERNAME` (the claim; falling back to a personal `gh` keyring login if you have one), builds the page when run from a source checkout whose `web/dist` is missing or older than its sources, prints the local URL and, under `remote:`, the URL for other devices: [`remoteUrl`](#settings) with the port when set, else the tailnet URL when Tailscale is installed (`tailscale` on `PATH` or the macOS app), and runs the server in the repo root. It runs as one of your [profiles](#profiles): the one named by `DEVBOARD_PROFILE`, else your default, and it refuses to start when you have none. With the profile's `secrets: "op"` the server runs under one `op run --env-file=<envFile>`, so the server's `gh` and every session it launches act as the profile's account without another Touch ID prompt; with `secrets: "none"` Bun loads its `envFile` (if set) as plain values. It runs under `caffeinate -is` when `caffeinate` exists (macOS), keeping the laptop awake for the sessions. It listens on `devboard.json`'s `port` (default 4300; `DEVBOARD_PORT` overrides it): open `http://localhost:4300`, or `http://<machine>.<tailnet>.ts.net:4300` from a phone; plain http is fine for a dashboard. Give each repo on a laptop its own `port`, so two boards can run at once and each session's hooks reach its own. Once it is serving, the board opens in the default browser at its local URL ([`src/open.ts`](../src/open.ts)), unless a devboard page on the laptop reconnects within a few seconds (so a restart adds no second tab) or the launch came over SSH. SSH is read from the launching shell's environment, so inside tmux it is whoever started that tmux session that counts, not who is attached to it now. A foreground `devboard start` is stopped with Ctrl-C, and a board `rc` started with [`devboard stop`](#stop).
 
 ### rc
 
@@ -78,7 +79,7 @@ So `_rc` works from any workspace. In a checkout with no `devboard.json`, commit
 
 ### Profiles
 
-A profile is a token and the runners of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.devboard/profiles.json`. `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): it holds the profiles, their env files, your [plans](#plans), each repo's [sessions](#sessions) registry, and the registry of [running boards](#other-boards), and `DEVBOARD_HOME` names another folder for all of them. Versions before 0.16 kept profiles in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`; devboard no longer reads either, and [`devboard doctor`](#doctor) and `devboard rc` print the command that moves them:
+A profile is a token and the runners of your own, kept outside any repo ([`src/profiles.ts`](../src/profiles.ts)). Every session and board runs as one, so which GitHub account acts in a repo is each developer's choice, not something the repo commits. They live in `~/.devboard/profiles.json`. `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): it holds the profiles, their env files, your [plans](#plans), each repo's [sessions](#sessions) registry, the registry of [running boards](#other-boards), and your [settings](#settings), and `DEVBOARD_HOME` names another folder for all of them. Versions before 0.16 kept profiles in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`; devboard no longer reads either, and [`devboard doctor`](#doctor) and `devboard rc` print the command that moves them:
 
 ```jsonc
 {
@@ -173,6 +174,23 @@ Which token depends on who owns the repos the profile is for:
 
 A classic token of your own doesn't fit: its `repo` scope is read and write on every private repo you can reach, in every organization. Any of these tokens limits what the session can do on GitHub, not on disk: a session can still read any checkout on the laptop.
 
+### Settings
+
+`~/.devboard/settings.json` (under `DEVBOARD_HOME` when that is set) holds your per-user settings ([`src/settings.ts`](../src/settings.ts)). It is optional: with no file, devboard uses the defaults.
+
+```jsonc
+{
+  // the scheme and host other devices reach this machine at; default none
+  "remoteUrl": "https://box.example.ts.net"
+}
+```
+
+`remoteUrl` is the address in the links devboard prints for other devices: `remote:` from `start`, `preview`, and `rc`, and `remote=` from `link` and `serving`. It is a scheme (`http` or `https`) and host with no port or path; a trailing `/` is fine. devboard appends each board's or dev server's own port, so `devboard link 7` prints `remote=https://box.example.ts.net:4300/#7`. When it is set it replaces the tailnet URL, with or without Tailscale; unset, `remote` is the tailnet URL over plain http, and absent without Tailscale.
+
+The proxy behind it is yours to set up: devboard assumes it listens on the same port as each board and dev server and forwards to that port on localhost, for example `tailscale serve --bg --https=4300 http://localhost:4300` for a board on 4300. The page's own links (the [repo switcher](#the-page) and the served app's link) still use the host the page was opened on.
+
+An unknown key, invalid JSON, or a `remoteUrl` with a port or path is an error naming the file, in every command that reads it.
+
 ### shell
 
 `devboard shell` prints shell functions for `~/.zshrc` (bash works too) that work in every repo, so no repo needs its own aliases ([`src/shell.ts`](../src/shell.ts)):
@@ -214,9 +232,9 @@ The code host and tracker supply their own lines; for GitHub they need `gh` auth
 
 `devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `runnerArgs.claude` or `stations.servers.up`), for scripts and skills that share it; `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command. A missing key, or one that is `null` (a station that is off), exits 1 with no output; an absent `workflow` prints with every key at its default. `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in. `devboard config set <key> <value>` changes one dotted key in the file the config comes from: the value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was. `/devboard:setup` sets a repo up with `init` and `config set` alone.
 
-`devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<id> app=http://localhost:<appPort> tailnet=http://<host>:<appPort>` (no `tailnet=` without Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
+`devboard serving` prints what the servers station is serving, from its `servers.lock`, as one line: `worktree=<path> branch=<ref> issue=<id> app=http://localhost:<appPort> remote=<remote>:<appPort>` (no `remote=` without [`remoteUrl`](#settings) or Tailscale). It prints nothing when nothing is served, and exits 1 when the station isn't configured. The `serve` skill uses it to find the served worktree and its URLs.
 
-`devboard link <issue>` prints this repo's dashboard URLs for one issue, as one line: `local=http://localhost:<port>/#<issue> tailnet=http://<host>:<port>/#<issue>` (no `tailnet=` without Tailscale), with the port as `devboard start` picks it. The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)). `devboard link --plan <issue>` prints the issue's [plan page](#the-page) instead (`/plan/<issue>` in place of `/#<issue>`), which `/p` gives when it finishes a plan.
+`devboard link <issue>` prints this repo's dashboard URLs for one issue, as one line: `local=http://localhost:<port>/#<issue> remote=<remote>:<port>/#<issue>` (no `remote=` without [`remoteUrl`](#settings) or Tailscale), with the port as `devboard start` picks it. The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)). `devboard link --plan <issue>` prints the issue's [plan page](#the-page) instead (`/plan/<issue>` in place of `/#<issue>`), which `/p` gives when it finishes a plan.
 
 `devboard plan dir` creates this repo's per-user [plan folder](#plans) and prints it; `devboard plan path <issue>` prints the issue's plan file in it. Skills take plan paths from these and never build them by hand. `devboard worktree add|remove <name>` makes and removes a session's [worktree](#worktrees).
 

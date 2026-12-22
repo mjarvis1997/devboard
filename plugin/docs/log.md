@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-21
+* **`remote=` in hand-offs**: skills give the `local=` and `remote=` URLs `devboard link` and `devboard serving` print (was `tailnet=`), and HTTPS from another device points at devboard's `remoteUrl` setting, in [workflow](/workflow.md#handing-off) and [workflow limits](/workflow.md#limits).
+
 ## 2026-12-20
 * **Skills without setup**: the skills work in a repo with no `devboard.json` and a GitHub origin, on GitHub defaults with no project board; setup adds the board, tracker moments, workflow settings, and dev servers, in [repo-setup](/repo-setup.md#2-install-devboard).
 
