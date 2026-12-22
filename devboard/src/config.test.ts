@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { KINDS } from './kinds'
-import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, userConfigFile } from './config'
+import { configKeys, ConfigError, DEFAULT_COMMIT_FORMAT, dashboardPort, defaultConfig, expand, loadConfig, parseConfig, readConfig, stateDir, userConfigFile } from './config'
 
 const env = { TMPDIR: '/var/tmp/' }
 
@@ -237,6 +237,27 @@ describe('loadConfig', () => {
     const l = readConfig(root, env, '/h', origin)
     expect(l.config.issues.project).toBe('c')
     expect(l.source).toEqual({ path: join(root, 'devboard.json'), committed: true })
+  })
+})
+
+describe('stateDir', () => {
+  const origin = () => 'git@github.com:o/r.git'
+
+  test('is keyed by the origin under the devboard folder', () => {
+    expect(stateDir('/x/checkout', {}, '/h', origin)).toBe('/h/.devboard/sessions/o/r')
+    expect(stateDir('/x/checkout', { DEVBOARD_HOME: '/d' }, '/h', origin)).toBe('/d/sessions/o/r')
+  })
+
+  test('falls back to the checkout name without a GitHub origin', () => {
+    expect(stateDir('/x/checkout', {}, '/h', () => null)).toBe('/h/.devboard/sessions/local/checkout')
+  })
+
+  test('a preview keeps its own folder', () => {
+    expect(stateDir('/x/checkout', { DEVBOARD_PREVIEW: '1' }, '/h', origin)).toBe('/h/.devboard/sessions/o/r/preview')
+  })
+
+  test('ignores TMPDIR', () => {
+    expect(stateDir('/x/checkout', { TMPDIR: '/var/tmp' }, '/h', origin)).toBe('/h/.devboard/sessions/o/r')
   })
 })
 
