@@ -32,6 +32,12 @@ A PR that changes what the devboard package ships bumps `version` in `devboard/p
 
 While the version is 0.x, bump the minor for new or changed behaviour and the patch for a fix that changes nothing else. Bump once per PR, from the version on `main`; if `main` has moved past it by the time the PR is rebased, bump again from there. Merging the bump is the release ([Releasing](./devboard/docs/devboard.md#releasing)).
 
+## Public repo
+
+This repo is public. Don't write details of specific machines or people (machine or tailnet hostnames, hardware models, usernames, home-directory paths, email addresses) into checked-in files, commit messages, or issue and PR bodies; describe things generically, with placeholders like `<machine>.<tailnet>.ts.net` and `~/Code/<repo>` in docs, examples and tests.
+
+The repo's own GitHub owner and slug are allowed where they name the repo (repo URLs, plugin manifests, the marketplace owner).
+
 ## Commits and PRs
 
 Sessions push only `claude/*` branches and open PRs; humans merge, and the release workflow pushes the release tag when a devboard version bump merges ([Releasing](./devboard/docs/devboard.md#releasing)). Don't add Co-Authored-By or Claude-Session trailers to commits, or a "Generated with Claude Code" footer or session link to PR bodies: sessions commit as the bot or as the user, which already attributes the work.
