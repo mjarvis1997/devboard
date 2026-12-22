@@ -7,7 +7,7 @@ An opinionated process for taking a GitHub issue to a merged PR with Claude Code
 
 ## Setup
 
-You need [Bun](https://bun.sh) 1.3 or later and [Claude Code](https://claude.com/claude-code). 1Password and Tailscale are optional.
+You need [Bun](https://bun.sh) 1.3 or later and [Claude Code](https://claude.com/claude-code). 1Password and Tailscale are optional. devboard runs on macOS and Linux, both tested in CI; Windows support is planned.
 
 ### 1. Install devboard
 

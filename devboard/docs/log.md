@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-21
+* **Platforms**: devboard runs on macOS and Linux, both tested in CI (macOS on pushes to `main`), and Windows support is planned, in [Install](/devboard.md#install) and [Releasing](/devboard.md#releasing).
 * **Per-user sessions and boards**: each repo's sessions registry is kept in `~/.devboard/sessions/<owner>/<repo>/` (a preview's in its `preview/` folder) and the registry of running boards in `~/.devboard/boards/`, instead of the temp folder, so users sharing a machine keep their own state; a boards entry from before the last boot is dropped, in [Upgrading](/devboard.md#upgrading), [Profiles](/devboard.md#profiles), [Previewing a branch](/devboard.md#previewing-a-branch), [Sessions](/devboard.md#sessions), and [Other boards](/devboard.md#other-boards).
 
 ## 2026-12-20
