@@ -45,7 +45,7 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     read: (p) => files[p] ?? null,
     readUser: (p) => user[p] ?? null,
     listening: async () => over.listening ?? false,
-    port: { port: 20000, from: '/h/.devboard/settings.json' },
+    port: { port: 20000, from: '/h/.devboard/settings.json', host: '0.0.0.0' },
     owner: () => (over.owner ? { name: 'x', port: 20000, pid: 1, root: over.owner } : null),
     home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
@@ -207,8 +207,8 @@ describe('doctor', () => {
 
   test('the port line names its source and the preview port; another checkout on it is info', async () => {
     const port = async (over: Parameters<typeof deps>[0]) => (await doctor(c, deps(over))).filter((r) => r.name.startsWith('devboard port'))
-    expect(await port({})).toEqual([{ name: 'devboard port', status: 'ok', group: 'required', detail: '20000 from /h/.devboard/settings.json, previews on 20001 (free)' }])
-    expect((await port({ listening: true, owner: '/r' })).map((r) => r.detail)).toEqual(['20000 from /h/.devboard/settings.json, previews on 20001 (a devboard is serving)'])
+    expect(await port({})).toEqual([{ name: 'devboard port', status: 'ok', group: 'required', detail: '20000 from /h/.devboard/settings.json, previews on 20001, on 0.0.0.0 (free)' }])
+    expect((await port({ listening: true, owner: '/r' })).map((r) => r.detail)).toEqual(['20000 from /h/.devboard/settings.json, previews on 20001, on 0.0.0.0 (a devboard is serving)'])
     expect((await port({ listening: true, owner: '/code/other' }))[1]).toMatchObject({ name: 'devboard port in use', status: 'info', detail: 'by the board for /code/other' })
   })
 

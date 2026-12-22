@@ -30,8 +30,8 @@ export interface DoctorDeps {
   // The profile sessions here run as, with its env file's text (null when it has none or it is missing).
   profile: { profile: Profile; text: string | null } | { error: string }
   listening: (port: number) => Promise<boolean>
-  // The board port, and where it came from: DEVBOARD_PORT or the settings file.
-  port: { port: number; from: string }
+  // The board port, and where it came from: DEVBOARD_PORT or the settings file; and the address it listens on.
+  port: { port: number; from: string; host: string }
   // The running board registered on a port, or null.
   owner: (port: number) => RegisteredBoard | null
   // The per-user devboard folder, and the pre-0.16 folders still on disk.
@@ -80,9 +80,9 @@ async function laptop(d: DoctorDeps): Promise<Line[]> {
 }
 
 async function board(d: DoctorDeps): Promise<Line[]> {
-  const { port, from } = d.port
+  const { port, from, host } = d.port
   const listening = await d.listening(port)
-  const line = ok('devboard port', `${port} from ${from}, previews on ${port + 1} (${listening ? 'a devboard is serving' : 'free'})`)
+  const line = ok('devboard port', `${port} from ${from}, previews on ${port + 1}, on ${host} (${listening ? 'a devboard is serving' : 'free'})`)
   const other = listening ? d.owner(port) : null
   if (!other?.root || other.root === d.root) return [line]
   return [line, info('devboard port in use', `by the board for ${other.root}`, 'one board runs at a time: devboard stop there before starting this one, or set "port" in ~/.devboard/settings.json')]

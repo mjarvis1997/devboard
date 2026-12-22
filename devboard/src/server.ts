@@ -4,7 +4,7 @@ import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
 import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
 import { repoRoot, setupConfig } from './config'
-import { dashboardPort } from './settings'
+import { dashboardPort, listenFailure, loadSettings } from './settings'
 import { streamSSE } from 'hono/streaming'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
@@ -36,7 +36,8 @@ let openStreams = 0
 let localPageSeen = false
 
 // Loopback and Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) only: the server listens on
-// 0.0.0.0 for the tailnet, and must not take launches from the rest of the LAN.
+// 0.0.0.0 for the tailnet, and must not take launches from the rest of the LAN. Behind a forwarder
+// on 127.0.0.1 every request is loopback, so the forwarder decides who gets in.
 export function allowedAddress(addr: string | undefined): boolean {
   if (!addr) return false
   const v4 = addr.replace(/^::ffff:/, '')
@@ -220,8 +221,15 @@ app.get('*', async (c) => {
 
 if (import.meta.main) {
   startPolling()
-  // 0.0.0.0 so the tailnet can reach it; the middleware above limits who may.
-  Bun.serve({ port: PORT, hostname: '0.0.0.0', idleTimeout: 60, fetch: app.fetch })
+  // 0.0.0.0 by default so the tailnet can reach it; the middleware above limits who may.
+  const host = loadSettings().host
+  try {
+    Bun.serve({ port: PORT, hostname: host, idleTimeout: 60, fetch: app.fetch })
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'EADDRINUSE') throw e
+    console.error(listenFailure(host, PORT))
+    process.exit(1)
+  }
   console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}`)
   if (!PREVIEW) {
     registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid, boot: bootTime(), root: repoRoot() })

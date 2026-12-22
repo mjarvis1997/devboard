@@ -143,7 +143,7 @@ const realDeps: Deps = {
         return existsSync(file) ? readFileSync(file, 'utf8') : null
       },
       listening: serving,
-      port: process.env.DEVBOARD_PORT ? { port: dashboardPort(), from: 'DEVBOARD_PORT' } : { port: dashboardPort(), from: settingsFile() },
+      port: { port: dashboardPort(), from: process.env.DEVBOARD_PORT ? 'DEVBOARD_PORT' : settingsFile(), host: loadSettings().host },
       owner: (port) => boardOnPort(boardsDir(), port),
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
