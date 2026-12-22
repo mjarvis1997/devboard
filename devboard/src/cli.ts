@@ -16,7 +16,7 @@ import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
-import { tailnetHost } from './tailnet'
+import { loadSettings, remoteBase } from './settings'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
@@ -84,7 +84,8 @@ export interface Deps {
   setupConfig: () => Config
   // Whether the repo has a config, committed or per-user.
   configured: () => boolean
-  tailnet: () => Promise<string | null>
+  // Base URL for other devices, without a port; null when there is none.
+  remote: () => Promise<string | null>
   out: (line: string) => void
   err: (line: string) => void
   // Piped stdin, or null at a terminal.
@@ -121,7 +122,7 @@ const realDeps: Deps = {
   config,
   setupConfig,
   configured: isConfigured,
-  tailnet: () => tailnetHost(),
+  remote: () => remoteBase(loadSettings()),
   out: (line) => console.log(line),
   err: (line) => console.error(line),
   stdin: async () => (process.stdin.isTTY ? null : await new Response(Bun.stdin.stream()).text()),
@@ -440,22 +441,22 @@ function configSet(key: string, value: string, deps: Deps): number {
   return 0
 }
 
-// One line of key=value fields, for skills to read; tailnet= only with a tailnet host.
-export function servingLine(holder: LockEntry, appPort: number, host: string | null): string {
+// One line of key=value fields, for skills to read; remote= only with a remote base URL.
+export function servingLine(holder: LockEntry, appPort: number, remote: string | null): string {
   const fields = [
     `worktree=${holder.root ?? ''}`,
     `branch=${holder.branch ?? ''}`,
     `issue=${holder.issue ?? ''}`,
     `app=http://localhost:${appPort}`,
-    ...(host ? [`tailnet=http://${host}:${appPort}`] : []),
+    ...(remote ? [`remote=${remote}:${appPort}`] : []),
   ]
   return fields.join(' ')
 }
 
-// The page highlights the card named by the hash, or with `plan` the issue's plan page; tailnet= only with a tailnet host.
-export function linkLine(issue: IssueId, port: number, host: string | null, plan = false): string {
+// The page highlights the card named by the hash, or with `plan` the issue's plan page; remote= only with a remote base URL.
+export function linkLine(issue: IssueId, port: number, remote: string | null, plan = false): string {
   const path = plan ? planPath(issue) : `/#${encodeURIComponent(issue)}`
-  return [`local=http://localhost:${port}${path}`, ...(host ? [`tailnet=http://${host}:${port}${path}`] : [])].join(' ')
+  return [`local=http://localhost:${port}${path}`, ...(remote ? [`remote=${remote}:${port}${path}`] : [])].join(' ')
 }
 
 // Newest mtime under dir, skipping skip.
@@ -499,10 +500,10 @@ async function start(): Promise<number> {
   const port = String(dashboardPort(c))
   const me = await githubUsername()
   await buildPageIfStale()
-  const host = await tailnetHost()
+  const remote = await remoteBase(loadSettings())
   console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
   console.log(`local:   http://localhost:${port}`)
-  if (host) console.log(`tailnet: http://${host}:${port}`)
+  if (remote) console.log(`remote:  ${remote}:${port}`)
   const proc = Bun.spawn(serverCommand(profile, (cmd) => Bun.which(cmd) !== null), {
     cwd: root,
     // DEVBOARD_PROFILE, so the sessions the server launches use this profile's env file and Claude args.
@@ -521,10 +522,10 @@ async function preview(root: string): Promise<number> {
   setupConfig()
   const profile = activeProfile()
   await buildPage()
-  const host = await tailnetHost()
+  const remote = await remoteBase(loadSettings())
   console.log(`devboard preview of ${PKG} for ${repoRoot()}`)
   console.log(`local:   http://localhost:${PREVIEW_PORT}`)
-  if (host) console.log(`tailnet: http://${host}:${PREVIEW_PORT}`)
+  if (remote) console.log(`remote:  ${remote}:${PREVIEW_PORT}`)
   const envFile = profile?.envFile && profile.secrets === 'none' ? [`--env-file=${profile.envFile}`] : []
   const proc = Bun.spawn(['bun', ...envFile, 'run', SERVER], {
     cwd: repoRoot(),
@@ -628,14 +629,14 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         return 1
       }
       const holder = readStations({ testDb: null, servers }, undefined, c.branchPrefix).servers?.holder
-      if (holder) deps.out(servingLine(holder, servers.appPort, await deps.tailnet()))
+      if (holder) deps.out(servingLine(holder, servers.appPort, await deps.remote()))
       return 0
     }
     case 'link': {
       const plan = rest[0] === '--plan'
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
-      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.setupConfig()), await deps.tailnet(), plan))
+      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.setupConfig()), await deps.remote(), plan))
       return 0
     }
     case 'status': {
