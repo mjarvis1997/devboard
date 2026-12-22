@@ -33,7 +33,7 @@ describe('parseConfig', () => {
 
   test('branchPrefix: a custom value is kept, as written', () => {
     expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'feature/' }, env).branchPrefix).toBe('feature/')
-    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'jarvis-' }, env).branchPrefix).toBe('jarvis-')
+    expect(parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, branchPrefix: 'dev-' }, env).branchPrefix).toBe('dev-')
     expect(defaultConfig('p').branchPrefix).toBe('claude/')
     expect(configKeys()).toContain('branchPrefix')
   })
