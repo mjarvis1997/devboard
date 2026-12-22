@@ -205,8 +205,8 @@ describe('doctor', () => {
 
   test('the config line names the file, and the keys it does not state', async () => {
     expect((await doctor(c, deps())).find((r) => r.name === 'config')).toEqual({ name: 'config', status: 'ok', group: 'required', detail: '/r/devboard.json' })
-    const { port, ...noPort } = defaultConfig('Board')
-    expect((await doctor(c, deps({ raw: noPort }))).find((r) => r.name === 'config')?.detail).toBe('/r/devboard.json — not stated: port')
+    const { sessionPrefix, ...noPrefix } = defaultConfig('Board')
+    expect((await doctor(c, deps({ raw: noPrefix }))).find((r) => r.name === 'config')?.detail).toBe('/r/devboard.json — not stated: sessionPrefix')
   })
 
   test('with no config, the config line fails naming the GitHub defaults, and the board check skips', async () => {
@@ -222,7 +222,7 @@ describe('doctor', () => {
     expect(notStated(noWorkflow)).toEqual(['workflow'])
     expect(notStated({ ...noWorkflow, workflow: null })).toEqual(['workflow'])
     expect(notStated({ ...defaultConfig('Board'), workflow: { verify: 'x' } })).toEqual(['workflow.worktreeSetup', 'workflow.commitAreas', 'workflow.commitFormat', 'workflow.tryIt', 'workflow.docs', 'workflow.scale', 'workflow.serveNotes'])
-    expect(notStated({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'runnerArgs', 'port', 'stations.testDb', 'tracker', 'workflow'])
+    expect(notStated({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: null } })).toEqual(['sessionPrefix', 'branchPrefix', 'runnerArgs', 'stations.testDb', 'tracker', 'workflow'])
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 

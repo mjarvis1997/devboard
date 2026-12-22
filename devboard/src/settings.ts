@@ -2,18 +2,21 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { ConfigError } from './config'
+import { ConfigError, isPort } from './config'
 import { devboardHome } from './home'
 import { tailnetHost } from './tailnet'
 
 export interface Settings {
   // Scheme and host other devices reach this machine at, as an origin with no port; null when unset.
   remoteUrl: string | null
+  // The board's port; previews run on the next one.
+  port: number
 }
 
 type Env = Record<string, string | undefined>
 
-const KEYS = ['remoteUrl']
+const KEYS = ['remoteUrl', 'port']
+export const DEFAULT_PORT = 20000
 const EXAMPLE = 'e.g. "https://box.example.ts.net"'
 
 export function settingsFile(env: Env = process.env, home: string = homedir()): string {
@@ -41,11 +44,14 @@ export function parseSettings(raw: unknown, file: string): Settings {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad('must be a JSON object')
   const o = raw as Record<string, unknown>
   for (const k of Object.keys(o)) if (!KEYS.includes(k)) throw bad(`unknown key ${k}`)
-  return { remoteUrl: o.remoteUrl === undefined ? null : parseRemoteUrl(o.remoteUrl, bad) }
+  const port = o.port ?? DEFAULT_PORT
+  // At most 65534, so the preview's port + 1 is a port too.
+  if (!isPort(port) || port > 65534) throw bad('port must be a whole number from 1 to 65534, e.g. 20000')
+  return { remoteUrl: o.remoteUrl === undefined ? null : parseRemoteUrl(o.remoteUrl, bad), port }
 }
 
 export function loadSettings(file: string = settingsFile()): Settings {
-  if (!existsSync(file)) return { remoteUrl: null }
+  if (!existsSync(file)) return { remoteUrl: null, port: DEFAULT_PORT }
   let raw: unknown
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -53,6 +59,15 @@ export function loadSettings(file: string = settingsFile()): Settings {
     throw new ConfigError(`${file}: not valid JSON (${e instanceof Error ? e.message : e})`)
   }
   return parseSettings(raw, file)
+}
+
+// The board's port: DEVBOARD_PORT when set (a preview, or a launched session's hooks), else the settings'.
+export function dashboardPort(env: Env = process.env): number {
+  return env.DEVBOARD_PORT ? Number(env.DEVBOARD_PORT) : loadSettings(settingsFile(env)).port
+}
+
+export function previewPort(env: Env = process.env): number {
+  return dashboardPort(env) + 1
 }
 
 // The base URL, without a port, that printed links for other devices start with: remoteUrl, else the tailnet name over http, else null.

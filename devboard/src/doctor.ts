@@ -1,6 +1,7 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
-import { configKeys, dashboardPort, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
+import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
+import { dashboardPort } from './settings'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
@@ -75,7 +76,7 @@ async function laptop(d: DoctorDeps): Promise<Line[]> {
 }
 
 async function board(c: Config, d: DoctorDeps): Promise<Line> {
-  const port = dashboardPort(c, d.env)
+  const port = dashboardPort(d.env)
   return ok('devboard port', `${port} (${(await d.listening(port)) ? 'a devboard is serving' : 'free'}); keep it unique per repo`)
 }
 

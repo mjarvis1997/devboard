@@ -1,7 +1,8 @@
 // Launch/stop: the pre-checks (pure, tested) and the side effects around
 // bin/devboard-launch.sh. The claim rules are in docs/devboard.md.
 import { join } from 'node:path'
-import { config, dashboardPort, LEGACY_SERVE_PREFIX, repoRoot } from './config'
+import { config, LEGACY_SERVE_PREFIX, repoRoot } from './config'
+import { dashboardPort } from './settings'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
 import { HostError, issueTracker } from './hosts'
@@ -111,7 +112,7 @@ export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profi
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
     // The sessions' hooks post here, so they reach this board and not another repo's.
-    DEVBOARD_PORT: String(dashboardPort(c)),
+    DEVBOARD_PORT: String(dashboardPort()),
   }
   if (!launch) return env
   const chosen = runnerForStage(profile, launch.verb)

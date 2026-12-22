@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, dashboardPort, defaultConfig, findRepoRoot, isConfigured, NoConfigError, parseConfig, rawConfig, repoRoot, setupConfig, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, defaultConfig, findRepoRoot, isConfigured, NoConfigError, parseConfig, portMoved, rawConfig, repoRoot, setupConfig, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
@@ -16,7 +16,7 @@ import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
-import { loadSettings, remoteBase } from './settings'
+import { dashboardPort, loadSettings, remoteBase } from './settings'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
@@ -406,6 +406,14 @@ function init(rest: string[], deps: Deps): number {
 
 // `devboard config set`: one dotted key in the file the config comes from, validated before it is written.
 function configSet(key: string, value: string, deps: Deps): number {
+  if (key === 'port') {
+    let n: unknown = value
+    try {
+      n = JSON.parse(value)
+    } catch {}
+    deps.err(`port is no longer read from ${CONFIG_FILE}: ${portMoved(n)}`)
+    return 1
+  }
   if (!configKeys().includes(key)) {
     deps.err(`unknown key ${key}; one of ${configKeys().join(', ')}`)
     return 1
@@ -497,7 +505,7 @@ async function start(): Promise<number> {
   const c = setupConfig()
   const root = repoRoot()
   const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
-  const port = String(dashboardPort(c))
+  const port = String(dashboardPort())
   const me = await githubUsername()
   await buildPageIfStale()
   const remote = await remoteBase(loadSettings())
@@ -636,7 +644,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const plan = rest[0] === '--plan'
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
-      deps.out(linkLine(issueArg(args[0]), dashboardPort(deps.setupConfig()), await deps.remote(), plan))
+      deps.setupConfig()
+      deps.out(linkLine(issueArg(args[0]), dashboardPort(), await deps.remote(), plan))
       return 0
     }
     case 'status': {

@@ -2,13 +2,13 @@
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
 import { readFileSync } from 'node:fs'
 import { hostsFor, type CodeHost } from './hosts'
-import { CONFIG_FILE, configSource, dashboardPort, findRepoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, configSource, findRepoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
 import { pluginDir } from './plugin'
 import { defaultRunnerOf, profilesFile, type Profile } from './profiles'
 import { runnerFor, type Runner } from './runners'
-import { loadSettings, remoteBase } from './settings'
+import { dashboardPort, loadSettings, remoteBase } from './settings'
 
 const CLI = new URL('./cli.ts', import.meta.url).pathname
 // Long enough for op's Touch ID prompt in the board's own `op run`.
@@ -48,10 +48,10 @@ function launchCommand(runner: Runner, l: Launch, args: string[], has: (cmd: str
 
 // A set-up repo's session, with the profile's default runner: the repo's runnerArgs for its type then the runner's own,
 // DEVBOARD_PORT so the session's hooks reach its board, and DEVBOARD_PROFILE so a devboard started from it runs as the same profile.
-export function rcCommand(c: Config, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), root: string | null = null) {
+export function rcCommand(c: Config, port: number, p: Profile, args: string[], has: (cmd: string) => boolean, readEnv: ReadEnv = readFile, plugin: string | null = pluginDir(), root: string | null = null) {
   const r = defaultRunnerOf(p)
   const { cmd, env } = launchCommand(runnerFor(r.type), { ...p, pinned: [...(c.runnerArgs[r.type] ?? []), ...r.args] }, args, has, readEnv, plugin, root)
-  const withBoard: Record<string, string> = { DEVBOARD_PORT: String(dashboardPort(c)), DEVBOARD_PROFILE: p.name, ...env }
+  const withBoard: Record<string, string> = { DEVBOARD_PORT: String(port), DEVBOARD_PROFILE: p.name, ...env }
   return { cmd, env: withBoard }
 }
 
@@ -75,6 +75,7 @@ export async function serving(port: number): Promise<boolean> {
 
 // What stop touches outside the process, stubbed in tests.
 export interface StopDeps {
+  port: () => number
   // Kill the tmux session; false when there was none (or no tmux).
   kill: (session: string) => Promise<boolean>
   serving: (port: number) => Promise<boolean>
@@ -82,6 +83,7 @@ export interface StopDeps {
 }
 
 const realStopDeps: StopDeps = {
+  port: () => dashboardPort(),
   kill: async (session) => {
     try {
       // = makes tmux match the name exactly.
@@ -97,7 +99,7 @@ const realStopDeps: StopDeps = {
 // `devboard stop`: kill the board's tmux session, never whatever else holds the port. See docs/devboard.md#stop.
 export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promise<{ line: string; code: number }> {
   const session = boardSession(c)
-  const port = dashboardPort(c)
+  const port = deps.port()
   if (!(await deps.kill(session))) {
     if (!(await deps.serving(port))) return { line: `No devboard is running for this repo (no tmux session ${session}, nothing on port ${port})`, code: 0 }
     return { line: `devboard is serving on port ${port}, but not in tmux session ${session}, so rc did not start it; stop it with Ctrl-C where devboard start runs`, code: 1 }
@@ -176,10 +178,11 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   console.log(`${runner.label} with profile "${p.name}" in ${root}`)
   console.log()
   await reportAccess(p, root, hostsFor(c).code, runner)
-  if (!noBoard) await ensureBoard(c, root, dashboardPort(c), p)
+  const port = dashboardPort()
+  if (!noBoard) await ensureBoard(c, root, port, p)
   const plugin = pluginDir()
   runner.prepare({ plugin, root })
-  const { cmd, env } = rcCommand(c, p, args, (x) => Bun.which(x) !== null, readFile, plugin, root)
+  const { cmd, env } = rcCommand(c, port, p, args, (x) => Bun.which(x) !== null, readFile, plugin, root)
   return runSession(cmd, env, root)
 }
 
