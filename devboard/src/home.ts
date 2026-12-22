@@ -1,4 +1,4 @@
-// The per-user devboard folder: profiles, their env files, and plans. See docs/devboard.md#profiles.
+// The per-user devboard folder: profiles, their env files, plans, sessions, and running boards. See docs/devboard.md#profiles.
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
-import { boardsDir, registerBoard, unregisterBoard } from './boards'
+import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
 import { dashboardPort, repoRoot, setupConfig } from './config'
 import { streamSSE } from 'hono/streaming'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
@@ -220,7 +220,7 @@ if (import.meta.main) {
   Bun.serve({ port: PORT, hostname: '0.0.0.0', idleTimeout: 60, fetch: app.fetch })
   console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}`)
   if (!PREVIEW) {
-    registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid })
+    registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid, boot: bootTime() })
     process.on('exit', () => unregisterBoard(boardsDir(), PORT, process.pid))
     // A signal handler replaces the default exit, so each one exits itself.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit())
