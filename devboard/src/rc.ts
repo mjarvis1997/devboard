@@ -1,8 +1,9 @@
 // `devboard rc`: an interactive session of the profile's default runner, as one of your profiles, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
 import { readFileSync } from 'node:fs'
+import { boardOnPort, boardsDir, type RegisteredBoard } from './boards'
 import { hostsFor, type CodeHost } from './hosts'
-import { CONFIG_FILE, configSource, findRepoRoot, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, configSource, findRepoRoot, repoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
 import { openFlag } from './open'
 import { pluginDir } from './plugin'
@@ -73,9 +74,27 @@ export async function serving(port: number): Promise<boolean> {
   }
 }
 
+export type Owner = (port: number) => RegisteredBoard | null
+const owner: Owner = (port) => boardOnPort(boardsDir(), port)
+
+// Who holds the board port: nobody, this checkout's board, or something else, with what to do about it.
+export type PortHolder = { state: 'free' } | { state: 'ours' } | { state: 'taken'; why: string }
+
+// Every repo's board shares the one port, so a board on it may be another checkout's, whose hooks would get this repo's sessions.
+export async function portHolder(port: number, root: string, isServing: (port: number) => Promise<boolean> = serving, ownerOf: Owner = owner): Promise<PortHolder> {
+  if (!(await isServing(port))) return { state: 'free' }
+  const entry = ownerOf(port)
+  if (entry?.root === root) return { state: 'ours' }
+  const fix = 'or set "port" in ~/.devboard/settings.json'
+  if (entry?.root) return { state: 'taken', why: `port ${port} is in use by the board for ${entry.root} (devboard stop there, ${fix})` }
+  return { state: 'taken', why: `port ${port} is in use, and not by a board for this checkout (stop what is on it, ${fix})` }
+}
+
 // What stop touches outside the process, stubbed in tests.
 export interface StopDeps {
   port: () => number
+  root: () => string
+  owner: Owner
   // Kill the tmux session; false when there was none (or no tmux).
   kill: (session: string) => Promise<boolean>
   serving: (port: number) => Promise<boolean>
@@ -84,6 +103,8 @@ export interface StopDeps {
 
 const realStopDeps: StopDeps = {
   port: () => dashboardPort(),
+  root: repoRoot,
+  owner,
   kill: async (session) => {
     try {
       // = makes tmux match the name exactly.
@@ -100,6 +121,11 @@ const realStopDeps: StopDeps = {
 export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promise<{ line: string; code: number }> {
   const session = boardSession(c)
   const port = deps.port()
+  const other = deps.owner(port)
+  // Its tmux session may share this repo's name, so leave it alone.
+  if (other?.root && other.root !== deps.root() && (await deps.serving(port))) {
+    return { line: `No devboard is running for this repo; port ${port} is serving the board for ${other.root} (devboard stop there)`, code: 0 }
+  }
   if (!(await deps.kill(session))) {
     if (!(await deps.serving(port))) return { line: `No devboard is running for this repo (no tmux session ${session}, nothing on port ${port})`, code: 0 }
     return { line: `devboard is serving on port ${port}, but not in tmux session ${session}, so rc did not start it; stop it with Ctrl-C where devboard start runs`, code: 1 }
@@ -119,8 +145,14 @@ export function boardEnv(profile: Profile, env: Record<string, string | undefine
   return [...passed, '-e', `DEVBOARD_PROFILE=${profile.name}`, '-e', `DEVBOARD_OPEN=${openFlag(env)}`]
 }
 
-async function ensureBoard(c: Config, root: string, port: number, profile: Profile) {
-  if (await serving(port)) {
+// False when another board holds the port, after saying so.
+async function ensureBoard(c: Config, root: string, port: number, profile: Profile): Promise<boolean> {
+  const holder = await portHolder(port, root)
+  if (holder.state === 'taken') {
+    console.error(holder.why)
+    return false
+  }
+  if (holder.state === 'ours') {
     console.log(`devboard is already serving on port ${port}`)
   } else {
     const env = boardEnv(profile, process.env)
@@ -128,19 +160,20 @@ async function ensureBoard(c: Config, root: string, port: number, profile: Profi
     const r = Bun.spawnSync(['tmux', 'new-session', '-d', '-s', boardSession(c), '-c', root, ...env, start], { stderr: 'pipe' })
     if (r.exitCode !== 0) {
       console.error(`warning: could not start devboard in tmux: ${r.stderr.toString().trim()}`)
-      return
+      return true
     }
     console.log(`Starting devboard in tmux session ${boardSession(c)}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`)
     for (let i = 0; i < BOARD_WAIT_S && !(await serving(port)); i++) await Bun.sleep(1000)
     if (!(await serving(port))) {
       console.error(`warning: devboard did not come up on port ${port} within ${BOARD_WAIT_S}s; see tmux attach -t ${boardSession(c)}`)
-      return
+      return true
     }
   }
   const remote = await remoteBase(loadSettings())
   console.log(`local:   http://localhost:${port}`)
   if (remote) console.log(`remote:  ${remote}:${port}`)
   console.log()
+  return true
 }
 
 async function runSession(cmd: string[], env: Record<string, string>, cwd: string): Promise<number> {
@@ -179,7 +212,7 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   console.log()
   await reportAccess(p, root, hostsFor(c).code, runner)
   const port = dashboardPort()
-  if (!noBoard) await ensureBoard(c, root, port, p)
+  if (!noBoard && !(await ensureBoard(c, root, port, p))) return 1
   const plugin = pluginDir()
   runner.prepare({ plugin, root })
   const { cmd, env } = rcCommand(c, port, p, args, (x) => Bun.which(x) !== null, readFile, plugin, root)

@@ -14,9 +14,10 @@ import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
-import { isSetUp, offerSetup, rc, rcProfile, serving, stopBoard } from './rc'
+import { isSetUp, offerSetup, portHolder, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
-import { dashboardPort, loadSettings, remoteBase } from './settings'
+import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
+import { boardOnPort, boardsDir } from './boards'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
@@ -25,13 +26,12 @@ import { version as VERSION } from '../package.json'
 
 const PKG = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const SERVER = join(PKG, 'src/server.ts')
-const PREVIEW_PORT = '4310'
 
 export const USAGE = `usage: devboard <command>
 
-  start                         start the dashboard for the checkout you are in (devboard.json port, default 4300)
+  start                         start the dashboard for the checkout you are in (the port from ~/.devboard/settings.json, default 20000)
   stop                          stop the devboard that rc started for the checkout you are in
-  preview [--root <path>]       build this devboard and run it on port 4310 for the checkout at <path> (default: here)
+  preview [--root <path>]       build this devboard and run it on the port after the board's for the checkout at <path> (default: here)
   init --project <title> [--committed]  write this repo's per-user devboard.json (or the committed one) with every key at its default
   config                        print the file the repo's config comes from, then the whole config as JSON
   config [--raw] <key>          print one value of the repo's config as JSON (a string raw with --raw), e.g. stations.servers.up
@@ -143,6 +143,8 @@ const realDeps: Deps = {
         return existsSync(file) ? readFileSync(file, 'utf8') : null
       },
       listening: serving,
+      port: process.env.DEVBOARD_PORT ? { port: dashboardPort(), from: 'DEVBOARD_PORT' } : { port: dashboardPort(), from: settingsFile() },
+      owner: (port) => boardOnPort(boardsDir(), port),
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
       configFile: isConfigured() ? { path: configFile()!, raw: rawConfig(), committed: configCommitted() } : null,
@@ -506,6 +508,12 @@ async function start(): Promise<number> {
   const root = repoRoot()
   const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
   const port = String(dashboardPort())
+  // Before the server binds, so a taken port is explained rather than EADDRINUSE.
+  const holder = await portHolder(Number(port), root)
+  if (holder.state !== 'free') {
+    console.error(holder.state === 'ours' ? `devboard is already serving ${root} on port ${port}` : holder.why)
+    return 1
+  }
   const me = await githubUsername()
   await buildPageIfStale()
   const remote = await remoteBase(loadSettings())
@@ -529,15 +537,16 @@ async function preview(root: string): Promise<number> {
   // Fail on a bad or missing devboard.json before building.
   setupConfig()
   const profile = activeProfile()
+  const port = String(previewPort())
   await buildPage()
   const remote = await remoteBase(loadSettings())
   console.log(`devboard preview of ${PKG} for ${repoRoot()}`)
-  console.log(`local:   http://localhost:${PREVIEW_PORT}`)
-  if (remote) console.log(`remote:  ${remote}:${PREVIEW_PORT}`)
+  console.log(`local:   http://localhost:${port}`)
+  if (remote) console.log(`remote:  ${remote}:${port}`)
   const envFile = profile?.envFile && profile.secrets === 'none' ? [`--env-file=${profile.envFile}`] : []
   const proc = Bun.spawn(['bun', ...envFile, 'run', SERVER], {
     cwd: repoRoot(),
-    env: { ...process.env, DEVBOARD_PORT: PREVIEW_PORT, DEVBOARD_PREVIEW: '1', DEVBOARD_OPEN: '0' },
+    env: { ...process.env, DEVBOARD_PORT: port, DEVBOARD_PREVIEW: '1', DEVBOARD_OPEN: '0' },
     stdio: ['inherit', 'inherit', 'inherit'],
   })
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => proc.kill(sig))

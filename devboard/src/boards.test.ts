@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { boardsDir, bootTime, readBoards, registerBoard, unregisterBoard } from './boards'
+import { boardOnPort, boardsDir, bootTime, readBoards, registerBoard, unregisterBoard } from './boards'
 
 let dir: string
 const alive = () => true
@@ -86,4 +86,15 @@ test('unregisterBoard removes the file only when the pid matches', () => {
   unregisterBoard(dir, 4300, 1)
   expect(existsSync(join(dir, '4300.json'))).toBe(false)
   unregisterBoard(dir, 4300, 1)
+})
+
+test('boardOnPort: the live entry with its root, an older entry without one, and null otherwise', () => {
+  registerBoard(dir, { name: 'devboard', port: 20000, pid: 1, boot, root: '/code/devboard' })
+  writeFileSync(join(dir, '20002.json'), JSON.stringify({ name: 'old', port: 20002, pid: 3, boot }))
+  registerBoard(dir, { name: 'gone', port: 20004, pid: 4, boot })
+  expect(boardOnPort(dir, 20000, alive, boot)).toEqual({ name: 'devboard', port: 20000, pid: 1, boot, root: '/code/devboard' })
+  expect(boardOnPort(dir, 20002, alive, boot)).toEqual({ name: 'old', port: 20002, pid: 3, boot })
+  expect(boardOnPort(dir, 20004, (pid) => pid !== 4, boot)).toBeNull()
+  expect(boardOnPort(dir, 20006, alive, boot)).toBeNull()
+  expect(readBoards(dir, 1, alive, boot).map((b) => b.name)).toEqual(['devboard', 'gone', 'old'])
 })

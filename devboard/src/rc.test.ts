@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseConfig } from './config'
-import { boardEnv, boardSession, parseEnvFile, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
+import { boardEnv, boardSession, parseEnvFile, portHolder, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
 
 const PLUGIN = '/pkg/plugin'
 
@@ -28,12 +28,14 @@ describe('rcCommand', () => {
 describe('stopBoard', () => {
   const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
   // `answers` is what the port check returns, in order; the last one repeats.
-  function deps(killed: boolean, answers: boolean[]) {
+  function deps(killed: boolean, answers: boolean[], owner: string | null = null) {
     const seen = { kills: [] as string[], ports: [] as number[], sleeps: [] as number[] }
     let i = 0
     return {
       seen,
       port: () => 4301,
+      root: () => '/code/here',
+      owner: () => (owner ? { name: 'x', port: 4301, pid: 1, root: owner } : null),
       kill: async (session: string) => {
         seen.kills.push(session)
         return killed
@@ -75,6 +77,39 @@ describe('stopBoard', () => {
     expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard-sf, so rc did not start it; stop it with Ctrl-C where devboard start runs', code: 1 })
     expect(d.seen.ports).toEqual([4301])
     expect(d.seen.sleeps).toEqual([])
+  })
+})
+
+describe('stopBoard with another checkout on the port', () => {
+  test('says whose board it is and kills nothing', async () => {
+    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
+    const kills: string[] = []
+    const d = { port: () => 4301, root: () => '/code/here', owner: () => ({ name: 'x', port: 4301, pid: 1, root: '/code/other' }), kill: async (s: string) => (kills.push(s), true), serving: async () => true, sleep: async () => {} }
+    expect(await stopBoard(c, d)).toEqual({ line: 'No devboard is running for this repo; port 4301 is serving the board for /code/other (devboard stop there)', code: 0 })
+    expect(kills).toEqual([])
+  })
+})
+
+describe('portHolder', () => {
+  const serving = (on: boolean) => async () => on
+  const board = (root?: string) => () => ({ name: 'x', port: 20000, pid: 1, ...(root ? { root } : {}) })
+
+  test('free when nothing answers, whatever the registry says', async () => {
+    expect(await portHolder(20000, '/code/here', serving(false), board('/code/other'))).toEqual({ state: 'free' })
+  })
+
+  test("ours when this checkout's board is on it", async () => {
+    expect(await portHolder(20000, '/code/here', serving(true), board('/code/here'))).toEqual({ state: 'ours' })
+  })
+
+  test("taken by another checkout's board, naming it", async () => {
+    expect(await portHolder(20000, '/code/here', serving(true), board('/code/other'))).toEqual({ state: 'taken', why: 'port 20000 is in use by the board for /code/other (devboard stop there, or set "port" in ~/.devboard/settings.json)' })
+  })
+
+  test('taken with no entry, or an older one without a root, naming the port only', async () => {
+    const why = 'port 20000 is in use, and not by a board for this checkout (stop what is on it, or set "port" in ~/.devboard/settings.json)'
+    expect(await portHolder(20000, '/code/here', serving(true), () => null)).toEqual({ state: 'taken', why })
+    expect(await portHolder(20000, '/code/here', serving(true), board())).toEqual({ state: 'taken', why })
   })
 })
 

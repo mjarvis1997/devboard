@@ -1,7 +1,7 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
 import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
-import { dashboardPort } from './settings'
+import type { RegisteredBoard } from './boards'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
@@ -30,6 +30,10 @@ export interface DoctorDeps {
   // The profile sessions here run as, with its env file's text (null when it has none or it is missing).
   profile: { profile: Profile; text: string | null } | { error: string }
   listening: (port: number) => Promise<boolean>
+  // The board port, and where it came from: DEVBOARD_PORT or the settings file.
+  port: { port: number; from: string }
+  // The running board registered on a port, or null.
+  owner: (port: number) => RegisteredBoard | null
   // The per-user devboard folder, and the pre-0.16 folders still on disk.
   home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
@@ -75,9 +79,13 @@ async function laptop(d: DoctorDeps): Promise<Line[]> {
   ]
 }
 
-async function board(c: Config, d: DoctorDeps): Promise<Line> {
-  const port = dashboardPort(d.env)
-  return ok('devboard port', `${port} (${(await d.listening(port)) ? 'a devboard is serving' : 'free'}); keep it unique per repo`)
+async function board(d: DoctorDeps): Promise<Line[]> {
+  const { port, from } = d.port
+  const listening = await d.listening(port)
+  const line = ok('devboard port', `${port} from ${from}, previews on ${port + 1} (${listening ? 'a devboard is serving' : 'free'})`)
+  const other = listening ? d.owner(port) : null
+  if (!other?.root || other.root === d.root) return [line]
+  return [line, info('devboard port in use', `by the board for ${other.root}`, 'one board runs at a time: devboard stop there before starting this one, or set "port" in ~/.devboard/settings.json')]
 }
 
 function home(d: DoctorDeps): Line {
@@ -240,7 +248,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
   const required: Line[] = [
     ...tools(d),
     ...(await laptop(d)),
-    await board(c, d),
+    ...(await board(d)),
     home(d),
     ...profileEnv(d),
     ...plugin(d),
