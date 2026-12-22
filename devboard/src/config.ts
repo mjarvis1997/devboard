@@ -340,9 +340,9 @@ export function setupConfig(): Config {
   return l.config
 }
 
-// devboard's own files for this repo (sessions registry), apart from any lock dir; a preview keeps its own.
-export function stateDir(env: Record<string, string | undefined> = process.env): string {
-  const dir = join((env.TMPDIR ?? '/tmp').replace(/\/$/, ''), 'devboard', basename(repoRoot()))
+// devboard's own per-user files for this repo (sessions registry), keyed like plans; a preview keeps its own.
+export function stateDir(root: string = repoRoot(), env: Env = process.env, home: string = homedir(), origin: Origin = originUrl): string {
+  const dir = join(devboardHome(env, home), 'sessions', repoKey(origin(root), root))
   return env.DEVBOARD_PREVIEW === '1' ? join(dir, 'preview') : dir
 }
 
