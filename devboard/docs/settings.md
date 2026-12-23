@@ -40,7 +40,7 @@ An unknown key, invalid JSON, a `remoteUrl` with a port or path, or a `port` tha
 
 ## remoteUrl
 
-- The address in the links devboard prints for other devices: `remote:` from `start`, `preview`, and `rc`; `remote=` from `link` and `serving`.
+- The address in the links devboard prints for other devices: the `remote` line from `start`, `preview`, and `rc`; `remote=` from `link` and `serving`.
 - A scheme (`http` or `https`) and host, no port or path; a trailing `/` is fine.
 - devboard appends each board's or dev server's own port: `devboard link 7` prints `remote=https://box.example.ts.net:20000/#7`.
 - Set, it replaces the tailnet URL, with or without Tailscale. Unset, `remote` is the tailnet URL over plain http, and absent without Tailscale.

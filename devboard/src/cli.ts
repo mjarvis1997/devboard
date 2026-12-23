@@ -16,7 +16,7 @@ import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
-import { paintFor, plain, type Paint } from './style'
+import { error, headline, hint, paintFor, plain, urlLines, type Paint } from './style'
 import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
 import { boardOnPort, boardsDir } from './boards'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
@@ -115,8 +115,8 @@ export interface Deps {
   remote: () => Promise<string | null>
   out: (line: string) => void
   err: (line: string) => void
-  // Color for out's lines: on at a terminal, unless NO_COLOR.
-  paint: () => Paint
+  // Color for out's lines, or err's with 'err': on at a terminal, unless NO_COLOR.
+  paint: (to?: 'err') => Paint
   // Piped stdin, or null at a terminal.
   stdin: () => Promise<string | null>
   doctor: () => DoctorDeps
@@ -154,7 +154,7 @@ const realDeps: Deps = {
   remote: () => remoteBase(loadSettings()),
   out: (line) => console.log(line),
   err: (line) => console.error(line),
-  paint: () => paintFor(process.stdout),
+  paint: (to) => paintFor(to === 'err' ? process.stderr : process.stdout),
   stdin: async () => (process.stdin.isTTY ? null : await new Response(Bun.stdin.stream()).text()),
   doctor: () => {
     const root = repoRoot()
@@ -533,6 +533,8 @@ async function githubUsername(): Promise<string> {
   return login
 }
 
+const boardHeadline = (root: string, me: string, profile: Profile, p: Paint) => headline([`devboard for ${root}`, `as ${me}`, `profile "${profile.name}"`], p)
+
 // See docs/starting.md.
 async function start(foreground: boolean): Promise<number> {
   const c = setupConfig()
@@ -541,24 +543,26 @@ async function start(foreground: boolean): Promise<number> {
   const port = dashboardPort()
   if (foreground) return startForeground(root, profile, port)
   const session = boardSession(c)
+  const out = paintFor(process.stdout)
+  const err = paintFor(process.stderr)
   if (!Bun.which('tmux')) {
-    console.error('tmux not found: install it, or run devboard start --foreground')
+    console.error(error('tmux not found: install it, or run devboard start --foreground', err))
     return 1
   }
   // Checked here rather than in the tmux session, so errors show where you typed.
   const r = await launchBoard(c, root, port, profile, async () => {
     const me = await githubUsername()
     await buildPageIfStale()
-    console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
+    console.log(boardHeadline(root, me, profile, out))
     return { ...process.env, GITHUB_USERNAME: me }
   })
   if (r.state === 'taken' || r.state === 'failed') {
-    console.error(r.why)
+    console.error(error(r.why, err))
     return 1
   }
-  if (r.state === 'already') console.log(`devboard is already serving ${root} on port ${port}`)
-  await printUrls(port)
-  console.log(`stop it with devboard stop; watch it with tmux attach -t ${session}`)
+  if (r.state === 'already') console.log(out.dim(`devboard is already serving ${root} on port ${port}`))
+  await printUrls(port, out)
+  console.log(hint(`stop it with devboard stop · watch it with tmux attach -t ${session}`, out))
   return 0
 }
 
@@ -567,13 +571,14 @@ async function startForeground(root: string, profile: Profile, portNumber: numbe
   // Before the server binds, so a taken port is explained rather than EADDRINUSE.
   const holder = await portHolder(portNumber, root)
   if (holder.state !== 'free') {
-    console.error(holder.state === 'ours' ? `devboard is already serving ${root} on port ${port}` : holder.why)
+    console.error(error(holder.state === 'ours' ? `devboard is already serving ${root} on port ${port}` : holder.why, paintFor(process.stderr)))
     return 1
   }
   const me = await githubUsername()
   await buildPageIfStale()
-  console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
-  await printUrls(portNumber)
+  const out = paintFor(process.stdout)
+  console.log(boardHeadline(root, me, profile, out))
+  await printUrls(portNumber, out)
   const proc = Bun.spawn(serverCommand(profile, (cmd) => Bun.which(cmd) !== null), {
     cwd: root,
     // DEVBOARD_PROFILE, so the sessions the server launches use this profile's env file and Claude args.
@@ -594,9 +599,9 @@ async function preview(root: string): Promise<number> {
   const port = String(previewPort())
   await buildPage()
   const remote = await remoteBase(loadSettings())
-  console.log(`devboard preview of ${PKG} for ${repoRoot()}`)
-  console.log(`local:   http://localhost:${port}`)
-  if (remote) console.log(`remote:  ${remote}:${port}`)
+  const out = paintFor(process.stdout)
+  console.log(headline([`devboard preview of ${PKG}`, `for ${repoRoot()}`], out))
+  for (const line of urlLines(Number(port), remote, out)) console.log(line)
   const envFile = profile?.envFile && profile.secrets === 'none' ? [`--env-file=${profile.envFile}`] : []
   const proc = Bun.spawn(['bun', ...envFile, 'run', SERVER], {
     cwd: repoRoot(),
@@ -639,7 +644,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     case 'stop': {
       if (rest.length) break
       const { line, code } = await deps.stop(deps.setupConfig())
-      ;(code === 0 ? deps.out : deps.err)(line)
+      if (code !== 0) deps.err(error(line, deps.paint('err')))
+      else deps.out(line.startsWith('Stopped') ? deps.paint().bold(line) : deps.paint().dim(line))
       return code
     }
     case 'preview': {

@@ -13,3 +13,15 @@ export const ansi: Paint = { bold: sgr(1, 22), dim: sgr(2, 22), red: sgr(31, 39)
 export function paintFor(stream: { isTTY?: boolean }, env: Record<string, string | undefined> = process.env): Paint {
   return stream.isTTY && !env.NO_COLOR ? ansi : plain
 }
+
+// The shared layout of start, rc, stop and preview: a bold headline, labelled URLs, dim hints.
+export const headline = (parts: string[], p: Paint) => p.bold(parts.join(' · '))
+
+export function urlLines(port: number, remote: string | null, p: Paint): string[] {
+  const row = (label: string, url: string) => `  ${p.dim(label.padEnd(8))}${p.cyan(url)}`
+  return [row('local', `http://localhost:${port}`), ...(remote ? [row('remote', `${remote}:${port}`)] : [])]
+}
+
+export const hint = (text: string, p: Paint) => `  ${p.dim(text)}`
+export const warn = (text: string, p: Paint) => p.yellow(text)
+export const error = (text: string, p: Paint) => p.red(text)
