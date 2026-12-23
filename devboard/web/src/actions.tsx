@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { finished, planClash } from '../../src/finished'
 import { issueRef, type IssueId } from '../../src/issueId'
+import { FREE_VERB, parseFreeSession } from '../../src/names'
 import type { BoardIssue, Session } from '../../src/types'
 import { appLink } from './appLink'
 import { copyText, useSupports } from './runners'
@@ -47,21 +48,27 @@ export function sessionTone(s: Session): string {
   return 'text-emerald-300'
 }
 
-export function stopAction(s: Session): Action | null {
+// `prefix` is the snapshot's sessionPrefix, for a free session's number.
+export function stopAction(s: Session, prefix: string): Action | null {
+  if (s.verb === FREE_VERB) {
+    const n = parseFreeSession(prefix, s.name)
+    return n === null ? null : { label: 'Stop', path: '/api/stop', body: { verb: FREE_VERB, issue: n }, hint: STOP_HINT, danger: true }
+  }
   if (!s.verb || s.issue === null) return null
   if (s.verb === 'serve') return STOP_SERVING
   return { label: 'Stop', path: '/api/stop', body: { verb: s.verb, issue: s.issue }, hint: STOP_HINT, danger: true }
 }
 
 // A session's own stop, or Close once its skill is done: the main page's Sessions list and a cat-room server card.
-export function sessionActions(s: Session, issue: BoardIssue | undefined): Action[] {
-  const stop = s.state !== 'ended' ? stopAction(s) : null
+export function sessionActions(s: Session, issue: BoardIssue | undefined, prefix: string): Action[] {
+  const stop = s.state !== 'ended' ? stopAction(s, prefix) : null
   if (!stop) return []
   return [finished(s, issue) ? { ...stop, label: 'Close', hint: CLOSE_HINT, danger: false } : stop]
 }
 
 // `canServe`: devboard.json has a dev-servers station, without which there is no Serve or Stop serving.
 export function cardActions(issue: BoardIssue, live: Session[], servingIssue: IssueId | null, canServe: boolean): Action[] {
+  // A card's sessions are its issue's, so never a free session.
   const n = issue.id
   const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
   const running = (verb: string) => live.some((s) => s.verb === verb)
@@ -80,7 +87,7 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: Is
   }
   if (serving) actions.push(STOP_SERVING)
   for (const s of live) {
-    const stop = s.verb === 'serve' ? null : stopAction(s)
+    const stop = s.verb === 'serve' || s.verb === FREE_VERB ? null : stopAction(s, '')
     if (stop) actions.push({ ...stop, ...(finished(s, issue) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
   }
   // A teammate's issue is theirs to launch; the server would refuse it as claimed anyway.
