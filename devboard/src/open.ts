@@ -1,4 +1,4 @@
-// Opening the board in the browser when it is launched. See docs/devboard.md#starting-it.
+// Opening the board in the browser when it is launched. See docs/starting.md.
 
 export const OPEN_WAIT_MS = 6000
 export const OPEN_POLL_MS = 250

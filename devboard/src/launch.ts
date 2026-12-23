@@ -1,5 +1,5 @@
 // Launch/stop: the pre-checks (pure, tested) and the side effects around
-// bin/devboard-launch.sh. The claim rules are in docs/devboard.md.
+// bin/devboard-launch.sh. The claim rules are in docs/server.md#launching-claims-and-release.
 import { join } from 'node:path'
 import { config, LEGACY_SERVE_PREFIX, repoRoot } from './config'
 import { dashboardPort } from './settings'

@@ -1,5 +1,5 @@
 // Reads the test-DB and dev-server lock files each configured station's lockDir holds (devboard.json).
-// Fields and liveness rules: docs/devboard.md#stations.
+// Fields and liveness rules: docs/server.md#stations.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config, type Config } from './config'

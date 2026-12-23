@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs devboard globally from a git ref (default origin/main) instead of npm.
-# See devboard/docs/devboard.md#installing-from-the-repo.
+# See devboard/docs/install.md#installing-from-the-repo.
 set -euo pipefail
 
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)

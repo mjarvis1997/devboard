@@ -1,4 +1,4 @@
-// The registry of running devboards on this machine. See docs/devboard.md#other-boards.
+// The registry of running devboards on this machine. See docs/server.md#other-boards.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, uptime } from 'node:os'
 import { join } from 'node:path'

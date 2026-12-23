@@ -1,4 +1,4 @@
-// The repo's devboard.json, committed or per-user: every repo-specific value devboard uses. Shape and defaults: docs/devboard.md#configuration.
+// The repo's devboard.json, committed or per-user: every repo-specific value devboard uses. Shape and defaults: docs/configuration.md.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -87,7 +87,7 @@ export class ConfigError extends Error {}
 // The port moved to ~/.devboard/settings.json in 0.38: how to keep one, for the config error and config set.
 export function portMoved(port: unknown): string {
   const keep = isPort(port) ? `to keep port ${port}, set "port": ${port}` : 'to choose one, set "port"'
-  return `${keep} in ~/.devboard/settings.json (docs/devboard.md#settings)`
+  return `${keep} in ~/.devboard/settings.json (docs/settings.md)`
 }
 // No config at either location; unlike an invalid one, commands that need only a branch prefix carry on.
 export class NoConfigError extends ConfigError {}
@@ -131,7 +131,7 @@ function kindOf(v: Obj, at: string, known: Record<string, unknown>, label: strin
 }
 
 function parseIssues(v: unknown, label: string): IssuesConfig {
-  if (v === undefined) throw new ConfigError(`${label}: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/devboard.md#configuration)`)
+  if (v === undefined) throw new ConfigError(`${label}: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/configuration.md)`)
   if (!isObj(v)) throw new ConfigError(`${label}: issues must be an object`)
   const kind = kindOf(v, 'issues', KINDS.issues, label)
   const keys = KINDS.issues[kind].keys
@@ -140,7 +140,7 @@ function parseIssues(v: unknown, label: string): IssuesConfig {
 }
 
 function parseCode(v: unknown, label: string): CodeConfig {
-  if (v === undefined) throw new ConfigError(`${label}: code is required: add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
+  if (v === undefined) throw new ConfigError(`${label}: code is required: add "code": { "kind": "github" } (docs/configuration.md)`)
   if (!isObj(v)) throw new ConfigError(`${label}: code must be an object`)
   const kind = kindOf(v, 'code', KINDS.code, label)
   only(v, 'code.', ['kind'], label)
@@ -155,10 +155,10 @@ export function parseConfig(raw: unknown, env: Record<string, string | undefined
 function parse(raw: unknown, env: Record<string, string | undefined>, label: string, noProject: boolean): Config {
   if (!isObj(raw)) throw new ConfigError(`${label}: must be a JSON object`)
   if ('project' in raw) {
-    throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/devboard.md#configuration)`)
+    throw new ConfigError(`${label}: project is no longer read: replace it with "issues": { "kind": "github", "project": ${JSON.stringify(raw.project)} } and add "code": { "kind": "github" } (docs/configuration.md)`)
   }
   if ('claudeArgs' in raw) {
-    throw new ConfigError(`${label}: claudeArgs is no longer read: replace it with "runnerArgs": { "claude": ${JSON.stringify(raw.claudeArgs)} } (docs/devboard.md#configuration)`)
+    throw new ConfigError(`${label}: claudeArgs is no longer read: replace it with "runnerArgs": { "claude": ${JSON.stringify(raw.claudeArgs)} } (docs/configuration.md)`)
   }
   if ('port' in raw) throw new ConfigError(`${label}: port is no longer read: remove it; ${portMoved(raw.port)}`)
   only(raw, '', ['issues', 'code', 'sessionPrefix', 'branchPrefix', 'runnerArgs', 'stations', 'tracker', 'workflow'], label)
@@ -289,7 +289,7 @@ export function readConfig(root: string, env: Env = process.env, home: string = 
       const { issues: _, ...rest } = defaultConfig('')
       return { config: parse(rest, env, CONFIG_FILE, true), source: null, raw: {} }
     }
-    throw new NoConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}, and origin isn't a GitHub repo; run devboard init (docs/devboard.md#configuration)`)
+    throw new NoConfigError(`no ${CONFIG_FILE} in ${root} or ${userConfigFile(root, env, home, origin)}, and origin isn't a GitHub repo; run devboard init (docs/configuration.md)`)
   }
   const raw = readRaw(source.path)
   return { config: parseConfig(raw, env, source.path), source, raw }
@@ -335,7 +335,7 @@ export function setupConfig(): Config {
   const l = current()
   if (!l.source) {
     const r = repoRoot()
-    throw new NoConfigError(`no ${CONFIG_FILE} in ${r} or ${userConfigFile(r)}; run devboard init (docs/devboard.md#configuration)`)
+    throw new NoConfigError(`no ${CONFIG_FILE} in ${r} or ${userConfigFile(r)}; run devboard init (docs/configuration.md)`)
   }
   return l.config
 }

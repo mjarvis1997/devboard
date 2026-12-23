@@ -1,4 +1,4 @@
-// Guards on the skills' wording: they reach issues and PRs only through devboard (docs/devboard.md#issue-and-pr-commands), and they are
+// Guards on the skills' wording: they reach issues and PRs only through devboard (docs/cli.md#issue-and-pr-commands), and they are
 // harness-neutral (plugin/docs/workflow.md), so a Claude Code tool appears only as an example and links to the plugin's docs are relative.
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'

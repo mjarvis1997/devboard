@@ -1,4 +1,4 @@
-// The skills' commands in a repo with no devboard.json, run as the real CLI. See docs/devboard.md#running-without-a-config.
+// The skills' commands in a repo with no devboard.json, run as the real CLI. See docs/configuration.md#running-without-a-config.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, realpathSync } from 'node:fs'

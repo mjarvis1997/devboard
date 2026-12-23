@@ -1,4 +1,4 @@
-// `devboard worktree add|remove`: the session worktrees under .devboard/worktrees/ in the main checkout. See docs/devboard.md#worktrees.
+// `devboard worktree add|remove`: the session worktrees under .devboard/worktrees/ in the main checkout. See docs/worktrees.md.
 import { dirname, join } from 'node:path'
 import { sessionWorktree } from './traces'
 

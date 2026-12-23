@@ -1,6 +1,6 @@
 // Registry of the tmux sessions devboard launched, fed by bin/devboard-hook.sh and
 // reconciled against `tmux list-sessions`. Saved to a file so a restart keeps each session's
-// last hook state. States are described in docs/devboard.md.
+// last hook state. States are described in docs/sessions.md.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { config } from './config'

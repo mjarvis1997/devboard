@@ -1,4 +1,4 @@
-// GitHub as the code host: work PRs and merged PRs for the heatmap. See docs/devboard.md#trackers-and-code-hosts.
+// GitHub as the code host: work PRs and merged PRs for the heatmap. See docs/trackers.md.
 import type { MergedPr } from '../activity'
 import type { CodeHost, DoctorContext, DoctorLine, Feedback, HostAccount, WorkPull } from '../hosts'
 import type { IssueId } from '../issueId'

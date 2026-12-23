@@ -1,5 +1,5 @@
 // The per-user plan store: where a repo's plans live, an issue's plan file, and what its checklist says.
-// See docs/devboard.md#plans.
+// See docs/plans.md.
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

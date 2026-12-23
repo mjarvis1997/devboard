@@ -1,5 +1,5 @@
 // `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
-// with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/devboard.md#doctor.
+// with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/doctor.md.
 import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
 import type { RegisteredBoard } from './boards'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
@@ -97,11 +97,11 @@ function home(d: DoctorDeps): Line {
 
 // The profile's env: a token, and git over HTTPS with only gh as the credential helper.
 function profileEnv(d: DoctorDeps): Line[] {
-  if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/devboard.md#profiles)')]
+  if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/profiles.md)')]
   const { profile, text } = d.profile
   const out: Line[] = [ok('profile', profile.name)]
   if (!profile.envFile) return [...out, skip('profile env file', 'the profile has no envFile; sessions run as you')]
-  if (text === null) return [...out, fail('profile env file', `${profile.envFile} missing`, 'write it as docs/devboard.md#profiles shows')]
+  if (text === null) return [...out, fail('profile env file', `${profile.envFile} missing`, 'write it as docs/profiles.md shows')]
   const env = parseEnvFile(text)
   out.push(ok('profile env file', profile.envFile))
   out.push(env.GH_TOKEN ? ok('env file: GH_TOKEN') : fail('env file: GH_TOKEN', 'not set', 'add GH_TOKEN=op://<vault>/<item>/<field> (the token reference)'))
@@ -115,7 +115,7 @@ function profileEnv(d: DoctorDeps): Line[] {
   const reset = helpers.length >= 2 && helpers[0] === '' && helpers.at(-1) === '!gh auth git-credential'
   out.push(reset
     ? ok('env file: credential helpers')
-    : fail('env file: credential helpers', 'a global credential helper can win over GH_TOKEN', 'set credential.helper to "" then "!gh auth git-credential" in GIT_CONFIG_* (docs/devboard.md#profiles)'))
+    : fail('env file: credential helpers', 'a global credential helper can win over GH_TOKEN', 'set credential.helper to "" then "!gh auth git-credential" in GIT_CONFIG_* (docs/profiles.md)'))
   return out
 }
 
@@ -205,7 +205,7 @@ function servePrefix(c: Config): Line[] {
 
 function serverScript(c: Config, d: DoctorDeps): Line[] {
   const s = c.stations.servers
-  if (!s) return [info('dev servers', 'no stations.servers; /devboard:serve has nothing to serve', "rerun /devboard:setup, or devboard config set stations.servers '<json>' (devboard.md#configuration)")]
+  if (!s) return [info('dev servers', 'no stations.servers; /devboard:serve has nothing to serve', "rerun /devboard:setup, or devboard config set stations.servers '<json>' (docs/configuration.md)")]
   const files = new Set([s.up, s.down].filter((x): x is string => !!x).map((cmd) => cmd.split(' ')[0]))
   return [...files].map((file) => {
     if (!file.includes('/')) return ok(`servers: ${file}`)

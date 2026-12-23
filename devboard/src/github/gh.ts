@@ -1,4 +1,4 @@
-// `gh` for the GitHub tracker and code host, run with the profile's GH_TOKEN (devboard start). See docs/devboard.md#trackers-and-code-hosts.
+// `gh` for the GitHub tracker and code host, run with the profile's GH_TOKEN (devboard start). See docs/trackers.md.
 import { runOk } from '../exec'
 import { HostError } from '../hosts'
 import type { Issue, Pull } from '../stage'

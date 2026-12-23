@@ -1,4 +1,4 @@
-// The seams devboard reaches issues and code through, and the configured implementations. See docs/devboard.md#trackers-and-code-hosts.
+// The seams devboard reaches issues and code through, and the configured implementations. See docs/trackers.md.
 import type { MergedPr } from './activity'
 import { config, type Config } from './config'
 import { GitHubClient } from './github/gh'

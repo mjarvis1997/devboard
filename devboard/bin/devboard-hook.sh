@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code hook: forward the hook payload (stdin) to a local devboard, tagged with the
-# session's DEVBOARD_ISSUE/DEVBOARD_VERB/DEVBOARD_RUNNER. A no-op when nothing is listening. See docs/devboard.md.
+# session's DEVBOARD_ISSUE/DEVBOARD_VERB/DEVBOARD_RUNNER. A no-op when nothing is listening. See docs/sessions.md.
 #
 #   devboard-hook SessionStart < payload.json
 # Never print to stdout and always exit 0: a PermissionRequest/PreToolUse hook's stdout and

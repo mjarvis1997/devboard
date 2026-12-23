@@ -11,7 +11,7 @@ A planning session is any conversation whose output is a plan rather than code: 
 
 ## Where plans live
 
-Plans are local files in a per-user folder outside the checkout, never committed. `devboard plan dir` prints the repo's folder (creating it); `devboard plan path <issue>` prints a ticket plan's file in it. Always take paths from these helpers, never build them by hand ([Plans](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#plans)).
+Plans are local files in a per-user folder outside the checkout, never committed. `devboard plan dir` prints the repo's folder (creating it); `devboard plan path <issue>` prints a ticket plan's file in it. Always take paths from these helpers, never build them by hand ([Plans](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/plans.md)).
 
 - A ticket plan is `issue-<n>.md`. A re-plan rewrites the same file.
 - A plan with no issue is `<dir>/YYYY-MM-DD-<slug>.md`, using the date the plan was started and a short slug. The board never shows these.

@@ -1,4 +1,4 @@
-// devboard: a laptop-local dashboard for the ticket pipeline. See docs/devboard.md.
+// devboard: a laptop-local dashboard for the ticket pipeline. See docs/server.md.
 import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'

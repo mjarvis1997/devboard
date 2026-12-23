@@ -1,4 +1,4 @@
-// The repo name in the header, a menu of the other running devboards when there are any. See docs/devboard.md#other-boards.
+// The repo name in the header, a menu of the other running devboards when there are any. See docs/server.md#other-boards.
 import { useEffect, useRef, useState } from 'react'
 import type { BoardRef } from '../../src/types'
 import { boardUrl } from './servedApp'

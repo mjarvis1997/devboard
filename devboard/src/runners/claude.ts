@@ -1,4 +1,4 @@
-// The Claude Code runner: auto permission mode, Remote Control for the Join link, the plugin by --plugin-dir. See docs/devboard.md#runners.
+// The Claude Code runner: auto permission mode, Remote Control for the Join link, the plugin by --plugin-dir. See docs/runners.md.
 import { closeSync, openSync, readSync } from 'node:fs'
 import type { Runner, RunnerDoctorContext, RunnerDoctorLine } from '../runners'
 import type { HookPayload, Session } from '../sessions'

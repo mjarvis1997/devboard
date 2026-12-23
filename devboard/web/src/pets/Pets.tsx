@@ -1,4 +1,4 @@
-// The /pets page: the cat room as a lofi study room in three.js, over the board's live state. What it shows: docs/devboard.md (Cat room).
+// The /pets page: the cat room as a lofi study room in three.js, over the board's live state. What it shows: docs/cat-room.md.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildRoom, isGeneric, newNeeds, soundingSpots, type Cat, type Need, type Room, type SoundSpot, type StationCat } from '../../../src/pets'
 import { issueRef } from '../../../src/issueId'

@@ -1,5 +1,5 @@
 // The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog.
-// What each part means: docs/devboard.md.
+// What each part means: docs/board.md.
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
 import { issueRef } from '../../src/issueId'
 import { waitingRows } from '../../src/waiting'
