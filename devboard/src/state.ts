@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
+import { pauseUntil } from './backoff'
 import { boardsDir, readBoards } from './boards'
 import { config, repoRoot, stateDir } from './config'
 import { dashboardPort } from './settings'
@@ -18,8 +19,6 @@ import type { BoardIssue, BoardRef, RateLimit, Snapshot, Stations } from './type
 
 // Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
 const GITHUB_POLL_MS = 60_000
-// After a failed GitHub call, how long to wait when the budget is not what ran out.
-const GITHUB_BACKOFF_MS = 5 * 60_000
 // Lock files and tmux are local and cheap to read, so they refresh faster than GitHub.
 const LOCAL_POLL_MS = 3_000
 // The heatmap only needs day resolution, and its search pages through every merged PR.
@@ -39,6 +38,8 @@ let activity: { prs: MergedPr[]; error?: string } = { prs: [] }
 let boards: BoardRef[] = []
 // No GitHub calls before this time (ms), set after a failure.
 let githubPausedUntil = 0
+// No heatmap polls before this time (ms), set after a heatmap failure that is not a spent budget.
+let activityPausedUntil = 0
 let snapshot: Snapshot = build()
 // Change detection ignores fetchedAt, which moves on every poll.
 let lastKey = ''
@@ -106,11 +107,13 @@ export function refresh() {
 
 // Pause GitHub calls until the budget resets when it is spent, else for the backoff; returns the error to show.
 function pauseGithub(e: unknown): string {
+  githubPausedUntil = Math.max(githubPausedUntil, pauseUntil(e, Date.now()))
+  return retrying(e, githubPausedUntil)
+}
+
+function retrying(e: unknown, until: number): string {
   const message = e instanceof Error ? e.message : String(e)
-  let until = Date.now() + GITHUB_BACKOFF_MS
-  if (e instanceof HostError && e.retryAt) until = Math.max(until, e.retryAt)
-  githubPausedUntil = Math.max(githubPausedUntil, until)
-  return `${message} (retrying at ${new Date(githubPausedUntil).toLocaleTimeString()})`
+  return `${message} (retrying at ${new Date(until).toLocaleTimeString()})`
 }
 
 export async function pollGithub() {
@@ -128,13 +131,19 @@ export async function pollGithub() {
 }
 
 export async function pollActivity() {
-  if (Date.now() < githubPausedUntil) return
+  if (Date.now() < Math.max(githubPausedUntil, activityPausedUntil)) return
   // A day of slack, since the page buckets by local day and the search date is UTC.
   const since = new Date(Date.now() - (ACTIVITY_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)
   try {
     activity = { prs: await codeHost().listMerged(since) }
   } catch (e) {
-    activity = { ...activity, error: pauseGithub(e) }
+    // Only a spent budget pauses the issue poll too; any other heatmap failure backs off the heatmap alone.
+    if (e instanceof HostError && e.reason === 'rate-limited') {
+      activity = { ...activity, error: pauseGithub(e) }
+    } else {
+      activityPausedUntil = pauseUntil(e, Date.now())
+      activity = { ...activity, error: retrying(e, activityPausedUntil) }
+    }
   }
   refresh()
 }
