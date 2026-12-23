@@ -1,5 +1,6 @@
 // The devboard page: waiting-on-you strip beside stations and sessions, pipeline columns, teammates, recently completed, backlog.
 // What each part means: docs/board.md.
+import { useState } from 'react'
 import type { LockEntry, RateLimit, Snapshot, Stage } from '../../src/types'
 import { issueRef } from '../../src/issueId'
 import { waitingRows } from '../../src/waiting'
@@ -209,10 +210,59 @@ function Stations({ board }: { board: Snapshot }) {
   )
 }
 
+const RUNNER_KEY = 'devboard.newSessionRunner'
+
+// The stored runner while the profile still has it, else the profile's default.
+function storedRunner(r: Snapshot['profileRunners']): string {
+  const stored = localStorage.getItem(RUNNER_KEY)
+  return stored !== null && r.names.includes(stored) ? stored : r.default
+}
+
+// New session, with a runner dropdown when the profile has more than one: a session at the repo root with no issue and no prompt.
+function NewSession({ runners }: { runners: Snapshot['profileRunners'] }) {
+  const [picked, setPicked] = useState(() => storedRunner(runners))
+  const runner = runners.names.includes(picked) ? picked : runners.default
+  const pick = (name: string) => {
+    localStorage.setItem(RUNNER_KEY, name)
+    setPicked(name)
+  }
+  return (
+    <div className="flex items-center gap-1 [&>div]:mt-0">
+      {runners.names.length > 1 && (
+        <select
+          aria-label="Runner for a new session"
+          value={runner}
+          onChange={(e) => pick(e.target.value)}
+          className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-200"
+        >
+          {runners.names.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      )}
+      <Actions
+        actions={[
+          {
+            label: 'New session',
+            path: '/api/session',
+            body: { runner },
+            hint: 'Start a session at the repo root, not tied to an issue; join it to type a command or question',
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
 function Sessions({ board }: { board: Snapshot }) {
   return (
     <section className="rounded-lg bg-zinc-900/50 p-3 text-sm">
-      <h2 className="mb-2 text-lg font-semibold">Sessions</h2>
+      <div className="mb-2 flex flex-wrap items-center gap-x-3">
+        <h2 className="text-lg font-semibold">Sessions</h2>
+        <NewSession runners={board.profileRunners} />
+      </div>
       {board.sessions.length === 0 && <p className="text-zinc-500">No sessions.</p>}
       <ul className="space-y-2">
         {board.sessions.map((s) => {
@@ -229,7 +279,7 @@ function Sessions({ board }: { board: Snapshot }) {
                 </span>
               </div>
               <Actions
-                actions={sessionActions(s, issue)}
+                actions={sessionActions(s, issue, board.sessionPrefix)}
                 lead={joinable(s, board.runners) ? <JoinButton session={s} /> : undefined}
               />
             </li>

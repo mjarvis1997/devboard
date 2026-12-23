@@ -149,7 +149,7 @@ function ServerCard({ session: s, board }: { session: Session; board: Snapshot }
           · {s.lastEvent ?? 'no events yet'} {ago(s.lastEventAt)}
         </span>
       </p>
-      <Actions key={s.name} actions={sessionActions(s, issue)} lead={s.state !== 'ended' ? <JoinButton session={s} /> : undefined} />
+      <Actions key={s.name} actions={sessionActions(s, issue, board.sessionPrefix)} lead={s.state !== 'ended' ? <JoinButton session={s} /> : undefined} />
     </>
   )
 }
