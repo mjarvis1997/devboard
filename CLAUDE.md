@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-devboard — Bun workspaces. `devboard/` is the package (the board and the CLI); its doc is [devboard/docs/devboard.md](./devboard/docs/devboard.md). `plugin/` is the plugin the package carries; its docs are [plugin/docs/index.md](./plugin/docs/index.md). Docs on working in this repo are in [docs/index.md](./docs/index.md).
+devboard — Bun workspaces. `devboard/` is the package (the board and the CLI); its reference, written for agents, is [devboard/docs/index.md](./devboard/docs/index.md); people start at [docs/index.md](./docs/index.md). `plugin/` is the plugin the package carries; its docs are [plugin/docs/index.md](./plugin/docs/index.md). Docs on working in this repo are in [docs/index.md](./docs/index.md).
 
 ## Keeping documentation current
 

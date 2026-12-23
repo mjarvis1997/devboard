@@ -2,9 +2,13 @@
 okf_version: "0.2"
 ---
 
-# devboard development documentation
+# devboard documentation
 
-This folder is an OKF v0.2 bundle ([devboard profile](../plugin/docs/okf.md)) for working on this repo with the ticket workflow, checked by `devboard/src/okf.test.ts`. The plugin's docs are in [plugin/docs](../plugin/docs/index.md) and devboard's in [devboard/docs](../devboard/docs/index.md).
+Start here. These docs are for people: the guides cover setting devboard up, using it day to day, and what each feature does. The reference for agents is in [devboard/docs](../devboard/docs/index.md) (the board and the CLI, one short page per topic) and [plugin/docs](../plugin/docs/index.md) (the ticket workflow and repo setup), and the guides link into it where you need detail. This folder is an OKF v0.2 bundle ([devboard profile](../plugin/docs/okf.md)), checked by `devboard/src/okf.test.ts`.
+
+# Guides
+
+* [Guides](guides/) - Setting devboard up, using it day to day, and what each feature does.
 
 # Purpose
 
