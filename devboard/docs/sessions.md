@@ -14,6 +14,7 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 
 - Keyed by tmux session name; reconciled with `tmux list-sessions` every 3 s.
 - Hook requests without `X-Devboard-Verb` or `X-Devboard-Issue` (your own sessions) are ignored.
+- A [free session](#free-sessions)'s hooks (`X-Devboard-Verb: session`) update `<prefix>-session-<n>`, which carries no issue (`issue: null`), so it is never tied to issue `n`.
 - Saved to `~/.devboard/sessions/<owner>/<repo>/devboard-sessions.json` (under `DEVBOARD_HOME` when set), keyed by the origin like [plans](plans.md), so a restart keeps each session's last hook state (a finished plan stays `idle`).
 - Saved sessions whose tmux session is gone are marked `ended`; a `<prefix>-*` tmux session the file does not know (launched by hand) is adopted as `running`.
 - A hook that fires while the server is down is missed until the session's next event.
@@ -38,7 +39,7 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 | `idle` | the turn finished (`Stop`); see below |
 | `ended` | the session exited or its tmux session is gone; listed for 10 minutes |
 
-An `idle` session shows **finished: close it** with a `Close` button once the skill's work shows on GitHub, otherwise **idle: waiting for input** (a session waiting for you to type):
+An `idle` session shows **finished: close it** with a `Close` button once the skill's work shows on GitHub, otherwise **idle: waiting for input** (a session waiting for you to type; a free session always shows this, since it has no skill to finish):
 
 - plan → plan ready or later, i.e. the plan file was written after the session started;
 - work → work review or later;
@@ -56,7 +57,7 @@ Every Claude Code session started from a configured repo runs `devboard-hook` ([
 - The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`. `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in [`~/.devboard/settings.json`](settings.md) (under `DEVBOARD_HOME` when set; read with `sed`, so no Bun start on every tool call), else 20000.
 - Headers, from the session's environment:
   - `X-Devboard-Issue: $DEVBOARD_ISSUE`: the [issue id](traces.md#issue-ids) the session was launched for; empty for a session you started yourself;
-  - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, or `refine`; empty for your own sessions;
+  - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, or `refine`, or `session` for a [free session](#free-sessions), whose `X-Devboard-Issue` is its number; empty for your own sessions;
   - `X-Devboard-Runner: $DEVBOARD_RUNNER`: the [runner](runners.md) type the launcher started the session with; empty for your own sessions, which are read as the session's stored runner, else Claude Code.
 
 Claude Code's events, which the [runner](runners.md) maps to session states:
@@ -112,6 +113,19 @@ bin/dev/devboard-launch.sh stop plan 42
 
 - It expects the profile's env to be loaded already and fails if `GH_TOKEN` is unset rather than calling `op`, because an unattended launch cannot answer Touch ID.
 - It waits up to 30 s for a line matching `DEVBOARD_READY`, types the prompt, and returns.
+
+### Free sessions
+
+```bash
+# tmux session <prefix>-session-3, with no prompt
+bin/dev/devboard-launch.sh session 3
+# kill <prefix>-session-3
+bin/dev/devboard-launch.sh stop session 3
+```
+
+- The board's **New session** starts one: a session at the repo root with no issue, named `<prefix>-session-<n>`, where `n` is the smallest number no tmux session or live registry entry uses. `session` is not an issue verb, so the name never clashes with `<prefix>-<verb>-<issue>`, and the `<prefix>-` name lets the registry adopt it after a restart.
+- It is launched like a ticket session (profile env, bundled plugin, `runnerArgs` and the runner's `args`, the `GH_TOKEN` check) with the runner picked by name, `DEVBOARD_VERB=session` and `DEVBOARD_ISSUE=<n>`.
+- `DEVBOARD_PROMPT` is empty, so the script returns as soon as tmux starts, without waiting for `DEVBOARD_READY`; only `session` may have an empty prompt.
 
 These are ordinary interactive sessions:
 
