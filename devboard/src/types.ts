@@ -56,6 +56,8 @@ export interface Snapshot {
   sessions: Session[]
   // What each runner type supports, so the page shows a session's Join link or its tmux fallback.
   runners: Record<string, RunnerSupports>
+  // The board profile's runner names, for a free session's runner; the built-in claude with no profile.
+  profileRunners: { names: string[]; default: string }
   // devboard.json's sessionPrefix, for session names the page builds.
   sessionPrefix: string
   // devboard.json's branchPrefix, for telling work PRs apart in the page.

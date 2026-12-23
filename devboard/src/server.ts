@@ -3,13 +3,14 @@ import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
 import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
-import { repoRoot, setupConfig } from './config'
+import { config, repoRoot, setupConfig } from './config'
 import { dashboardPort, listenFailure, loadSettings } from './settings'
 import { streamSSE } from 'hono/streaming'
-import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, stop, stopServing, tmuxSessions, type Verb } from './launch'
+import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
-import { activeProfile, runnerForStage } from './profiles'
+import { FREE_VERB, freeSessionName, nextFreeNumber } from './names'
+import { activeProfile, runnerByName, runnerForStage } from './profiles'
 import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
 import { isIssueId, issueRef, type IssueId } from './issueId'
@@ -26,6 +27,7 @@ const HEARTBEAT_MS = 20_000
 const RETRY_MS = 2000
 const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine']
 const USAGE = 'expected { verb: plan|work|serve|refine, issue: string }'
+const STOP_USAGE = 'expected { verb: plan|work|serve|refine, issue: string } or { verb: session, issue: <n> }'
 const WEB_DIST = new URL('../web/dist', import.meta.url).pathname
 // A preview exits this long after its last page closes, so a forgotten one stops polling GitHub.
 const PREVIEW = process.env.DEVBOARD_PREVIEW === '1'
@@ -91,7 +93,7 @@ app.post('/hooks/:event', async (c) => {
   return c.text('ok')
 })
 
-async function body(c: Context): Promise<{ verb?: unknown; issue?: unknown; confirm?: unknown; args?: unknown }> {
+async function body(c: Context): Promise<{ verb?: unknown; issue?: unknown; confirm?: unknown; args?: unknown; runner?: unknown }> {
   return c.req.json().catch(() => ({}))
 }
 
@@ -106,6 +108,13 @@ export function target(verb: unknown, issue: unknown): { verb: Verb; issue: Issu
   if (!VERBS.includes(verb as Verb)) return null
   const n = issueIdOf(issue)
   return n === null ? null : { verb: verb as Verb, issue: n }
+}
+
+// A free session's number from a stop: a positive integer, as a number or a string.
+export function freeTarget(verb: unknown, issue: unknown): string | null {
+  if (verb !== FREE_VERB) return null
+  const n = typeof issue === 'number' ? String(issue) : issue
+  return typeof n === 'string' && /^[1-9][0-9]*$/.test(n) ? n : null
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -148,6 +157,27 @@ app.post('/api/launch', async (c) => {
   return c.json({ ok: true, session: name })
 })
 
+// A free session: no issue, no claim and no prompt, so none of /api/launch's checks apply.
+app.post('/api/session', async (c) => {
+  const { runner: runnerName } = await body(c)
+  const runner = typeof runnerName === 'string' ? runnerByName(activeProfile(), runnerName) : null
+  if (!runner) return c.json({ error: `expected { runner: <a runner name in the board's profile> }` }, 400)
+  // Registry names cover a launch still starting, before tmux lists it.
+  const n = nextFreeNumber(config().sessionPrefix, [...(await tmuxSessions()), ...registry.live().map((s) => s.name)])
+  const name = freeSessionName(config().sessionPrefix, n)
+  try {
+    registry.startingNamed(name, new Date(), runner.type)
+    refresh()
+    await launchFree(n, runner)
+    registry.launched(name)
+  } catch (e) {
+    registry.remove(name)
+    refresh()
+    return c.json({ error: message(e) }, 500)
+  }
+  return c.json({ ok: true, session: name })
+})
+
 app.post('/api/assign', async (c) => {
   const n = issueIdOf((await body(c)).issue)
   if (n === null) return c.json({ error: 'usage: { issue: <id> }' }, 400)
@@ -165,12 +195,14 @@ app.post('/api/assign', async (c) => {
 
 app.post('/api/stop', async (c) => {
   const { verb, issue } = await body(c)
+  const free = freeTarget(verb, issue)
   const t = target(verb, issue)
-  if (!t) return c.json({ error: USAGE }, 400)
+  if (!t && free === null) return c.json({ error: STOP_USAGE }, 400)
   try {
+    if (free !== null) await stopFree(free)
     // A serve session has no stop of its own: stopping it stops serving.
-    if (t.verb === 'serve') await stopServing(getSnapshot().stations.servers?.holder?.root ?? null)
-    else await stop(t.verb, t.issue)
+    else if (t?.verb === 'serve') await stopServing(getSnapshot().stations.servers?.holder?.root ?? null)
+    else if (t) await stop(t.verb, t.issue)
     await pollLocal()
   } catch (e) {
     return c.json({ error: message(e) }, 500)

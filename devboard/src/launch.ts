@@ -8,8 +8,9 @@ import { planClash } from './finished'
 import { HostError, issueTracker } from './hosts'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
 import type { Stage } from './kinds'
+import { FREE_VERB, freeSessionName } from './names'
 import { pluginDir } from './plugin'
-import { activeProfile, runnerForStage, type Profile } from './profiles'
+import { activeProfile, runnerForStage, type NamedRunner, type Profile } from './profiles'
 import { runnerFor } from './runners'
 import { sessionName, type Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
@@ -100,12 +101,24 @@ export async function stop(verb: Verb, issue: IssueId) {
   await runOk([LAUNCHER, 'stop', verb, issue], launcherEnv(null))
 }
 
+// A free session: no issue and no prompt, at the repo root, with a runner picked by name.
+export async function launchFree(n: string, runner: NamedRunner) {
+  runnerFor(runner.type).prepare({ plugin: pluginDir(), root: repoRoot() })
+  const { code, stdout, stderr } = await run([LAUNCHER, FREE_VERB, n], undefined, launcherEnv({ free: n, runner }))
+  if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
+}
+
+export async function stopFree(n: string) {
+  await runOk([LAUNCHER, 'stop', FREE_VERB, n], launcherEnv(null))
+}
+
 // The planning skill is named p, since the built-in /plan would shadow a bare plan.
 const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', refine: 'refine' }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
 // also the stage's runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
-export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
+// A free launch names its runner and has no prompt.
+export function launcherEnv(launch: { verb: Verb; issue: IssueId } | { free: string; runner: NamedRunner } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
   const c = config()
   const env: Record<string, string> = {
     DEVBOARD_ROOT: repoRoot(),
@@ -115,11 +128,13 @@ export function launcherEnv(launch: { verb: Verb; issue: IssueId } | null, profi
     DEVBOARD_PORT: String(dashboardPort()),
   }
   if (!launch) return env
-  const chosen = runnerForStage(profile, launch.verb)
+  const free = 'free' in launch
+  const chosen = free ? launch.runner : runnerForStage(profile, launch.verb)
   const runner = runnerFor(chosen.type)
-  const prompt = runner.prompt(SKILLS[launch.verb], launch.issue)
+  const prompt = free ? '' : runner.prompt(SKILLS[launch.verb], launch.issue)
   const args = [...(c.runnerArgs[chosen.type] ?? []), ...chosen.args]
-  const { cmd, ready } = runner.session({ name: sessionName(launch.verb, launch.issue), prompt, args, plugin, root: repoRoot() })
+  const name = free ? freeSessionName(c.sessionPrefix, launch.free) : sessionName(launch.verb, launch.issue)
+  const { cmd, ready } = runner.session({ name, prompt, args, plugin, root: repoRoot() })
   return { ...env, DEVBOARD_CMD: JSON.stringify(cmd), DEVBOARD_PROMPT: prompt, DEVBOARD_READY: ready ?? '', DEVBOARD_RUNNER: runner.type }
 }
 

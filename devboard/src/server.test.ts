@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { allowedAddress, isLoopback, planResponse, target } from './server'
+import { allowedAddress, freeTarget, isLoopback, planResponse, target } from './server'
 
 describe('allowedAddress', () => {
   test('loopback and tailnet only', () => {
@@ -33,6 +33,18 @@ describe('target', () => {
     expect(target('scout', 5)).toBeNull()
     expect(target('promote', 51)).toBeNull()
     expect(target('deploy', 1)).toBeNull()
+  })
+})
+
+describe('freeTarget', () => {
+  test("a stop of a free session takes its number; anything else is not one", () => {
+    expect(freeTarget('session', 3)).toBe('3')
+    expect(freeTarget('session', '3')).toBe('3')
+    expect(freeTarget('session', '03')).toBeNull()
+    expect(freeTarget('session', 'ENG-3')).toBeNull()
+    expect(freeTarget('session', undefined)).toBeNull()
+    expect(freeTarget('plan', 3)).toBeNull()
+    expect(target('session', 3)).toBeNull()
   })
 })
 

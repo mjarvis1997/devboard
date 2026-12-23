@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { config } from './config'
 import type { IssueId } from './issueId'
-import { parseSessionName, sessionName as nameWith } from './names'
+import { FREE_VERB, freeSessionName, parseSessionName, sessionName as nameWith } from './names'
 import { hasRunner, runnerFor } from './runners'
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
@@ -98,7 +98,11 @@ export class Registry {
   }
 
   starting(verb: string, issue: IssueId, now = new Date(), runner = DEFAULT_RUNNER) {
-    const name = sessionName(verb, issue)
+    this.startingNamed(sessionName(verb, issue), now, runner)
+  }
+
+  // A launch by name, for a free session.
+  startingNamed(name: string, now = new Date(), runner = DEFAULT_RUNNER) {
     this.sessions.set(name, blank(name, 'starting', now, runner))
     this.save()
   }
@@ -117,10 +121,12 @@ export class Registry {
   }
 
   // Returns false for a hook from a session devboard did not launch (no verb or no issue), which is ignored.
+  // A free session's hook has verb `session` and its number as the issue.
   // `runner` is the hook's X-Devboard-Runner; without a known one, the session's stored runner reads the event.
   hook(event: string, issue: IssueId | null, verb: string, raw: unknown, now = new Date(), runner: string | null = null): boolean {
     if (!verb || issue === null) return false
-    const name = sessionName(verb, issue)
+    if (verb === FREE_VERB && !/^[1-9][0-9]*$/.test(issue)) return false
+    const name = verb === FREE_VERB ? freeSessionName(config().sessionPrefix, issue) : sessionName(verb, issue)
     const session = this.sessions.get(name) ?? blank(name, 'running', now)
     const type = runner && hasRunner(runner) ? runner : hasRunner(session.runner) ? session.runner : DEFAULT_RUNNER
     const r = runnerFor(type)

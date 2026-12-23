@@ -30,6 +30,20 @@ describe('Registry', () => {
     expect(r.list()).toEqual([])
   })
 
+  test("a free session's hooks reach <prefix>-session-<n>, with no issue", () => {
+    const r = new Registry()
+    r.startingNamed('af-session-2', t0)
+    expect(r.list()).toMatchObject([{ name: 'af-session-2', verb: 'session', issue: null, state: 'starting' }])
+    expect(r.hook('SessionStart', '2', 'session', { session_id: 's2' }, t0)).toBe(true)
+    expect(r.hook('Stop', '3', 'session', {}, t0)).toBe(true)
+    expect(r.list()).toMatchObject([
+      { name: 'af-session-2', issue: null, state: 'running', sessionId: 's2' },
+      { name: 'af-session-3', verb: 'session', issue: null, state: 'idle' },
+    ])
+    expect(r.hook('Stop', 'ENG-3', 'session', {}, t0)).toBe(false)
+    expect(r.list()).toHaveLength(2)
+  })
+
   test('refine sessions are named by their issue', () => {
     const r = new Registry()
     r.starting('refine', '144', t0)

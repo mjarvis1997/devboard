@@ -4,9 +4,11 @@
 # DEVBOARD_ROOT, DEVBOARD_PREFIX, DEVBOARD_ENV_FILE (the profile's), and for a launch DEVBOARD_CMD (the
 # harness argv as a JSON array), DEVBOARD_PROMPT, DEVBOARD_READY (the regex of the line that means the
 # harness is ready for the prompt; empty when the prompt is in the command), and DEVBOARD_RUNNER, with the
-# profile's env already loaded. See docs/sessions.md#launching-sessions.
+# profile's env already loaded. A free session (`session <n>`) has no issue and an empty DEVBOARD_PROMPT.
+# See docs/sessions.md#launching-sessions.
 #
 #   devboard-launch.sh plan 42          tmux session <prefix>-plan-42, then types DEVBOARD_PROMPT
+#   devboard-launch.sh session 3        tmux session <prefix>-session-3, with no prompt
 #   devboard-launch.sh stop plan 42     kill <prefix>-plan-42
 set -euo pipefail
 
@@ -17,11 +19,17 @@ env_file="${DEVBOARD_ENV_FILE:-}"
 PROMPT_WAIT=30
 
 usage() {
-  echo "usage: $0 plan|work|serve|refine <issue> | stop <verb> <issue>" >&2
+  echo "usage: $0 plan|work|serve|refine <issue> | session <n> | stop <verb> <issue> | stop session <n>" >&2
   exit 2
 }
 
 check_verb_issue() {
+  # A free session's number.
+  local n=$2
+  if [[ $1 == session ]]; then
+    [[ $n =~ ^[1-9][0-9]*$ ]] || usage
+    return
+  fi
   [[ $1 =~ ^(plan|work|serve|refine)$ ]] || usage
   # An issue id, the same shape as ISSUE_ID_SOURCE in src/issueId.ts.
   [[ $2 =~ ^([1-9][0-9]*|[A-Za-z][A-Za-z0-9_]*-[0-9]+)$ ]] || usage
@@ -29,7 +37,11 @@ check_verb_issue() {
 
 launch() {
   local name=$1 issue=$2 verb=$3
-  local command=${DEVBOARD_PROMPT:?run by the devboard server} ready=${DEVBOARD_READY:-}
+  local command=${DEVBOARD_PROMPT:-} ready=${DEVBOARD_READY:-}
+  if [[ -z $command && $verb != session ]]; then
+    echo "DEVBOARD_PROMPT is empty: run by the devboard server" >&2
+    exit 1
+  fi
 
   if tmux has-session -t "=$name" 2>/dev/null; then
     echo "$name is already running" >&2
@@ -65,8 +77,8 @@ launch() {
   fi
   tmux new-session -d -s "$name" -x 200 -y 50 -c "$repo_root" "${env_args[@]}" -- "${cmd[@]}"
 
-  # The prompt is part of the command.
-  if [[ -z $ready ]]; then
+  # A free session has no prompt; the prompt is part of the command.
+  if [[ -z $command || -z $ready ]]; then
     echo "$name"
     return
   fi
@@ -99,6 +111,11 @@ case "${1:-}" in
     [[ $# -eq 2 ]] || usage
     check_verb_issue "$1" "$2"
     launch "$prefix-$1-$2" "$2" "$1"
+    ;;
+  session)
+    [[ $# -eq 2 ]] || usage
+    check_verb_issue "$1" "$2"
+    launch "$prefix-session-$2" "$2" session
     ;;
   stop)
     [[ $# -eq 3 ]] || usage
