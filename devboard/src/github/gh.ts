@@ -96,6 +96,8 @@ export class GitHubClient {
   private async toHostError(e: unknown): Promise<HostError> {
     if (e instanceof HostError) return e
     const message = e instanceof Error ? e.message : String(e)
+    // gh rejects the flag before any request, so the budget is not worth asking about.
+    if (rejectsSlurp(message)) return new HostError('failed', message)
     if (/HTTP 401|gh auth login|authentication/i.test(message)) return new HostError('unauthenticated', message)
     try {
       // Answers even when the budget is spent, so it can say when to resume.
@@ -106,4 +108,9 @@ export class GitHubClient {
     }
     return new HostError('failed', message)
   }
+}
+
+// gh before 2.48 has no --slurp.
+export function rejectsSlurp(message: string): boolean {
+  return /unknown flag: --slurp/.test(message)
 }
