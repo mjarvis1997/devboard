@@ -15,7 +15,7 @@ Each repo devboard serves has one `devboard.json`, committed or per-user, read f
 - **Committed**: `devboard.json` at the repo root, for a team that shares one config.
 - **Per-user**: `~/.devboard/repos/<owner>/<repo>/devboard.json` (under `$DEVBOARD_HOME` when set), keyed by the origin like [plans](plans.md) (`local/<checkout name>` without a GitHub origin), so every clone and worktree of the repo reads the same file. For a repo where only you use devboard: nothing is committed.
 - The committed file wins when it exists, and the per-user file is then ignored; the two are never merged.
-- `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It refuses to overwrite a file, and refuses the per-user file while a committed one exists.
+- `devboard init --project <board title>` writes the per-user file with every key spelled out at its default (`--committed` writes the committed one instead). It prints `Wrote <path>` and a hint, refuses to overwrite a file, and refuses the per-user file while a committed one exists.
 - With neither file, the skills' commands still run ([Running without a config](#running-without-a-config)).
 
 ## Validation
@@ -95,7 +95,7 @@ Each repo devboard serves has one `devboard.json`, committed or per-user, read f
 With no `devboard.json` at either location, the commands the skills call still work, so a session started in a repo that was never set up (`rc` starts one with no board) can plan and work issues:
 
 - `plan dir`, `plan path`, `branch`, `worktree`, and `approach-marker` need only the repo root, whatever the origin.
-- When `origin` is a GitHub repo, `config`, `auth`, `me`, `issue …`, `pr …`, `status`, and `doctor` run on the defaults `devboard init` writes: GitHub issues, GitHub code, every other key at its default, and no project board. They print nothing extra. With no board, `status <issue>` prints an empty line and `status <issue> <status>` fails, as on any tracker that can't move issues. `devboard config` prints `file=none (GitHub defaults)`.
+- When `origin` is a GitHub repo, `config`, `auth`, `me`, `issue …`, `pr …`, `status`, and `doctor` run on the defaults `devboard init` writes: GitHub issues, GitHub code, every other key at its default, and no project board. They print nothing extra. With no board, `status <issue>` prints an empty line and `status <issue> <status>` fails, as on any tracker that can't move issues. `devboard config` prints `Config: GitHub defaults, no devboard.json`.
 - `track` prints `no board set up for this repo; nothing tracked (devboard init sets one up)` and exits 0.
 - When `origin` isn't GitHub, or there is none, the config, tracker, and code commands fail with one message: no `devboard.json`, origin isn't a GitHub repo, run `devboard init`. `branch` still uses `claude/`.
 - The board and its commands (`start`, `stop`, `preview`, `serving`, `link`, and `rc`'s board) need a config either way and fail with the `devboard init` error.

@@ -27,4 +27,10 @@ tarball="$store/devboard-$sha.tgz"
 mv "$work"/*.tgz "$tarball"
 
 bun add -g "@ragtag-dev/devboard@$tarball"
-echo "installed devboard $(devboard --version) from $ref ($sha)"
+version=$(devboard --version)
+# Green with a bold version at a terminal, plain when piped or with NO_COLOR (docs/cli.md#output).
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  printf '\033[32minstalled devboard \033[1m%s\033[22m from %s (%s)\033[39m\n' "$version" "$ref" "$sha"
+else
+  echo "installed devboard $version from $ref ($sha)"
+fi

@@ -278,7 +278,7 @@ describe('cli helpers', () => {
     const s = stub()
     s.deps.configFile = () => null
     expect(await cli(['config'], s.deps)).toBe(0)
-    expect(s.out[0]).toBe('file=none (GitHub defaults)')
+    expect(s.out[0]).toBe('Config: GitHub defaults, no devboard.json')
   })
 
   test('plan dir and plan path print the plan folder and an issue file in it', async () => {
@@ -314,7 +314,7 @@ describe('cli helpers', () => {
   test('config with no key prints the file, then the whole config', async () => {
     const s = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }))
     expect(await cli(['config'], s.deps)).toBe(0)
-    expect(s.out[0]).toBe('file=/r/devboard.json')
+    expect(s.out[0]).toBe('Config from /r/devboard.json')
     expect(JSON.parse(s.out.slice(1).join('\n'))).toEqual({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'dev', branchPrefix: 'claude/', runnerArgs: {}, stations: { testDb: null, servers: null }, tracker: {}, workflow: parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } }).workflow })
   })
 
@@ -358,10 +358,10 @@ describe('cli helpers', () => {
 describe('init', () => {
   const USER = '/h/.devboard/repos/o/r/devboard.json'
 
-  test('writes the per-user file with every key at its default, and prints its path', async () => {
+  test('writes the per-user file with every key at its default, and prints its path with a hint', async () => {
     const s = stub()
     expect(await cli(['init', '--project', 'Board'], s.deps)).toBe(0)
-    expect(s.out).toEqual([USER])
+    expect(s.out).toEqual([`Wrote ${USER}`, 'Change it with devboard config set; check it with devboard doctor'])
     expect(JSON.parse(s.disk[USER])).toEqual(defaultConfig('Board'))
     expect(JSON.parse(s.disk[USER])).toMatchObject({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' } })
     expect(s.disk[USER].endsWith('}\n')).toBe(true)
