@@ -1,4 +1,4 @@
-// The /pets scene: the room model drawn as a lofi study room in three.js. What it shows: docs/devboard.md (Cat room).
+// The /pets scene: the room model drawn as a lofi study room in three.js. What it shows: docs/cat-room.md.
 import { issueRef } from '../../../src/issueId'
 import * as THREE from 'three'
 import { isGeneric, type Cat, type Room, type StationCat } from '../../../src/pets'

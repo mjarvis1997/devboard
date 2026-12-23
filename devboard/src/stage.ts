@@ -1,5 +1,5 @@
 // Derives each issue's pipeline stage from its work PR (on the configured branch prefix), open/closed state, and this machine's sessions and plan
-// file, read through traces.ts. The rules are the stage table in docs/devboard.md.
+// file, read through traces.ts. The rules are the stage table in docs/pipeline.md.
 import type { IssueId } from './issueId'
 import { parseWorkBranch } from './traces'
 

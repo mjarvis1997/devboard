@@ -1,4 +1,4 @@
-// /plan/<n>: the issue's local plan file, rendered read-only, live as its steps are ticked. What it shows: docs/devboard.md (The page).
+// /plan/<n>: the issue's local plan file, rendered read-only, live as its steps are ticked. What it shows: docs/board.md.
 import { useEffect, useMemo, useState } from 'react'
 import { issueRef, type IssueId } from '../../src/issueId'
 import type { PlanStep, Stage } from '../../src/types'

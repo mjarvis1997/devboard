@@ -17,7 +17,7 @@ devboard auth
 
 If `devboard` is not on `PATH`, point at [repo-setup.md](../../docs/repo-setup.md#2-install-devboard). If `devboard auth` exits 1, report the fix it prints.
 
-Issues and PRs are reached only through `devboard issue …` and `devboard pr …` ([devboard.md › Issue and PR commands](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#issue-and-pr-commands)). When one that writes (`pr create`, `pr ready`, `pr edit`, `pr comment`, `pr reply`) exits 3, the repo's code host can't do it: say so in one line, give the user the text and what to do by hand, and carry on.
+Issues and PRs are reached only through `devboard issue …` and `devboard pr …` ([devboard's Issue and PR commands](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands)). When one that writes (`pr create`, `pr ready`, `pr edit`, `pr comment`, `pr reply`) exits 3, the repo's code host can't do it: say so in one line, give the user the text and what to do by hand, and carry on.
 
 A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works. The rules are the same for both: push only `<prefix>*` branches, never merge, never push `main`, even when the account could.
 
@@ -32,7 +32,7 @@ Run `devboard plan path <issue>` on its own and use the printed path, written `<
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
 - **A work PR already exists** (`devboard pr find <issue> --open` prints one, or the plan already has ✅ steps): this is a resume, see section 6.
 
-Then claim the issue. If it is assigned only to others (the `assignees` from `devboard issue view <issue>` are not empty and do not include the login `devboard me` prints), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)):
+Then claim the issue. If it is assigned only to others (the `assignees` from `devboard issue view <issue>` are not empty and do not include the login `devboard me` prints), someone else may already be working it: stop and ask the user before going on. Otherwise fire the moment, which runs whatever the repo's `devboard.json` maps to it ([devboard's Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)):
 
 ```bash
 devboard track work-started <issue>

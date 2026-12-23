@@ -1,5 +1,5 @@
 // `devboard shell`: the workflow's shell helpers for every repo, for `eval "$(devboard shell)"` in ~/.zshrc
-// (bash works too). Replaces the per-repo shell.zsh aliases. See docs/devboard.md#shell.
+// (bash works too). Replaces the per-repo shell.zsh aliases. See docs/cli.md#shell.
 export const SHELL_INIT = String.raw`# devboard shell helpers (devboard shell); see the devboard docs.
 
 # Claude Code as your ~/.devboard profile, steerable from the Claude app; starts this repo's devboard

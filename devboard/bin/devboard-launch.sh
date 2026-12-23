@@ -4,7 +4,7 @@
 # DEVBOARD_ROOT, DEVBOARD_PREFIX, DEVBOARD_ENV_FILE (the profile's), and for a launch DEVBOARD_CMD (the
 # harness argv as a JSON array), DEVBOARD_PROMPT, DEVBOARD_READY (the regex of the line that means the
 # harness is ready for the prompt; empty when the prompt is in the command), and DEVBOARD_RUNNER, with the
-# profile's env already loaded. See docs/devboard.md#launching-sessions.
+# profile's env already loaded. See docs/sessions.md#launching-sessions.
 #
 #   devboard-launch.sh plan 42          tmux session <prefix>-plan-42, then types DEVBOARD_PROMPT
 #   devboard-launch.sh stop plan 42     kill <prefix>-plan-42

@@ -30,7 +30,7 @@ Whenever a reply mentions a PR or an issue, make the whole mention a link with `
 
 A PR that changes what the devboard package ships bumps `version` in `devboard/package.json` as its own commit, `(devboard) Bump version to <version>`. What ships is the `files` list in that `package.json` (`src` without tests, `bin`, `web/dist` built from `devboard/web`, `plugin` copied from `plugin/` when packing, `docs`, `devboard.example.json`, `LICENSE`) plus its `dependencies`. A PR that only touches tests or docs doesn't bump it; an edit to `devboard/docs/` alone waits for the next release.
 
-While the version is 0.x, bump the minor for new or changed behaviour and the patch for a fix that changes nothing else. Bump once per PR, from the version on `main`; if `main` has moved past it by the time the PR is rebased, bump again from there. Merging the bump is the release ([Releasing](./devboard/docs/devboard.md#releasing)).
+While the version is 0.x, bump the minor for new or changed behaviour and the patch for a fix that changes nothing else. Bump once per PR, from the version on `main`; if `main` has moved past it by the time the PR is rebased, bump again from there. Merging the bump is the release ([Releasing](./devboard/docs/releasing.md)).
 
 ## Public repo
 
@@ -40,4 +40,4 @@ The repo's own GitHub owner and slug are allowed where they name the repo (repo 
 
 ## Commits and PRs
 
-Sessions push only `claude/*` branches and open PRs; humans merge, and the release workflow pushes the release tag when a devboard version bump merges ([Releasing](./devboard/docs/devboard.md#releasing)). Don't add Co-Authored-By or Claude-Session trailers to commits, or a "Generated with Claude Code" footer or session link to PR bodies: sessions commit as the bot or as the user, which already attributes the work.
+Sessions push only `claude/*` branches and open PRs; humans merge, and the release workflow pushes the release tag when a devboard version bump merges ([Releasing](./devboard/docs/releasing.md)). Don't add Co-Authored-By or Claude-Session trailers to commits, or a "Generated with Claude Code" footer or session link to PR bodies: sessions commit as the bot or as the user, which already attributes the work.

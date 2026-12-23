@@ -1,4 +1,4 @@
-// The tracker and code host kinds devboard.json can declare, and what each supports; read at config load. See docs/devboard.md#configuration.
+// The tracker and code host kinds devboard.json can declare, and what each supports; read at config load. See docs/configuration.md.
 
 // move, comment, and assign can also be tracker moment actions; the rest are only CLI verbs (devboard issue).
 export type ActionName = 'move' | 'comment' | 'assign' | 'create' | 'edit' | 'close' | 'labels'

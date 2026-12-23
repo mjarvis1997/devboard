@@ -106,7 +106,7 @@ describe('parseConfig', () => {
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: ['--model'] }, 'runnerArgs must be an object'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { codex: [] } }, 'unknown key runnerArgs.codex'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { claude: '--model m' } }, 'runnerArgs.claude must be an array of strings'],
-      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4302 }, 'devboard.json: port is no longer read: remove it; to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/devboard.md#settings)'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4302 }, 'devboard.json: port is no longer read: remove it; to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/settings.md)'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 'x' }, 'port is no longer read: remove it; to choose one, set "port" in ~/.devboard/settings.json'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { db: {} } }, 'unknown key stations.db'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],
@@ -132,8 +132,8 @@ describe('parseConfig, issues and code', () => {
   const code = { kind: 'github' }
   const issues = { kind: 'github', project: 'p' }
   test('both are required, with an error naming the fix', () => {
-    expect(() => parseConfig({ code }, env)).toThrow('devboard.json: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/devboard.md#configuration)')
-    expect(() => parseConfig({ issues }, env)).toThrow('devboard.json: code is required: add "code": { "kind": "github" } (docs/devboard.md#configuration)')
+    expect(() => parseConfig({ code }, env)).toThrow('devboard.json: issues is required: add "issues": { "kind": "github", "project": "<board title>" } (docs/configuration.md)')
+    expect(() => parseConfig({ issues }, env)).toThrow('devboard.json: code is required: add "code": { "kind": "github" } (docs/configuration.md)')
   })
 
   test('an unknown kind lists the known ones; a kind\'s keys are checked', () => {
@@ -146,7 +146,7 @@ describe('parseConfig, issues and code', () => {
 
   test('a top-level project is an error that says where it moved', () => {
     expect(() => parseConfig({ project: 'Board' }, env)).toThrow(
-      'devboard.json: project is no longer read: replace it with "issues": { "kind": "github", "project": "Board" } and add "code": { "kind": "github" } (docs/devboard.md#configuration)',
+      'devboard.json: project is no longer read: replace it with "issues": { "kind": "github", "project": "Board" } and add "code": { "kind": "github" } (docs/configuration.md)',
     )
   })
 

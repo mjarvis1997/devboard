@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The devboard command. Run it from anywhere in a checkout; the board needs a devboard.json, the skills' commands don't. See docs/devboard.md.
+// The devboard command. Run it from anywhere in a checkout; the board needs a devboard.json, the skills' commands don't. See docs/cli.md.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -216,7 +216,7 @@ export function need<F>(host: { kind: string; actions: ReadonlySet<string> }, si
   return fn
 }
 
-// `devboard issue <verb>`: the tracker side of the skills. See docs/devboard.md#issue-and-pr-commands.
+// `devboard issue <verb>`: the tracker side of the skills. See docs/cli.md#issue-and-pr-commands.
 async function issueCommand(rest: string[], deps: Deps): Promise<number> {
   const [verb, ...more] = rest
   const t = deps.tracker()
@@ -285,7 +285,7 @@ async function issueCommand(rest: string[], deps: Deps): Promise<number> {
   throw new UsageError(USAGE)
 }
 
-// `devboard pr <verb>`: the code host side of the skills. See docs/devboard.md#issue-and-pr-commands.
+// `devboard pr <verb>`: the code host side of the skills. See docs/cli.md#issue-and-pr-commands.
 async function prCommand(rest: string[], deps: Deps): Promise<number> {
   const [verb, ...more] = rest
   const h = deps.code()
@@ -499,11 +499,11 @@ async function buildPage() {
 async function githubUsername(): Promise<string> {
   if (process.env.GITHUB_USERNAME) return process.env.GITHUB_USERNAME
   const login = await codeHost().devLogin?.()
-  if (!login) throw new Error('set GITHUB_USERNAME to your GitHub username (e.g. in ~/.zshrc); see docs/devboard.md')
+  if (!login) throw new Error('set GITHUB_USERNAME to your GitHub username (e.g. in ~/.zshrc); see docs/install.md')
   return login
 }
 
-// See docs/devboard.md#starting-it.
+// See docs/starting.md.
 async function start(foreground: boolean): Promise<number> {
   const c = setupConfig()
   const root = repoRoot()
@@ -589,7 +589,7 @@ export function cloneScript(root: string, exists: (path: string) => boolean = ex
   }
 }
 
-// See docs/devboard.md#installing-from-the-repo.
+// See docs/install.md#installing-from-the-repo.
 async function installLocal(ref: string | undefined): Promise<number> {
   const top = await run(['git', 'rev-parse', '--show-toplevel'], process.cwd())
   const script = top.code === 0 ? cloneScript(top.stdout.trim()) : null
@@ -628,7 +628,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (profiles) return rcProfile(pickProfile(profiles, name), args)
       const moved = movedProfiles()
       if (moved) throw new ConfigError(moved)
-      if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/devboard.md#profiles`)
+      if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/profiles.md`)
       return offerSetup()
     }
     case 'shell':

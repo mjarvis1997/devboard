@@ -1,4 +1,4 @@
-// GitHub as the issue tracker: issues, and moves on the GitHub Projects board issues.project names. See docs/devboard.md#trackers-and-code-hosts.
+// GitHub as the issue tracker: issues, and moves on the GitHub Projects board issues.project names. See docs/trackers.md.
 import type { CloseReason, DoctorContext, DoctorLine, HostAccount, IssueTracker, IssueView } from '../hosts'
 import { HostError } from '../hosts'
 import type { IssueId } from '../issueId'

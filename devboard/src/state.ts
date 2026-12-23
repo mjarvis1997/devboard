@@ -30,7 +30,7 @@ const RECENT_DONE = 10
 export const LOGIN = process.env.GITHUB_USERNAME || null
 
 export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
-// This repo's per-user plan folder (docs/devboard.md#plans).
+// This repo's per-user plan folder (docs/plans.md).
 export const PLANS_DIR = plansDir(repoRoot())
 // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
 let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }

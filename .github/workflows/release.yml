@@ -1,5 +1,5 @@
 # Publishes @ragtag-dev/devboard to npm when a version bump merges to main, then tags and releases it. Authenticates to npm by trusted publishing, with no token.
-# See devboard/docs/devboard.md#releasing.
+# See devboard/docs/releasing.md.
 name: release
 
 on:

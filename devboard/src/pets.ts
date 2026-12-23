@@ -1,5 +1,5 @@
 // The /pets cat room model: which cats exist, where they sit, what they need, and what a click opens.
-// What it all means: docs/devboard.md (Cat room). Keep this file free of Bun/Node imports.
+// What it all means: docs/cat-room.md. Keep this file free of Bun/Node imports.
 import { finished } from './finished'
 import { issueHash, type IssueId } from './issueId'
 import { planPath } from './traces'
@@ -55,7 +55,7 @@ export function catLook(issue: IssueId): Look {
 
 export type Zone = 'backlog' | 'bed' | 'mirror' | 'map' | 'door' | 'desk'
 
-// Teammates' open issues nap in the `backlog` zone whatever their stage (docs/devboard.md, Cat room).
+// Teammates' open issues nap in the `backlog` zone whatever their stage (docs/cat-room.md).
 export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
   todo: 'bed',
   planning: 'map',
@@ -140,7 +140,7 @@ export type StationCat = Cat | GenericCat
 
 export const isGeneric = (c: StationCat): c is GenericCat => 'generic' in c
 
-// Issues with a live refine session groom at the mirror (docs/devboard.md, Cat room).
+// Issues with a live refine session groom at the mirror (docs/cat-room.md).
 function refining(sessions: Session[]): Set<IssueId> {
   return new Set(sessions.filter((s) => s.verb === 'refine' && s.state !== 'ended' && s.issue !== null).map((s) => s.issue as IssueId))
 }
@@ -207,7 +207,7 @@ export function buildRoom(board: Snapshot, now = Date.now()): Room {
 
 export type SoundSpot = 'desk' | 'mirror' | 'map' | 'post' | 'tree'
 
-// Which spots play their activity sound (docs/devboard.md, Cat room).
+// Which spots play their activity sound (docs/cat-room.md).
 export function soundingSpots(room: Room): Set<SoundSpot> {
   const spots = new Set<SoundSpot>()
   for (const zone of ['desk', 'mirror', 'map'] as const) if (room.zones[zone].some((c) => c.active)) spots.add(zone)

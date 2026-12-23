@@ -1,5 +1,5 @@
 // `devboard rc`: an interactive session of the profile's default runner, as one of your profiles, with this
-// repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/devboard.md#rc.
+// repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/starting.md#rc.
 import { readFileSync } from 'node:fs'
 import { boardOnPort, boardsDir, type RegisteredBoard } from './boards'
 import { hostsFor, type CodeHost } from './hosts'
@@ -117,7 +117,7 @@ const realStopDeps: StopDeps = {
   sleep: (ms) => Bun.sleep(ms),
 }
 
-// `devboard stop`: kill the board's tmux session, never whatever else holds the port. See docs/devboard.md#stop.
+// `devboard stop`: kill the board's tmux session, never whatever else holds the port. See docs/starting.md#stop.
 export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promise<{ line: string; code: number }> {
   const session = boardSession(c)
   const port = deps.port()
@@ -172,7 +172,7 @@ const realLaunchDeps: LaunchDeps = {
 export type LaunchResult = { state: 'started' | 'already' } | { state: 'taken' | 'failed'; why: string }
 
 // Start the board in its tmux session and wait for it to serve; env is asked for only when the port is free.
-// Shared by rc and devboard start, see docs/devboard.md#starting-it.
+// Shared by rc and devboard start, see docs/starting.md.
 export async function launchBoard(c: Config, root: string, port: number, profile: Profile, env: () => Promise<Record<string, string | undefined>>, deps: LaunchDeps = realLaunchDeps): Promise<LaunchResult> {
   const holder = await portHolder(port, root, deps.serving, deps.owner)
   if (holder.state === 'taken') return holder
@@ -302,7 +302,7 @@ export async function offerSetup(cwd: string = process.cwd()): Promise<number> {
   const { lines, canRun } = setupAdvice(cwd, root)
   for (const line of lines) console.log(line)
   console.log()
-  console.log(`Sessions take their GitHub token from a profile: add one to ${profilesFile()} (docs/devboard.md#profiles). With one, devboard rc also starts a session here before the repo is set up.`)
+  console.log(`Sessions take their GitHub token from a profile: add one to ${profilesFile()} (docs/profiles.md). With one, devboard rc also starts a session here before the repo is set up.`)
   if (!canRun || !process.stdin.isTTY) return 1
   console.log()
   if (!yes(prompt('Start Claude Code with /devboard:setup now?', 'y'))) return 1

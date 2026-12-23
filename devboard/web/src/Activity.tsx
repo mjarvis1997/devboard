@@ -1,5 +1,5 @@
 // The PR activity heatmap: an icon at the top right of the page that opens on hover or tap.
-// What it counts: docs/devboard.md.
+// What it counts: docs/board.md.
 import { useEffect, useRef, useState } from 'react'
 import { ACTIVITY_DAYS, activityLevel, activityWeeks, localDate, prKind, type ActivityDay, type PrKind } from '../../src/activity'
 import type { Snapshot } from '../../src/types'

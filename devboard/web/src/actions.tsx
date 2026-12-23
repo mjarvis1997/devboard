@@ -1,5 +1,5 @@
 // The board's action buttons, shared by the main page and the cat room: launch, stop, close, serve, and Join.
-// What each action does: docs/devboard.md.
+// What each action does: docs/board.md.
 import { useState } from 'react'
 import { finished, planClash } from '../../src/finished'
 import { issueRef, type IssueId } from '../../src/issueId'

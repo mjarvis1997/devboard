@@ -1,4 +1,4 @@
-// The tracker actions devboard.json maps to named workflow moments, run by `devboard track`. See docs/devboard.md#configuration.
+// The tracker actions devboard.json maps to named workflow moments, run by `devboard track`. See docs/configuration.md.
 import { CONFIG_FILE, ConfigError } from './config'
 import { issueRef, type IssueId } from './issueId'
 

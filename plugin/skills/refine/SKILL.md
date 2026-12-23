@@ -61,7 +61,7 @@ Write bodies to a scratchpad file first so markdown survives shell quoting. Use 
 - **Not worth doing:** comment the reasoning with `devboard issue comment <n> --body-file <file>`, then `devboard issue close <n> --reason not-planned`.
 - **Unfinished** (the user stops, or a question needs someone else): append the open questions to the body under `## Open questions`, and fire no moment.
 
-A `devboard issue` or `devboard pr` write that exits 3 means the repo's tracker or code host can't do it: say so in one line, give the user the text to apply by hand, and carry on. If `devboard track` prints a failure, say so in one line and carry on. What a moment does is the repo's `tracker` mapping ([devboard.md › Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/devboard.md#tracker)).
+A `devboard issue` or `devboard pr` write that exits 3 means the repo's tracker or code host can't do it: say so in one line, give the user the text to apply by hand, and carry on. If `devboard track` prints a failure, say so in one line and carry on. What a moment does is the repo's `tracker` mapping ([devboard's Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)).
 
 ## 6. Report and stop
 

@@ -1,4 +1,4 @@
-// The board's issue card, shared by the board page and the cat room. What it shows: docs/devboard.md (Pipeline).
+// The board's issue card, shared by the board page and the cat room. What it shows: docs/board.md.
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from '../../src/issueId'
 import type { BoardIssue, Session } from '../../src/types'
