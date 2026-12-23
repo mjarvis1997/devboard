@@ -1,5 +1,5 @@
-// `devboard doctor`: read-only checks that this laptop and repo are set up for the ticket workflow, each
-// with the fix. Run by /devboard:setup at the end and by a dev on a new laptop. See docs/doctor.md.
+// `devboard doctor`: read-only checks that this machine and repo are set up for the ticket workflow, each
+// with the fix. Run by /devboard:setup at the end and by a dev on a new machine. See docs/doctor.md.
 import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
 import type { RegisteredBoard } from './boards'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
@@ -81,7 +81,7 @@ async function ghVersion(d: DoctorDeps): Promise<Line[]> {
 }
 
 // Each runner type the profile uses runs its own checks (Claude Code: on PATH and logged in), then the claim's login.
-async function laptop(d: DoctorDeps): Promise<Line[]> {
+async function machine(d: DoctorDeps): Promise<Line[]> {
   const profile = 'profile' in d.profile ? d.profile.profile : null
   const types = profile ? [...new Set(Object.values(profile.runners).map((r) => r.type))] : ['claude']
   const runners: Line[] = []
@@ -261,7 +261,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
   const required: Line[] = [
     ...tools(d),
     ...(await ghVersion(d)),
-    ...(await laptop(d)),
+    ...(await machine(d)),
     ...(await board(d)),
     home(d),
     ...profileEnv(d),
