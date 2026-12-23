@@ -37,6 +37,7 @@ tags: [devboard, cli]
 The commands people run by hand (`start`, `stop`, `rc`, `preview`, `doctor`, `init`, `config` with no key, `install-local`, `help`) print colored output ([`src/style.ts`](../src/style.ts)).
 
 - Color is on only when the stream is a terminal and `NO_COLOR` is unset or empty, decided separately for stdout and stderr; piped output, logs and agents see plain text.
+- `devboard help` lists every command in three headed groups: *Everyday*, *Setup*, and *Called by the skills*. A bad argument prints the same list, plain, on stderr and exits 2.
 - The text is the same with color on or off, so a script can read it either way.
 - Skill-facing output never colors: `serving`, `link`, `issue …`, `pr …`, `track`, `status`, `branch`, `plan`, `worktree`, `config <key>`, `auth`, `me`, and the `id=`/`url=` lines.
 
