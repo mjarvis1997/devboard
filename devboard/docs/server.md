@@ -48,7 +48,8 @@ Servers stay one per repo, and share only a registry of which are running ([`src
 Other endpoints:
 
 - `POST /api/assign { issue }` assigns an issue in Backlog to `GITHUB_USERNAME` with the profile's token, then re-polls GitHub so it moves to To Do at once. 409 when `GITHUB_USERNAME` is unset, or when the issue is not in the board's current Backlog (assigned since, or closed), so a stale page can't take a claim.
-- `POST /api/stop { verb, issue }` kills a `plan`, `work`, or `refine` session's tmux session.
+- `POST /api/session { runner }` starts a [free session](sessions.md#free-sessions) with a runner named in the board's profile (`claude` without a profile): 400 for any other name. It claims nothing and skips every `/api/launch` check, so `GITHUB_USERNAME` is not needed. Two at once can pick the same number; the second then fails as already running.
+- `POST /api/stop { verb, issue }` kills a `plan`, `work`, or `refine` session's tmux session, and `{ verb: "session", issue: <n> }` a free session's.
 
 ## Serving
 
