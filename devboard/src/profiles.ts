@@ -40,6 +40,17 @@ export function runnerForStage(p: Profile | null, stage: Stage): NamedRunner {
   return p && name ? { name, ...p.runners[name] } : defaultRunnerOf(p)
 }
 
+// A runner by its name in the profile, or the built-in claude with no profile; null for any other name.
+export function runnerByName(p: Profile | null, name: string): NamedRunner | null {
+  if (!p) return name === CLAUDE.name ? CLAUDE : null
+  return Object.hasOwn(p.runners, name) ? { name, ...p.runners[name] } : null
+}
+
+// The runner names a free session can start with, and the one picked by default.
+export function profileRunners(p: Profile | null): { names: string[]; default: string } {
+  return p ? { names: Object.keys(p.runners), default: p.defaultRunner } : { names: [CLAUDE.name], default: CLAUDE.name }
+}
+
 export interface Profiles {
   file: string
   default: string | null

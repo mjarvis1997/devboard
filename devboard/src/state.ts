@@ -11,6 +11,7 @@ import { codeHost, HostError, issueTracker } from './hosts'
 import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
+import { activeProfile, profileRunners } from './profiles'
 import { runnerSupports } from './runners'
 import { Registry, type Session } from './sessions'
 import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type PipelineIssue } from './stage'
@@ -66,6 +67,15 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
   return keepRecentDone(issues, RECENT_DONE)
 }
 
+// An unreadable profiles file fails the launch with its own error; the page still lists the built-in runner.
+function boardRunners(): Snapshot['profileRunners'] {
+  try {
+    return profileRunners(activeProfile())
+  } catch {
+    return profileRunners(null)
+  }
+}
+
 function build(): Snapshot {
   const live = registry.live()
   return {
@@ -78,6 +88,7 @@ function build(): Snapshot {
     backlog: backlogIssues(pipeline.issues),
     sessions: registry.list(),
     runners: runnerSupports(),
+    profileRunners: boardRunners(),
     sessionPrefix: config().sessionPrefix,
     branchPrefix: config().branchPrefix,
     stations,

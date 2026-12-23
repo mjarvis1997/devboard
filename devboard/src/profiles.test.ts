@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { defaultRunnerOf, movedProfiles, parseProfiles, pickProfile, profilesFile, requireProfile, runnerForStage, takeProfileFlag } from './profiles'
+import { defaultRunnerOf, movedProfiles, parseProfiles, pickProfile, profilesFile, requireProfile, profileRunners, runnerByName, runnerForStage, takeProfileFlag } from './profiles'
 
 const FILE = '/h/.devboard/profiles.json'
 
@@ -48,6 +48,18 @@ describe('parseProfiles', () => {
     expect(runnerForStage(p, 'serve')).toEqual({ name: 'quick', type: 'claude', args: ['--effort', 'low'] })
     expect(runnerForStage(p, 'work')).toEqual({ name: 'claude', type: 'claude', args: ['--model', 'm'] })
     expect(runnerForStage(null, 'plan')).toEqual({ name: 'claude', type: 'claude', args: [] })
+  })
+
+  test('runners by name, for a free session', () => {
+    const p = parseProfiles({ profiles: { a: { runners: { claude: { type: 'claude' }, agy: { type: 'antigravity', args: ['--x'] } }, defaultRunner: 'agy' } } }, FILE).profiles.a
+    expect(runnerByName(p, 'claude')).toEqual({ name: 'claude', type: 'claude', args: [] })
+    expect(runnerByName(p, 'agy')).toEqual({ name: 'agy', type: 'antigravity', args: ['--x'] })
+    expect(runnerByName(p, 'nope')).toBeNull()
+    expect(runnerByName(p, 'toString')).toBeNull()
+    expect(runnerByName(null, 'claude')).toEqual({ name: 'claude', type: 'claude', args: [] })
+    expect(runnerByName(null, 'agy')).toBeNull()
+    expect(profileRunners(p)).toEqual({ names: ['claude', 'agy'], default: 'agy' })
+    expect(profileRunners(null)).toEqual({ names: ['claude'], default: 'claude' })
   })
 
   test('an antigravity runner as the default and for a stage', () => {

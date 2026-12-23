@@ -137,6 +137,15 @@ describe('launcherEnv', () => {
     expect(launcherEnv({ verb: 'work', issue: '7' }, null, null).DEVBOARD_PROMPT).toBe('/devboard:work 7')
   })
 
+  test('a free launch: the named runner, the session name, and no prompt', () => {
+    const env = launcherEnv({ free: '3', runner: { name: 'quick', type: 'claude', args: ['--effort', 'low'] } }, null, '/pkg/plugin')
+    expect(env).toMatchObject({
+      DEVBOARD_CMD: JSON.stringify(['claude', '--permission-mode', 'auto', '--remote-control', 'af-session-3', '--plugin-dir', '/pkg/plugin', '--effort', 'low']),
+      DEVBOARD_PROMPT: '',
+      DEVBOARD_RUNNER: 'claude',
+    })
+  })
+
   test("a stage mapped to another runner gets that runner's args; the others the default's", () => {
     const p = {
       name: 'work',
