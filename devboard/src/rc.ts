@@ -128,7 +128,7 @@ export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promi
   }
   if (!(await deps.kill(session))) {
     if (!(await deps.serving(port))) return { line: `No devboard is running for this repo (no tmux session ${session}, nothing on port ${port})`, code: 0 }
-    return { line: `devboard is serving on port ${port}, but not in tmux session ${session}, so rc did not start it; stop it with Ctrl-C where devboard start runs`, code: 1 }
+    return { line: `devboard is serving on port ${port}, but not in tmux session ${session}, so rc or devboard start did not start it; stop it with Ctrl-C where devboard start --foreground runs`, code: 1 }
   }
   for (let waited = 0; ; waited += STOP_POLL_MS) {
     if (!(await deps.serving(port))) return { line: `Stopped devboard on port ${port} (tmux session ${session})`, code: 0 }
@@ -145,35 +145,56 @@ export function boardEnv(profile: Profile, env: Record<string, string | undefine
   return [...passed, '-e', `DEVBOARD_PROFILE=${profile.name}`, '-e', `DEVBOARD_OPEN=${openFlag(env)}`]
 }
 
-// False when another board holds the port, after saying so.
-async function ensureBoard(c: Config, root: string, port: number, profile: Profile): Promise<boolean> {
-  const holder = await portHolder(port, root)
-  if (holder.state === 'taken') {
-    console.error(holder.why)
-    return false
-  }
-  if (holder.state === 'ours') {
-    console.log(`devboard is already serving on port ${port}`)
-  } else {
-    const env = boardEnv(profile, process.env)
-    const start = `${process.execPath} ${CLI} start`
-    const r = Bun.spawnSync(['tmux', 'new-session', '-d', '-s', boardSession(c), '-c', root, ...env, start], { stderr: 'pipe' })
-    if (r.exitCode !== 0) {
-      console.error(`warning: could not start devboard in tmux: ${r.stderr.toString().trim()}`)
-      return true
+// What launching the board touches outside the process, stubbed in tests.
+export interface LaunchDeps {
+  serving: (port: number) => Promise<boolean>
+  owner: Owner
+  tmux: (args: string[]) => Promise<{ code: number; stderr: string }>
+  hasSession: (name: string) => Promise<boolean>
+  sleep: (ms: number) => Promise<void>
+}
+
+const realLaunchDeps: LaunchDeps = {
+  serving,
+  owner,
+  tmux: async (args) => {
+    try {
+      return await run(['tmux', ...args])
+    } catch {
+      return { code: 127, stderr: 'tmux not found' }
     }
-    console.log(`Starting devboard in tmux session ${boardSession(c)}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`)
-    for (let i = 0; i < BOARD_WAIT_S && !(await serving(port)); i++) await Bun.sleep(1000)
-    if (!(await serving(port))) {
-      console.error(`warning: devboard did not come up on port ${port} within ${BOARD_WAIT_S}s; see tmux attach -t ${boardSession(c)}`)
-      return true
-    }
+  },
+  // = makes tmux match the name exactly.
+  hasSession: async (name) => (await realLaunchDeps.tmux(['has-session', '-t', `=${name}`])).code === 0,
+  sleep: (ms) => Bun.sleep(ms),
+}
+
+export type LaunchResult = { state: 'started' | 'already' } | { state: 'taken' | 'failed'; why: string }
+
+// Start the board in its tmux session and wait for it to serve; env is asked for only when the port is free.
+// Shared by rc and devboard start, see docs/devboard.md#starting-it.
+export async function launchBoard(c: Config, root: string, port: number, profile: Profile, env: () => Promise<Record<string, string | undefined>>, deps: LaunchDeps = realLaunchDeps): Promise<LaunchResult> {
+  const holder = await portHolder(port, root, deps.serving, deps.owner)
+  if (holder.state === 'taken') return holder
+  if (holder.state === 'ours') return { state: 'already' }
+  const session = boardSession(c)
+  const start = `${process.execPath} ${CLI} start --foreground`
+  const r = await deps.tmux(['new-session', '-d', '-s', session, '-c', root, ...boardEnv(profile, await env()), start])
+  if (r.code !== 0) return { state: 'failed', why: `could not start devboard in tmux: ${r.stderr.trim()}` }
+  console.log(`Starting devboard in tmux session ${session}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`)
+  for (let i = 0; ; i++) {
+    if (await deps.serving(port)) return { state: 'started' }
+    // A board that crashed takes its session with it, so don't sit out the wait.
+    if (!(await deps.hasSession(session))) return { state: 'failed', why: 'the board exited before serving; run devboard start --foreground to see why' }
+    if (i >= BOARD_WAIT_S) return { state: 'failed', why: `devboard did not come up on port ${port} within ${BOARD_WAIT_S}s; see tmux attach -t ${session}` }
+    await deps.sleep(1000)
   }
+}
+
+export async function printUrls(port: number) {
   const remote = await remoteBase(loadSettings())
   console.log(`local:   http://localhost:${port}`)
   if (remote) console.log(`remote:  ${remote}:${port}`)
-  console.log()
-  return true
 }
 
 async function runSession(cmd: string[], env: Record<string, string>, cwd: string): Promise<number> {
@@ -212,7 +233,20 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   console.log()
   await reportAccess(p, root, hostsFor(c).code, runner)
   const port = dashboardPort()
-  if (!noBoard && !(await ensureBoard(c, root, port, p))) return 1
+  if (!noBoard) {
+    const r = await launchBoard(c, root, port, p, async () => process.env)
+    if (r.state === 'taken') {
+      console.error(r.why)
+      return 1
+    }
+    // rc goes on to the session either way.
+    if (r.state === 'failed') console.error(`warning: ${r.why}`)
+    else {
+      if (r.state === 'already') console.log(`devboard is already serving on port ${port}`)
+      await printUrls(port)
+      console.log()
+    }
+  }
   const plugin = pluginDir()
   runner.prepare({ plugin, root })
   const { cmd, env } = rcCommand(c, port, p, args, (x) => Bun.which(x) !== null, readFile, plugin, root)

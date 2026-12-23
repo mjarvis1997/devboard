@@ -46,6 +46,12 @@ describe('no devboard.json, GitHub origin', () => {
     expect(r.code).toBe(1)
     expect(r.err).toContain('run devboard init')
   })
+
+  test('start --foreground needs a config', () => {
+    const r = run('start', '--foreground')
+    expect(r.code).toBe(1)
+    expect(r.err).toContain('run devboard init')
+  })
 })
 
 describe('no devboard.json, origin not on GitHub', () => {

@@ -14,7 +14,7 @@ import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
-import { isSetUp, offerSetup, portHolder, rc, rcProfile, serving, stopBoard } from './rc'
+import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
 import { boardOnPort, boardsDir } from './boards'
@@ -29,8 +29,8 @@ const SERVER = join(PKG, 'src/server.ts')
 
 export const USAGE = `usage: devboard <command>
 
-  start                         start the dashboard for the checkout you are in (the port from ~/.devboard/settings.json, default 20000)
-  stop                          stop the devboard that rc started for the checkout you are in
+  start [--foreground]          start the dashboard for the checkout you are in, in tmux session devboard-<prefix> (in this terminal with --foreground); the port from ~/.devboard/settings.json, default 20000
+  stop                          stop the devboard that rc or start started for the checkout you are in
   preview [--root <path>]       build this devboard and run it on the port after the board's for the checkout at <path> (default: here)
   init --project <title> [--committed]  write this repo's per-user devboard.json (or the committed one) with every key at its default
   config                        print the file the repo's config comes from, then the whole config as JSON
@@ -503,23 +503,47 @@ async function githubUsername(): Promise<string> {
   return login
 }
 
-async function start(): Promise<number> {
+// See docs/devboard.md#starting-it.
+async function start(foreground: boolean): Promise<number> {
   const c = setupConfig()
   const root = repoRoot()
   const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
-  const port = String(dashboardPort())
+  const port = dashboardPort()
+  if (foreground) return startForeground(root, profile, port)
+  const session = boardSession(c)
+  if (!Bun.which('tmux')) {
+    console.error('tmux not found: install it, or run devboard start --foreground')
+    return 1
+  }
+  // Checked here rather than in the tmux session, so errors show where you typed.
+  const r = await launchBoard(c, root, port, profile, async () => {
+    const me = await githubUsername()
+    await buildPageIfStale()
+    console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
+    return { ...process.env, GITHUB_USERNAME: me }
+  })
+  if (r.state === 'taken' || r.state === 'failed') {
+    console.error(r.why)
+    return 1
+  }
+  if (r.state === 'already') console.log(`devboard is already serving ${root} on port ${port}`)
+  await printUrls(port)
+  console.log(`stop it with devboard stop; watch it with tmux attach -t ${session}`)
+  return 0
+}
+
+async function startForeground(root: string, profile: Profile, portNumber: number): Promise<number> {
+  const port = String(portNumber)
   // Before the server binds, so a taken port is explained rather than EADDRINUSE.
-  const holder = await portHolder(Number(port), root)
+  const holder = await portHolder(portNumber, root)
   if (holder.state !== 'free') {
     console.error(holder.state === 'ours' ? `devboard is already serving ${root} on port ${port}` : holder.why)
     return 1
   }
   const me = await githubUsername()
   await buildPageIfStale()
-  const remote = await remoteBase(loadSettings())
   console.log(`devboard as ${me} for ${root}, with profile "${profile.name}"`)
-  console.log(`local:   http://localhost:${port}`)
-  if (remote) console.log(`remote:  ${remote}:${port}`)
+  await printUrls(portNumber)
   const proc = Bun.spawn(serverCommand(profile, (cmd) => Bun.which(cmd) !== null), {
     cwd: root,
     // DEVBOARD_PROFILE, so the sessions the server launches use this profile's env file and Claude args.
@@ -577,9 +601,11 @@ async function installLocal(ref: string | undefined): Promise<number> {
 export async function main(args: string[], deps: Deps = realDeps): Promise<number> {
   const [cmd, ...rest] = args
   switch (cmd) {
-    case 'start':
-      if (rest.length) break
-      return start()
+    case 'start': {
+      const { args, on } = parseFlags(rest, [], ['--foreground'])
+      if (args.length) break
+      return start(on.has('--foreground'))
+    }
     case 'stop': {
       if (rest.length) break
       const { line, code } = await deps.stop(deps.setupConfig())

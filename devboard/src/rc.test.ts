@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseConfig } from './config'
-import { boardEnv, boardSession, parseEnvFile, portHolder, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
+import { boardEnv, boardSession, launchBoard, parseEnvFile, portHolder, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
 
 const PLUGIN = '/pkg/plugin'
 
@@ -74,7 +74,7 @@ describe('stopBoard', () => {
 
   test('no session but the port answers: rc did not start it, exit 1', async () => {
     const d = deps(false, [true])
-    expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard-sf, so rc did not start it; stop it with Ctrl-C where devboard start runs', code: 1 })
+    expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard-sf, so rc or devboard start did not start it; stop it with Ctrl-C where devboard start --foreground runs', code: 1 })
     expect(d.seen.ports).toEqual([4301])
     expect(d.seen.sleeps).toEqual([])
   })
@@ -169,5 +169,78 @@ describe('setupCommand', () => {
   test('claude with the plugin loaded, then the skill', () => {
     expect(setupCommand(PLUGIN)).toEqual(['claude', '--plugin-dir', '/pkg/plugin', '/devboard:setup'])
     expect(setupCommand(null)).toEqual(['claude', '/devboard:setup'])
+  })
+})
+
+describe('launchBoard', () => {
+  const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
+  const profile = { name: 'work', envFile: '/h/work.env', secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
+  // `answers` is what the port check returns, in order (the first is portHolder's); the last one repeats.
+  function deps(answers: boolean[], o: { owner?: string; tmuxCode?: number; session?: boolean } = {}) {
+    const seen = { tmux: [] as string[][], sleeps: 0, envAsked: false }
+    let i = 0
+    return {
+      seen,
+      env: async () => {
+        seen.envAsked = true
+        return { PATH: '/bin' }
+      },
+      d: {
+        serving: async () => answers[Math.min(i++, answers.length - 1)],
+        owner: () => (o.owner ? { name: 'x', port: 4301, pid: 1, root: o.owner } : null),
+        tmux: async (args: string[]) => {
+          seen.tmux.push(args)
+          return { code: o.tmuxCode ?? 0, stderr: o.tmuxCode ? 'no server\n' : '' }
+        },
+        hasSession: async () => o.session ?? true,
+        sleep: async () => {
+          seen.sleeps++
+        },
+      },
+    }
+  }
+
+  test('a free port: starts start --foreground in the session at the root, then waits until it serves', async () => {
+    const { d, seen, env } = deps([false, false, false, true])
+    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'started' })
+    expect(seen.tmux).toHaveLength(1)
+    const args = seen.tmux[0]
+    expect(args.slice(0, 6)).toEqual(['new-session', '-d', '-s', 'devboard-sf', '-c', '/code/here'])
+    expect(args).toContain('PATH=/bin')
+    expect(args).toContain('DEVBOARD_PROFILE=work')
+    expect(args.at(-1)).toEndWith('cli.ts start --foreground')
+    expect(seen.sleeps).toBe(2)
+  })
+
+  test("this checkout's board already serves: no tmux, env never asked for", async () => {
+    const { d, seen, env } = deps([true], { owner: '/code/here' })
+    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'already' })
+    expect(seen.tmux).toEqual([])
+    expect(seen.envAsked).toBe(false)
+  })
+
+  test("another checkout's board: taken, with portHolder's message", async () => {
+    const { d, seen, env } = deps([true], { owner: '/code/other' })
+    const r = await launchBoard(c, '/code/here', 4301, profile, env, d)
+    expect(r).toEqual({ state: 'taken', why: 'port 4301 is in use by the board for /code/other (devboard stop there, or set "port" in ~/.devboard/settings.json)' })
+    expect(seen.tmux).toEqual([])
+  })
+
+  test("tmux fails: failed, with tmux's stderr", async () => {
+    const { d, env } = deps([false], { tmuxCode: 1 })
+    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'could not start devboard in tmux: no server' })
+  })
+
+  test('the session ends before the port answers: failed at once, not after the timeout', async () => {
+    const { d, seen, env } = deps([false], { session: false })
+    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'the board exited before serving; run devboard start --foreground to see why' })
+    expect(seen.sleeps).toBe(0)
+  })
+
+  test('never serves: failed after the wait', async () => {
+    const { d, seen, env } = deps([false])
+    const r = await launchBoard(c, '/code/here', 4301, profile, env, d)
+    expect(r).toEqual({ state: 'failed', why: 'devboard did not come up on port 4301 within 120s; see tmux attach -t devboard-sf' })
+    expect(seen.sleeps).toBe(120)
   })
 })
