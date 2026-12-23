@@ -8,7 +8,7 @@ tags: [devboard, traces]
 
 # Traces
 
-devboard reads the workflow's state from what the skills leave on GitHub and on the laptop (the [plan file](plans.md) and the work worktree).
+devboard reads the workflow's state from what the skills leave on GitHub and on the machine (the [plan file](plans.md) and the work worktree).
 
 - Each trace has one formatter and one parser in [`src/traces.ts`](../src/traces.ts), tested against each other, and a `devboard` helper that writes it.
 - The `devboard` plugin's skills write every trace through the helpers, never by hand.

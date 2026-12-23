@@ -2,7 +2,7 @@
 
 `/devboard:work <issue-number>`
 
-Implements the plan `/p <issue>` wrote to this laptop's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
+Implements the plan `/p <issue>` wrote to this machine's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
 
 The full lifecycle and guardrails are in [workflow.md](../../docs/workflow.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
 
@@ -27,7 +27,7 @@ Run `devboard branch prefix` on its own and use the printed value, written `<pre
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. Read the whole plan.
 
-- **No file at `<plan>`, and no open work PR** (`devboard pr find <issue> --open` prints nothing): stop, and say to plan the issue on this laptop first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the laptop that wrote them.
+- **No file at `<plan>`, and no open work PR** (`devboard pr find <issue> --open` prints nothing): stop, and say to plan the issue on this machine first (**Plan** or **Re-plan** on the card, or `/p <issue>`). Plans live on the machine that wrote them.
 - **No file at `<plan>`, but a work PR is open**: resume without the plan, see [Without the plan](#without-the-plan).
 - **The plan carries the approach marker** (the line `devboard approach-marker` prints) and its Decisions record no pick yet: ask which approach before starting, and record the pick in the plan's Decisions. If the pick is not the approach the steps were written for, the steps need rewriting first: say so and stop, so the user can click **Re-plan**.
 - **A work PR already exists** (`devboard pr find <issue> --open` prints one, or the plan already has ✅ steps): this is a resume, see section 6.
@@ -87,7 +87,7 @@ devboard pr create --draft --head <prefix><issue>-<slug> \
 
 It prints `id=<pr> url=<url>`.
 
-The body is a short summary, not the plan: the plan stays on the laptop and is never copied to GitHub. PR body shape:
+The body is a short summary, not the plan: the plan stays on the machine and is never copied to GitHub. PR body shape:
 
 ```markdown
 <two to four sentences: what this changes and why>
@@ -107,12 +107,12 @@ When every step is ✅ (or blocked and noted):
 
 1. Run the final checks as [SKILL.md](./SKILL.md) describes. The plan file stays where it is.
 2. Rebase and push as in section 5, then mark the PR ready: `devboard pr ready <pr>`, and fire `devboard track work-ready <issue>`. Leave the PR draft and `work-ready` unfired if any step is blocked.
-3. Post a final PR comment (`devboard pr comment <pr> --body-file <file>`) listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or remote URL), then the repo's **Try it** commands for running it on the laptop, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**.
+3. Post a final PR comment (`devboard pr comment <pr> --body-file <file>`) listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or remote URL), then the repo's **Try it** commands for running it on your machine, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**.
 4. Tell the user in one line, #<issue> ready for review: <PR url>, with the URL bare so it is clickable, plus any blocked step. Then hand off to devboard as [workflow.md](../../docs/workflow.md#handing-off) describes: link the issue's card and name **Serve**.
    Before that, if the dev stack is already serving this issue, refresh it to the pushed commit as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes, and add a link to the page the change is on ([Linking the page](../serve/SKILL.md#linking-the-page)), remote and localhost, instead of naming **Serve**.
 5. Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove work-<issue>`. The branch is on GitHub, so the local copy is disposable.
 
-Then stop. Do not merge and do not touch `main`. Merging is the user's approval: it closes the issue via `Closes #<issue>`, and the plan stays on the laptop as history, so there is nothing for the session to do afterwards.
+Then stop. Do not merge and do not touch `main`. Merging is the user's approval: it closes the issue via `Closes #<issue>`, and the plan stays on the machine as history, so there is nothing for the session to do afterwards.
 
 ### Resuming
 
@@ -126,7 +126,7 @@ devboard pr feedback <pr>
 
 ### Without the plan
 
-A work PR opened from a plan on another laptop can still be resumed here. There are no steps to read or tick, so go by the PR alone: recreate the worktree from the remote branch as above and read the PR's body, commits, and review feedback. On a PR that is ready for review, rework it as the next section describes. On a draft, address the feedback there is, then say which work you cannot see is left, since the unfinished steps are in the plan on the laptop that wrote it, and leave the PR draft, with `work-ready` unfired. Never write a plan file here to stand in for the missing one.
+A work PR opened from a plan on another machine can still be resumed here. There are no steps to read or tick, so go by the PR alone: recreate the worktree from the remote branch as above and read the PR's body, commits, and review feedback. On a PR that is ready for review, rework it as the next section describes. On a draft, address the feedback there is, then say which work you cannot see is left, since the unfinished steps are in the plan on the machine that wrote it, and leave the PR draft, with `work-ready` unfired. Never write a plan file here to stand in for the missing one.
 
 ### Reworking after review
 

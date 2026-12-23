@@ -1,13 +1,13 @@
 ---
 name: serve
-description: Stand up the dev servers for a ticket's work branch (or any branch) so it can be tried on the laptop or from a phone or another device over the tailnet, and tear them down again. Checks the branch out in a `serve-<issue>` worktree, runs the repo's devboard servers `up` command, and replies with the URLs. Use when the user runs `/devboard:serve <issue-number>`, `/devboard:serve <branch>`, or `/devboard:serve stop` (or `/serve …`), or asks to start, serve, or stand up the dev servers for a ticket, branch, or PR, or to stop them.
+description: Stand up the dev servers for a ticket's work branch (or any branch) so it can be tried on the machine or from a phone or another device over the tailnet, and tear them down again. Checks the branch out in a `serve-<issue>` worktree, runs the repo's devboard servers `up` command, and replies with the URLs. Use when the user runs `/devboard:serve <issue-number>`, `/devboard:serve <branch>`, or `/devboard:serve stop` (or `/serve …`), or asks to start, serve, or stand up the dev servers for a ticket, branch, or PR, or to stop them.
 ---
 
 # Serve a branch
 
 `/devboard:serve <issue-number>`, `/devboard:serve <branch>`, or `/devboard:serve stop`
 
-Serves a branch on the laptop's dev servers without touching the user's own checkout. The same servers answer on `http://localhost:<appPort>` at the laptop and on the remote URL from another device. The remote URL exists only with devboard's `remoteUrl` setting or Tailscale running; without either, give the localhost URL alone. It does not review, edit, or merge anything. The servers keep running after the session's turn ends, until `/devboard:serve stop` or a later `up` replaces them.
+Serves a branch on the machine's dev servers without touching the user's own checkout. The same servers answer on `http://localhost:<appPort>` at the machine and on the remote URL from another device. The remote URL exists only with devboard's `remoteUrl` setting or Tailscale running; without either, give the localhost URL alone. It does not review, edit, or merge anything. The servers keep running after the session's turn ends, until `/devboard:serve stop` or a later `up` replaces them.
 
 The commands come from the servers station in the repo's `devboard.json`, committed or per-user ([Configuration](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md)), and the pages to link and warnings to give from **Serve notes** in the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
 

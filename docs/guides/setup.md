@@ -8,7 +8,7 @@ tags: [guide, setup]
 
 # Setup
 
-This takes you from nothing to a board running for one repo. You do the first three parts once per laptop and the last two once per repo.
+This takes you from nothing to a board running for one repo. You do the first three parts once per machine (once per account on a shared one) and the last two once per repo.
 
 ## What you need
 

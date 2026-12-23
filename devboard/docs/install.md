@@ -43,6 +43,6 @@ To use a merged change before its release reaches npm, run anywhere in a clone o
 devboard install-local [<ref>]
 ```
 
-- Runs the clone's `scripts/install-local.sh` (also `bun run install-local` at the clone's root, for a laptop without devboard yet); refuses outside a devboard clone.
+- Runs the clone's `scripts/install-local.sh` (also `bun run install-local` at the clone's root, for a machine without devboard yet); refuses outside a devboard clone.
 - Installs the same package a release would publish, kept as a tarball in `~/.devboard/local-builds/`; leaves the clone's checkout alone.
 - Back to npm: `bun add -g @ragtag-dev/devboard@latest`. A plain `bun add -g @ragtag-dev/devboard` keeps the local build.

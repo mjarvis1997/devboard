@@ -34,7 +34,7 @@ An unknown key, invalid JSON, a `remoteUrl` with a port or path, or a `port` tha
 ## host
 
 - `127.0.0.1` when the board sits behind a forwarder, such as `tailscale serve --https=<port> http://127.0.0.1:<port>`, that holds the same port on the tailnet address.
-- On Linux a board on `0.0.0.0` can't bind beside such a forwarder: the server stops with `port <port> is in use on 0.0.0.0` and names this setting. macOS lets both bind, so a laptop rarely needs it.
+- On Linux a board on `0.0.0.0` can't bind beside such a forwarder: the server stops with `port <port> is in use on 0.0.0.0` and names this setting. macOS lets both bind, so a Mac rarely needs it.
 - Behind a forwarder every request reaches the board from `127.0.0.1`, so who can open the board is decided by the forwarder and the tailnet policy, not by the server's address check ([server.md](server.md#who-can-reach-it)).
 - Only these two values are allowed, since the session hooks always post to `127.0.0.1`.
 

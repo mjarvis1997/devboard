@@ -46,7 +46,7 @@ Follow [SKILL.md](./SKILL.md) exactly, writing one file at `<plan>`. Additional 
 - The **Context** section starts with a link to the issue: `Issue: [#<issue> <title>](<url>)`.
 - Record anything inferred from an empty or vague issue under Context as explicit assumptions.
 - Keep the plan small. A ticket plan is usually 1 to 4 steps. If the ticket is really several features, plan the smallest useful slice and list the rest under **Scope** as out.
-- Every step's **Verification** must work whether the reviewer is at the laptop or on another device: name the screen and the behaviour to check against the dev servers `/devboard:serve` stands up (reachable on localhost and over the tailnet), or what to read in the work PR.
+- Every step's **Verification** must work whether the reviewer is at the machine or on another device: name the screen and the behaviour to check against the dev servers `/devboard:serve` stands up (reachable on localhost and over the tailnet), or what to read in the work PR.
 
 ### When the approach is not obvious
 

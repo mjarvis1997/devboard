@@ -12,7 +12,7 @@ This folder is an [OKF](okf.md) v0.2 bundle, checked by `devboard/src/okf.test.t
 
 # Setting up a repo
 
-* [Using the plugin in a repo](repo-setup.md) - What a repo, its GitHub settings, and each laptop need so the skills and the board can run the ticket workflow there.
+* [Using the plugin in a repo](repo-setup.md) - What a repo, its GitHub settings, and each machine need so the skills and the board can run the ticket workflow there.
 * [OKF docs bundles](okf.md) - The devboard profile of the Open Knowledge Format v0.2 - how a devboard repo lays out and checks its docs/ folder.
 
 # History

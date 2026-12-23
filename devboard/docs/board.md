@@ -8,7 +8,7 @@ tags: [devboard, board, ui]
 
 # The board
 
-The board is a laptop-local dashboard for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills (`/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`). GitHub stays the record; the board is the control plane and the monitor.
+The board is a dashboard on your machine for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills (`/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`). GitHub stays the record; the board is the control plane and the monitor.
 
 ## The page
 
@@ -18,21 +18,21 @@ Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop).
 - **Activity**: the grid icon at the top right, on the devboard title's row, opens a heatmap of every PR merged into the repo in the last 30 days (work and any other branch), one square per local day, greener with more merges (0 / 1 / 2–3 / 4–5 / 6+). Hovering a square previews that day's PRs by title; clicking or tapping pins it.
 - **Cat room**: the cat-face icon beside Activity opens [`/pets`](cat-room.md).
 - **Waiting on you** (top, loudest): every plan ready to read, work review, and session waiting on a permission prompt or question, each with the link or place that resolves it.
-  - A plan-ready row links `plan` to the plan page when this laptop has the plan, a work-review row its `PR #n`; a row notes an approach to choose, changes requested, and merge conflicts.
+  - A plan-ready row links `plan` to the plan page when this machine has the plan, a work-review row its `PR #n`; a row notes an approach to choose, changes requested, and merge conflicts.
   - Grouped under the owner's avatar and GitHub username: you first, then other devs alphabetically, then unclaimed. Your devboard's sessions are yours; a review belongs to the issue's first assignee.
   - Prompts and questions are answered in the Claude app (Remote Control, listed under Code; a waiting session's row links straight to it) or with `tmux attach -t <session>`; devboard is not a chat client.
 - **Stations**: the test DB holder and its queue, and which issue the dev servers are serving, with the app URL on the host you opened devboard on and a `Stop serving` button ([server.md](server.md#stations)).
 - **Sessions**: every `<prefix>-*` session, its state, last hook event, a **Join** button that opens it in the Claude app (once its Remote Control URL is known; see [sessions.md](sessions.md)), and a stop button. For a session whose [runner](runners.md) has no Join link, **Join** copies `tmux attach -t <session>` instead, and its tooltip shows the command; the waiting row for it says to answer with that command alone.
   - **New session** beside the heading starts a [free session](sessions.md#free-sessions) at the repo root, not tied to an issue and with no prompt: join it to type `/devboard:issue …` or a question. Several can run at once. When the board's [profile](profiles.md) has two or more runners, a dropdown beside it picks the runner (its default first); the browser remembers the last pick.
 - **Pipeline**: your open issues, one column per in-flight stage ([pipeline.md](pipeline.md)); `done` has its own section, and teammates' issues their own. The lanes are To Do, Planning, Plan ready (`plan_review`), Working, and Work review.
-  - Cards show the claim (assignee avatar), labels, step progress from the plan file's ticks (a segmented bar on Working cards, one segment per plan step, the current one pulsing while a session runs; `k/n` on Work review), badges (`choose approach`, `changes requested`, `merge conflict` when the open work PR conflicts with `main`), links to the issue, its plan page (`plan`, whenever this laptop has the plan file, done cards included), and its work PR, and any live session with **Join** leading the buttons once its Remote Control URL is known.
+  - Cards show the claim (assignee avatar), labels, step progress from the plan file's ticks (a segmented bar on Working cards, one segment per plan step, the current one pulsing while a session runs; `k/n` on Work review), badges (`choose approach`, `changes requested`, `merge conflict` when the open work PR conflicts with `main`), links to the issue, its plan page (`plan`, whenever this machine has the plan file, done cards included), and its work PR, and any live session with **Join** leading the buttons once its Remote Control URL is known.
   - Actions for the stage:
 
     | Button | When | Does |
     | --- | --- | --- |
     | `Plan` | to do | launches `/devboard:p` |
     | `Refine` | to do | launches `/devboard:refine` |
-    | `Work` | plan ready, with the plan file on this laptop and no plan session still busy | approves the plan and starts the work session |
+    | `Work` | plan ready, with the plan file on this machine and no plan session still busy | approves the plan and starts the work session |
     | `Re-plan` | plan ready, no live work session | the session asks what to change |
     | `Resume` | working, no live session | resumes the work session |
     | `Re-work` | work review, no live work session | the session addresses the work PR's review comments on its draft, then marks it ready again |
@@ -46,14 +46,14 @@ Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop).
   - Ticks show as checkboxes, the Steps checklist links jump to each `## Step <n>` section, and outside links open in a new tab.
   - Raw HTML in the plan is shown as text, since plans quote issue text and the page is served on the tailnet.
   - Re-reads the plan whenever the board sees its ticks change, so a work session's progress shows without a reload.
-  - Without a plan file on this laptop it says so: plans live on the machine that planned them.
+  - Without a plan file on this machine it says so: plans live on the machine that planned them.
 - **Teammates**: open issues assigned only to other devs (`teammate`), in two columns, with their assignee avatar and work PR link and no launch buttons; open even when empty. A teammate's issue is theirs to plan and work, so it stays out of the lanes.
 - **Recently completed**: the 10 most recently completed issues (closed, or work PR merged), newest first, in two columns, each card saying when it completed. Kept out of the Pipeline so the done pile doesn't crowd the stages still moving.
 - **Backlog**: the open issues nobody is assigned to, from the poll's 100 most recently updated open issues, most recently updated first, in two columns, each with its labels and age; open when there are any. **Assign to me** assigns the issue to you with the profile's token ([`/api/assign`](server.md#launching-claims-and-release)), and it moves into your To Do lane. Backlog issues are not in a lane, the Waiting-on-you strip, or the cat room.
 
 ## Happy path
 
-1. Click **Assign to me** on an issue in Backlog (or assign yourself on GitHub): assigning is what puts an open issue on the board, in To Do. To settle it first, click **Refine** on its card: the session asks you its questions (answer in the Claude app; they show in Waiting on you), then rewrites the issue. Click **Plan** on its card. The session writes the plan to this laptop's [plan folder](plans.md); nothing is pushed. The card moves to Plan ready and shows in Waiting on you. The session then reads **finished: close it**: click **Close**.
+1. Click **Assign to me** on an issue in Backlog (or assign yourself on GitHub): assigning is what puts an open issue on the board, in To Do. To settle it first, click **Refine** on its card: the session asks you its questions (answer in the Claude app; they show in Waiting on you), then rewrites the issue. Click **Plan** on its card. The session writes the plan to this machine's [plan folder](plans.md); nothing is pushed. The card moves to Plan ready and shows in Waiting on you. The session then reads **finished: close it**: click **Close**.
 2. Read the plan on the board's plan page (the card's `plan` link). To change it, click **Re-plan**: the session asks what to change (answer in the Claude app or the terminal) and rewrites the file. To drop the idea, close the issue as not planned.
 3. **Work** approves the plan. The session works the steps on a draft PR, ticking them in the plan file (progress `k/n` on the card), then marks it ready; the card moves to Work review. If the plan offers approaches, the session asks for the pick first. **Close** the session.
 4. Optionally **Serve** to try the branch (the URL is in the Dev servers station and the serve session's reply), then **Stop serving** when you are done.
@@ -65,7 +65,7 @@ Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop).
 
 ## Another dev
 
-- Each dev runs their own devboard on their own laptop; there is no shared server. GitHub is the only shared state.
+- Each dev runs their own devboard on their own machine; there is no shared server. GitHub is the only shared state.
 - The assignee is both the claim and what puts an open issue on the board (devboard refuses to launch on someone else's); the work PR gives the later stages. devboard doesn't read `Status`.
 - An issue assigned only to another dev shows in **Teammates**, not the lanes. Since their sessions, locks, and plan files are not visible, it sits in To Do until their work PR opens, then moves to Working or Work review (which the Waiting-on-you strip groups under them).
 - An open issue nobody is assigned to shows in every dev's **Backlog**, for anyone to take.

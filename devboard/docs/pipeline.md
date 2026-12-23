@@ -8,7 +8,7 @@ tags: [devboard, pipeline, api]
 
 # Pipeline stages
 
-The server derives each issue's stage from GitHub and this laptop's sessions, worktrees and plan files, and serves the result as `/api/state` ([`src/stage.ts`](../src/stage.ts)).
+The server derives each issue's stage from GitHub and this machine's sessions, worktrees and plan files, and serves the result as `/api/state` ([`src/stage.ts`](../src/stage.ts)).
 
 ## Polling
 
@@ -20,7 +20,7 @@ The server derives each issue's stage from GitHub and this laptop's sessions, wo
 
 ## Stages
 
-Each remaining issue's stage comes from its work PR, whether it is closed, and this laptop's live sessions, work worktree, and [plan file](plans.md) for it, first match wins; the project `Status` is not read. Branch names and the approach marker are the [traces](traces.md) defined in [`src/traces.ts`](../src/traces.ts).
+Each remaining issue's stage comes from its work PR, whether it is closed, and this machine's live sessions, work worktree, and [plan file](plans.md) for it, first match wins; the project `Status` is not read. Branch names and the approach marker are the [traces](traces.md) defined in [`src/traces.ts`](../src/traces.ts).
 
 | Condition | Stage |
 | --- | --- |
@@ -41,7 +41,7 @@ Each remaining issue's stage comes from its work PR, whether it is closed, and t
 
 | Field | Meaning |
 | --- | --- |
-| `hasPlan` | this laptop has its plan file |
+| `hasPlan` | this machine has its plan file |
 | `needsApproachChoice` | in `plan_review`, the plan file carries the approach marker |
 | `changesRequested` | the ready work PR's review decision, in `work_review` |
 | `mergeConflict` | the open work PR's `mergeable` is `CONFLICTING`; `UNKNOWN`, which GitHub returns until it has computed it, counts as no conflict |
@@ -57,7 +57,7 @@ Only the 10 latest `done` issues by `completedAt` are kept.
 
 - `GET /api/state` returns `{ fetchedAt, rateLimit, issues, backlog, activity: { prs, error? }, error? }`.
 - `GET /api/events` is an SSE stream that sends it on connect and on every change.
-- `GET /api/plan/<n>` returns the issue's plan file as `{ markdown, updatedAt, steps }`, or 404 when this laptop has none.
+- `GET /api/plan/<n>` returns the issue's plan file as `{ markdown, updatedAt, steps }`, or 404 when this machine has none.
 - A failed pipeline poll keeps the last good issues and sets `error`, and pauses every GitHub call (both polls and the refresh after a launch) until the token's GraphQL budget resets when it is spent, else for 5 minutes; `error` ends with the time it will retry.
 - A failed activity poll keeps the last heatmap and backs off only itself for 5 minutes, so the issues keep refreshing; only a spent budget pauses every GitHub call, as above. With gh before 2.48, which has no `--slurp`, its error is `heatmap requires gh 2.48 or later`.
 

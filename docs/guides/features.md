@@ -12,11 +12,11 @@ devboard is a Claude Code plugin (the ticket-workflow skills) plus a board that 
 
 ## The board
 
-A dashboard on your laptop for one repo. Its panels are **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this laptop, never from a field anyone sets by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/pipeline.md).
+A dashboard on your machine for one repo. Its panels are **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this machine, never from a field anyone sets by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/pipeline.md).
 
 ## Plan page
 
-Each planned issue has a page that renders its plan, read-only, and updates as a work session ticks its steps. Plans are files on the laptop that wrote them, never pushed. Reference: [plans](../../devboard/docs/plans.md).
+Each planned issue has a page that renders its plan, read-only, and updates as a work session ticks its steps. Plans are files on the machine that wrote them, never pushed. Reference: [plans](../../devboard/docs/plans.md).
 
 ## Cat room
 
@@ -52,4 +52,4 @@ At each workflow moment the skills run `devboard track`, which moves the issue o
 
 ## Doctor
 
-`devboard doctor` checks the laptop and repo and prints the fix for anything missing. Reference: [doctor](../../devboard/docs/doctor.md).
+`devboard doctor` checks the machine and repo and prints the fix for anything missing. Reference: [doctor](../../devboard/docs/doctor.md).
