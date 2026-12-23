@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-23
+* **Background start**: `devboard start` runs the board in the detached tmux session `devboard-<prefix>` that `rc` uses and `devboard stop` kills, waits for it to serve, prints the URLs and returns, exiting 1 early if the board exits first or tmux is missing; an already-serving board of this checkout exits 0, and `devboard start --foreground` keeps the old behaviour, in [Starting it](/devboard.md#starting-it), [rc](/devboard.md#rc), [stop](/devboard.md#stop), and [shell](/devboard.md#shell).
 * **Join link**: the server reads up to the first 1 MB of a Claude Code session's transcript for Remote Control's URL, not 64 KB, since the line can come after long first entries, in [Sessions](/devboard.md#sessions).
 
 ## 2026-12-22
