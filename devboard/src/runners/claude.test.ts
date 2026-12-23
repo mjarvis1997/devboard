@@ -53,6 +53,12 @@ describe('joinUrl', () => {
     expect(claude.joinUrl({ transcript_path: transcript([BRIDGE]) })).toBe(URL)
   })
 
+  test('finds the line after a long start, and stops looking past 1 MB', () => {
+    const entry = { type: 'user', message: 'é'.repeat(50_000) }
+    expect(remoteUrlFromTranscript(transcript([entry, entry, BRIDGE]))).toBe(URL)
+    expect(remoteUrlFromTranscript(transcript([...Array(11).fill(entry), BRIDGE]))).toBeNull()
+  })
+
   test('null without remote control, without a file, or without a transcript', () => {
     expect(remoteUrlFromTranscript(transcript([{ type: 'user', message: URL }]))).toBeNull()
     expect(remoteUrlFromTranscript('/nonexistent/transcript.jsonl')).toBeNull()
