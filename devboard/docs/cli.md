@@ -108,7 +108,7 @@ The workflow skills reach issues and PRs only through these commands, so they re
 | `devboard pr ready <pr> [--undo]` | a confirmation line; `--undo` turns it back to draft |
 | `devboard pr edit <pr> --body-file <f>` | a confirmation line; replaces the body |
 | `devboard pr comment <pr> --body-file <f>` | a confirmation line |
-| `devboard pr feedback <pr>` | JSON: `comments` (`{author, body, createdAt}`), `reviews` (`{author, state, body, submittedAt}`), and `inline` (`{id, author, path, line, body, createdAt, inReplyTo?}`) |
+| `devboard pr feedback <pr>` | JSON: `comments` (`{author, body, createdAt}`), `reviews` (`{author, state, body, submittedAt}`), and `inline` (`{id, author, path, line, body, createdAt, inReplyTo?}`); needs gh 2.48 or later, and says so with an older one |
 | `devboard pr reply <pr> <comment-id> --body-file <f>` | a confirmation line; replies to an inline comment |
 | `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the laptop's own `gh` login |
 | `devboard auth` | `issues=<kind> as <login> code=<kind> as <login>`, the accounts the tracker and code host act as; exits 1 with the fix when either isn't authenticated |

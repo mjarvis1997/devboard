@@ -23,6 +23,7 @@ const USER_FILES: Record<string, string> = {
 const FIELDS = [{}, { name: 'Status', options: ['To Do', 'In Progress', 'In Review'].map((name) => ({ name })) }]
 const graphql = (nodes: unknown[]) => JSON.stringify({ data: { node: { viewerCanUpdate: true, fields: { nodes } } } })
 const GH: Record<string, string> = {
+  '--version': 'gh version 2.60.1 (2024-10-30)\nhttps://github.com/cli/cli/releases/tag/v2.60.1\n',
   'api user': 'bot\n',
   'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', deleteBranchOnMerge: true }),
   'api repos/o/r/rules/branches/main': JSON.stringify([{ type: 'pull_request', parameters: { required_approving_review_count: 1 } }]),
@@ -62,6 +63,22 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
 
 const c = parseConfig({ issues: { kind: 'github', project: 'Board' }, code: { kind: 'github' }, stations: { servers: { lockDir: '/l', up: 'bin/dev/dev-stack.sh up', down: 'bin/dev/dev-stack.sh down' } } })
 const failing = async (d: DoctorDeps) => (await doctor(c, d)).filter((r) => r.status === 'fail').map((r) => r.name)
+
+describe('doctor gh version', () => {
+  const line = async (version: string | null) => (await doctor(c, deps({ gh: { '--version': version } }))).find((r) => r.name === 'gh version')
+
+  test('fails below 2.48, with the fix', async () => {
+    expect(await line('gh version 2.46.0 (2024-03-01)\n')).toMatchObject({ status: 'fail', detail: '2.46.0, below 2.48', fix: 'upgrade gh to 2.48 or later (brew upgrade gh)' })
+  })
+
+  test.each(['2.48.0', '2.60.1', '3.0.0'])('passes on %p', async (v) => {
+    expect(await line(`gh version ${v} (2025-01-01)\n`)).toMatchObject({ status: 'ok', detail: v })
+  })
+
+  test('skips when gh --version cannot be read', async () => {
+    expect((await line(null))?.status).toBe('skip')
+  })
+})
 
 describe('doctor', () => {
   test('the worktrees ignore fix names the file that matches the config', async () => {
