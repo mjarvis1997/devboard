@@ -16,6 +16,7 @@ import { ensurePlansDir, planFile } from './plans'
 import { pluginDir } from './plugin'
 import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
+import { paintFor, plain, type Paint } from './style'
 import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
 import { boardOnPort, boardsDir } from './boards'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
@@ -88,6 +89,8 @@ export interface Deps {
   remote: () => Promise<string | null>
   out: (line: string) => void
   err: (line: string) => void
+  // Color for out's lines: on at a terminal, unless NO_COLOR.
+  paint: () => Paint
   // Piped stdin, or null at a terminal.
   stdin: () => Promise<string | null>
   doctor: () => DoctorDeps
@@ -125,6 +128,7 @@ const realDeps: Deps = {
   remote: () => remoteBase(loadSettings()),
   out: (line) => console.log(line),
   err: (line) => console.error(line),
+  paint: () => paintFor(process.stdout),
   stdin: async () => (process.stdin.isTTY ? null : await new Response(Bun.stdin.stream()).text()),
   doctor: () => {
     const root = repoRoot()
@@ -638,7 +642,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     case 'doctor': {
       if (rest.length) break
       const results = await doctor(deps.config(), deps.doctor())
-      for (const line of formatResults(results)) deps.out(line)
+      for (const line of formatResults(results, deps.paint())) deps.out(line)
       return results.some((r) => r.status === 'fail') ? 1 : 0
     }
     case 'init':

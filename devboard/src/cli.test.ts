@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { plain } from './style'
 import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
 import { ConfigError, DEFAULT_COMMIT_FORMAT, defaultConfig, NoConfigError, parseConfig, type Config } from './config'
 import pkg from '../package.json'
@@ -57,6 +58,7 @@ function stub(
     remote: async () => remote,
     out: (l) => out.push(l),
     err: (l) => err.push(l),
+    paint: () => plain,
     stdin: async () => stdin,
     doctor: () => { throw new Error('not in this test') },
     stop: async () => { throw new Error('not in this test') },
