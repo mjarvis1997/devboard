@@ -127,7 +127,7 @@ export interface CodeHost {
   budget?(): RateLimit | null
   // Identity, committer, and repo access (required), and repo-settings suggestions (optional).
   doctor(ctx: DoctorContext): Promise<{ required: DoctorLine[]; optional: DoctorLine[]; account?: HostAccount }>
-  // The dev's own login, apart from the profile's token, when the laptop has one; null when not.
+  // The dev's own login, apart from the profile's token, when the machine has one; null when not.
   devLogin?(): Promise<string | null>
   // rc's launch check: the lines to print when the token can't reach the repo at root; [] when it can or the check can't run.
   launchAccess(root: string, token: () => string | null): Promise<string[]>

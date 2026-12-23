@@ -1,4 +1,4 @@
-// devboard: a laptop-local dashboard for the ticket pipeline. See docs/server.md.
+// devboard: a dashboard on your machine for the ticket pipeline. See docs/server.md.
 import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
@@ -34,7 +34,7 @@ const PREVIEW = process.env.DEVBOARD_PREVIEW === '1'
 const PREVIEW_IDLE_MS = 30 * 60_000
 let lastRequestAt = Date.now()
 let openStreams = 0
-// A page on the laptop has connected since startup, so the browser need not be opened.
+// A page on this machine has connected since startup, so the browser need not be opened.
 let localPageSeen = false
 
 // Loopback and Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) only: the server listens on

@@ -37,7 +37,7 @@ const HELP_GROUPS: { title: string; lines: [string, string][] }[] = [
       ['stop', 'stop the devboard that rc or start started for the checkout you are in'],
       ['rc [--no-devb] [claude args…]', 'start this repo\'s devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile'],
       ['rc [--profile <name>] […]', 'as that ~/.devboard profile, not the default; without a devboard.json, a session with no board'],
-      ['doctor', 'check this laptop and repo are set up for the workflow, with the fix for each problem'],
+      ['doctor', 'check this machine and repo are set up for the workflow, with the fix for each problem'],
       ['link [--plan] <issue>', 'print this repo\'s devboard URLs with the issue\'s card highlighted, or its plan page with --plan'],
       ['preview [--root <path>]', 'build this devboard and run it on the port after the board\'s for the checkout at <path> (default: here)'],
       ['help', 'print this list (also --help, -h)'],
@@ -397,7 +397,7 @@ function issueArg(arg: string | undefined): IssueId {
 }
 
 // The server command line: under `op run` when the profile's secrets come from 1Password, else with its env
-// file loaded by Bun, and under caffeinate when there is one so the laptop stays awake for the sessions.
+// file loaded by Bun, and under caffeinate when there is one so the machine stays awake for the sessions.
 export function serverCommand(p: Profile, has: (cmd: string) => boolean): string[] {
   let cmd = ['bun', ...(p.envFile && p.secrets === 'none' ? [`--env-file=${p.envFile}`] : []), 'run', SERVER]
   if (p.secrets === 'op') cmd = ['op', 'run', `--env-file=${p.envFile}`, '--no-masking', '--', ...cmd]
