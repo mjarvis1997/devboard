@@ -10,6 +10,7 @@ import { pluginDir } from './plugin'
 import { defaultRunnerOf, profilesFile, type Profile } from './profiles'
 import { runnerFor, type Runner } from './runners'
 import { dashboardPort, loadSettings, remoteBase } from './settings'
+import { error, headline, paintFor, urlLines, warn, type Paint } from './style'
 
 const CLI = new URL('./cli.ts', import.meta.url).pathname
 // Long enough for op's Touch ID prompt in the board's own `op run`.
@@ -181,7 +182,7 @@ export async function launchBoard(c: Config, root: string, port: number, profile
   const start = `${process.execPath} ${CLI} start --foreground`
   const r = await deps.tmux(['new-session', '-d', '-s', session, '-c', root, ...boardEnv(profile, await env()), start])
   if (r.code !== 0) return { state: 'failed', why: `could not start devboard in tmux: ${r.stderr.trim()}` }
-  console.log(`Starting devboard in tmux session ${session}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`)
+  console.log(paintFor(process.stdout).dim(`Starting devboard in tmux session ${session}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`))
   for (let i = 0; ; i++) {
     if (await deps.serving(port)) return { state: 'started' }
     // A board that crashed takes its session with it, so don't sit out the wait.
@@ -191,10 +192,8 @@ export async function launchBoard(c: Config, root: string, port: number, profile
   }
 }
 
-export async function printUrls(port: number) {
-  const remote = await remoteBase(loadSettings())
-  console.log(`local:   http://localhost:${port}`)
-  if (remote) console.log(`remote:  ${remote}:${port}`)
+export async function printUrls(port: number, p: Paint = paintFor(process.stdout)) {
+  for (const line of urlLines(port, await remoteBase(loadSettings()), p)) console.log(line)
 }
 
 async function runSession(cmd: string[], env: Record<string, string>, cwd: string): Promise<number> {
@@ -229,21 +228,23 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   const noBoard = argv.includes('--no-devb')
   const args = argv.filter((a) => a !== '--no-devb')
   const runner = runnerFor(defaultRunnerOf(p).type)
-  console.log(`${runner.label} with profile "${p.name}" in ${root}`)
+  const out = paintFor(process.stdout)
+  const err = paintFor(process.stderr)
+  console.log(headline([runner.label, `profile "${p.name}"`, root], out))
   console.log()
   await reportAccess(p, root, hostsFor(c).code, runner)
   const port = dashboardPort()
   if (!noBoard) {
     const r = await launchBoard(c, root, port, p, async () => process.env)
     if (r.state === 'taken') {
-      console.error(r.why)
+      console.error(error(r.why, err))
       return 1
     }
     // rc goes on to the session either way.
-    if (r.state === 'failed') console.error(`warning: ${r.why}`)
+    if (r.state === 'failed') console.error(warn(`warning: ${r.why}`, err))
     else {
-      if (r.state === 'already') console.log(`devboard is already serving on port ${port}`)
-      await printUrls(port)
+      if (r.state === 'already') console.log(out.dim(`devboard is already serving on port ${port}`))
+      await printUrls(port, out)
       console.log()
     }
   }
@@ -260,7 +261,7 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
     root = findRepoRoot(cwd)
   } catch {}
   const runner = runnerFor(defaultRunnerOf(p).type)
-  console.log(`${runner.label} with profile "${p.name}", no devboard, in ${root}`)
+  console.log(headline([runner.label, `profile "${p.name}"`, 'no devboard', root], paintFor(process.stdout)))
   console.log()
   // No config to declare a code host outside a set-up repo, so GitHub's check, as before.
   await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code, runner)
