@@ -5,7 +5,7 @@ devboard — Bun workspaces. `devboard/` is the package (the board and the CLI);
 ## Keeping documentation current
 
 - When a change affects something a doc describes, update that doc in the same change.
-- `docs/`, `plugin/docs/`, and `devboard/docs/` are [OKF](./plugin/docs/okf.md) bundles: keep each page's frontmatter valid (`type`, `title`, `description`), list a new page in its folder's `index.md`, and add a bullet under today's date at the top of that bundle's `log.md`. `devboard/src/okf.test.ts` checks all three.
+- `docs/`, `plugin/docs/`, and `devboard/docs/` are [OKF](./plugin/docs/okf.md) bundles: keep each page's frontmatter valid (`type`, `title`, `description`), list a new page in its folder's `index.md`, and add a bullet under today's date at the top of that bundle's `log.md`. `devboard/src/okf.test.ts` checks all three. After changing a description or an `index.md` in `docs/`, run `bun plugin/templates/okf/okf.ts tree docs` from the root to regenerate the README's docs tree, which the same test checks.
 - Prefer short, focused docs over long ones; keep top-of-file comments in code brief and pointing at the relevant doc rather than duplicating it.
 - Don't hard-wrap prose with manual newlines — write each paragraph as one line and let the markdown viewer word-wrap it.
 

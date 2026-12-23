@@ -77,4 +77,8 @@ describe("devboard's own docs", () => {
       expect(checkBundle(join(REPO, dir))).toEqual([])
     })
   }
+
+  test("the README's docs tree is current (bun plugin/templates/okf/okf.ts tree docs)", () => {
+    expect(readmeTree(join(REPO, 'README.md'), join(REPO, 'docs'))?.current).toBe(true)
+  })
 })
