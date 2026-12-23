@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-23
+* **Join link**: the server reads up to the first 1 MB of a Claude Code session's transcript for Remote Control's URL, not 64 KB, since the line can come after long first entries, in [Sessions](/devboard.md#sessions).
+
 ## 2026-12-22
 * **Listening address**: an optional `host` in `~/.devboard/settings.json`, `0.0.0.0` by default or `127.0.0.1`, lets a board and its previews sit behind a forwarder such as `tailscale serve` that holds the same port on the tailnet address; a bind that fails names the setting, and doctor shows the host, in [Settings](/devboard.md#settings), [Pipeline stages](/devboard.md#pipeline-stages), [doctor](/devboard.md#doctor), and [Serving](/devboard.md#serving).
 

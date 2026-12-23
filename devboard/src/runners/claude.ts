@@ -3,32 +3,50 @@ import { closeSync, openSync, readSync } from 'node:fs'
 import type { Runner, RunnerDoctorContext, RunnerDoctorLine } from '../runners'
 import type { HookPayload, Session } from '../sessions'
 
-// Remote Control writes its URL in a `bridge_status` line near the start of the transcript.
-const TRANSCRIPT_HEAD_BYTES = 64 * 1024
+// Remote Control writes its URL in a `bridge_status` line once it connects, which can be well after the session's first entries.
+const TRANSCRIPT_SCAN_BYTES = 1024 * 1024
+const CHUNK_BYTES = 64 * 1024
+
+function bridgeUrl(line: string): string | null {
+  if (!line.includes('"bridge_status"')) return null
+  try {
+    const url = (JSON.parse(line) as { url?: unknown }).url
+    return typeof url === 'string' && url.startsWith('https://claude.ai/') ? url : null
+  } catch {
+    // A line cut off at the scan limit, or not JSON.
+    return null
+  }
+}
 
 export function remoteUrlFromTranscript(path: string): string | null {
-  let head: string
+  let fd: number
   try {
-    const fd = openSync(path, 'r')
-    try {
-      const buf = Buffer.alloc(TRANSCRIPT_HEAD_BYTES)
-      head = buf.toString('utf8', 0, readSync(fd, buf, 0, buf.length, 0))
-    } finally {
-      closeSync(fd)
-    }
+    fd = openSync(path, 'r')
   } catch {
     return null
   }
-  for (const line of head.split('\n')) {
-    if (!line.includes('"bridge_status"')) continue
-    try {
-      const url = (JSON.parse(line) as { url?: unknown }).url
-      if (typeof url === 'string' && url.startsWith('https://claude.ai/')) return url
-    } catch {
-      // A line cut off at the end of the head, or not JSON.
+  try {
+    const buf = Buffer.alloc(CHUNK_BYTES)
+    // Bytes, not a string, so a character split across two chunks survives.
+    let rest: Buffer = Buffer.alloc(0)
+    for (let at = 0; at < TRANSCRIPT_SCAN_BYTES; ) {
+      const n = readSync(fd, buf, 0, buf.length, at)
+      if (n === 0) break
+      at += n
+      const data = Buffer.concat([rest, buf.subarray(0, n)])
+      const end = data.lastIndexOf(10)
+      for (const line of data.toString('utf8', 0, end + 1).split('\n')) {
+        const url = bridgeUrl(line)
+        if (url) return url
+      }
+      rest = data.subarray(end + 1)
     }
+    return bridgeUrl(rest.toString('utf8'))
+  } catch {
+    return null
+  } finally {
+    closeSync(fd)
   }
-  return null
 }
 
 const BASE = ['claude', '--permission-mode', 'auto', '--remote-control']
