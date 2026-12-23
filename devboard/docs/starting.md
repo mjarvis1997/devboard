@@ -30,7 +30,7 @@ What it does ([`src/cli.ts`](../src/cli.ts)), in the terminal first, so errors s
 - **Page build**: builds the page when run from a source checkout whose `web/dist` is missing or older than its sources.
 - **Port**: the `port` in your [settings](settings.md) (default 20000; `DEVBOARD_PORT` overrides it for one run). Every repo's board uses that one port, so one board runs at a time. When the port is already taken, `start` stops before binding and says by what: another repo's board names its checkout (from the [registry of running boards](server.md#other-boards)), or this checkout's board is already serving.
 - **Output**: a bold headline (`devboard for <root> · as <login> · profile "<name>"`), then the URLs in a column, `local` (`http://localhost:20000`) and `remote`, the URL for other devices: [`remoteUrl`](settings.md#remoteurl) with the port when set, else the tailnet URL (`http://<machine>.<tailnet>.ts.net:20000`) when Tailscale is installed (`tailscale` on `PATH` or the macOS app). Plain http is fine for a dashboard. A dim hint names `devboard stop` and the `tmux attach` command; `rc` and `preview` print the same shape, colored on a terminal ([Output](cli.md#output)).
-- **Awake**: runs under `caffeinate -is` when `caffeinate` exists (macOS), keeping the laptop awake for the sessions.
+- **Awake**: runs under `caffeinate -is` when `caffeinate` exists (macOS), keeping the machine awake for the sessions.
 
 Then it runs the server in the repo root, in the background:
 
@@ -40,7 +40,7 @@ Then it runs the server in the repo root, in the background:
 - This checkout's board already serving: says so, prints the URLs and exits 0. Another checkout's board, or anything else, on the port: exits 1 as above.
 - `devboard start --foreground` runs the board in the terminal instead, stopped with Ctrl-C, for watching its log or running it under your own supervisor; there an already-serving board of this checkout also exits 1.
 
-Opening the browser ([`src/open.ts`](../src/open.ts)): once it is serving, the board opens in the default browser at its local URL, unless a devboard page on the laptop reconnects within a few seconds (so a restart adds no second tab) or the launch came over SSH. SSH is read from the launching shell's environment, so inside tmux it is whoever started that tmux session that counts, not who is attached to it now.
+Opening the browser ([`src/open.ts`](../src/open.ts)): once it is serving, the board opens in the default browser at its local URL, unless a devboard page on the machine reconnects within a few seconds (so a restart adds no second tab) or the launch came over SSH. SSH is read from the launching shell's environment, so inside tmux it is whoever started that tmux session that counts, not who is attached to it now.
 
 ## rc
 

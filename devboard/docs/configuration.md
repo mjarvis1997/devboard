@@ -72,7 +72,7 @@ Each repo devboard serves has one `devboard.json`, committed or per-user, read f
     "commitAreas": "app, api, dev",
     // the rule for a commit subject; default shown
     "commitFormat": "`#<issue>: (<area>) <blurb>`; outside a ticket drop `#<issue>: `; drop `(<area>) ` when there are no commit areas.",
-    // how to try a branch on the laptop
+    // how to try a branch on your machine
     "tryIt": "bin/dev/dev-stack.sh up --app, then open http://localhost:3000",
     // where the repo's docs are
     "docs": "docs/index.md",

@@ -19,7 +19,7 @@ tags: [devboard, cli]
 | `devboard stop` | stops the board | [starting.md](starting.md#stop) |
 | `devboard shell` | prints the shell helpers | [shell](#shell) |
 | `devboard plugin-dir` | prints the bundled plugin's folder | [plugin-dir](#plugin-dir) |
-| `devboard doctor` | checks the laptop and repo setup | [doctor.md](doctor.md) |
+| `devboard doctor` | checks the machine and repo setup | [doctor.md](doctor.md) |
 | `devboard init` | writes a `devboard.json` | [configuration.md](configuration.md) |
 | `devboard config [<key>]`, `config set` | prints or sets config values | [config](#config) |
 | `devboard serving` | prints what the servers station serves | [serving](#serving) |
@@ -119,7 +119,7 @@ The workflow skills reach issues and PRs only through these commands, so they re
 | `devboard pr comment <pr> --body-file <f>` | a confirmation line |
 | `devboard pr feedback <pr>` | JSON: `comments` (`{author, body, createdAt}`), `reviews` (`{author, state, body, submittedAt}`), and `inline` (`{id, author, path, line, body, createdAt, inReplyTo?}`); needs gh 2.48 or later, and says so with an older one |
 | `devboard pr reply <pr> <comment-id> --body-file <f>` | a confirmation line; replies to an inline comment |
-| `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the laptop's own `gh` login |
+| `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the machine's own `gh` login |
 | `devboard auth` | `issues=<kind> as <login> code=<kind> as <login>`, the accounts the tracker and code host act as; exits 1 with the fix when either isn't authenticated |
 
 - `<pr>` is whatever `pr find` or `pr create` printed, passed back as is.

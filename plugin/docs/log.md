@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-23
+* **Machine, not laptop**: pages and skills say machine for wherever devboard runs, and `bypassPermissions` is ruled out on your own machine, in [workflow](/workflow.md), [repo-setup](/repo-setup.md), and the [index](/index.md); also the work, serve, refine, p, and dev-help skills and the docs templates.
 * **devboard reference split**: links into devboard's docs point at its new one-topic pages, in [workflow](/workflow.md) and [repo-setup](/repo-setup.md).
 
 ## 2026-12-21

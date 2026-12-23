@@ -31,7 +31,7 @@ Each action is an object with one key:
 
 - `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `issues.project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
 - `comment`: `"<text>"` comments the text on the issue, as is.
-- `assign`: `"<login>"` adds an assignee; `"me"` is the dev, as `devboard me` prints it (on GitHub `$GITHUB_USERNAME`, else the laptop's own `gh` login), not `gh`'s `@me`, which in a session is often the bot account.
+- `assign`: `"<login>"` adds an assignee; `"me"` is the dev, as `devboard me` prints it (on GitHub `$GITHUB_USERNAME`, else the machine's own `gh` login), not `gh`'s `@me`, which in a session is often the bot account.
 
 Errors and output:
 
@@ -47,7 +47,7 @@ Setting up the mapping:
 ## Project board
 
 - devboard finds the board by exact title among the repo owner's projects: the title must equal `issues.project`, case included.
-- The board itself never reads it: stages come from the work PR, assignment, and this laptop's sessions and plan file ([pipeline.md](pipeline.md)); only the [tracker](#tracker)'s `move` actions write to it.
+- The board itself never reads it: stages come from the work PR, assignment, and this machine's sessions and plan file ([pipeline.md](pipeline.md)); only the [tracker](#tracker)'s `move` actions write to it.
 - devboard needs no option names of its own: you set up the board's states by hand, as on any tracker, and the mapping names whichever ones you have, matched exactly.
 - The account the sessions run as needs Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)).
 - [Doctor](doctor.md) fails when a `move` names a field or option the board doesn't have.

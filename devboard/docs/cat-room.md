@@ -46,13 +46,13 @@ From the issue's most urgent live session (refine, plan, work, or serve):
 - `starting` and `running` sessions need nothing, and a cat whose session is busy is never bored.
 - In the board's status-light colours: a cat with a need shows its emoji in an amber thought bubble over an amber ring; a cat whose session is starting or running gets an emerald ring.
 - A teammate's waiting cat (a review whose issue's first assignee is another dev, by the main page's ownership in `src/waiting.ts`) keeps the amber ring but has no bubble.
-- Sessions are always yours, since a devboard only sees its own laptop's; with your login unknown, every cat counts as yours.
+- Sessions are always yours, since a devboard only sees its own machine's; with your login unknown, every cat counts as yours.
 
 ## Cards
 
 - With a mouse, hovering a cat previews its card in the same spot the pinned card uses, and clicking pins it. While a card is pinned (or the whiteboard list is open), hovering another cat or server shows that one's card until the pointer leaves, and the selection ring follows whichever card is on screen. On a phone a tap opens the card, with no preview.
 - The card (a sheet along the bottom on a phone) shows the cat's name, where it is and what that means, a status line in the board's session colours (yellow with its need when it waits on you, green with the verb while a session is starting or running; a server's hover tooltip shows the same dot), then the board's card for its issue (`web/src/Card.tsx`, the same component as the main page, so its labels, avatar, badges, step bar, `plan` · `work #n` links, live session lines, and buttons match, with the same confirm prompts and inline errors).
-- **Join** leads its buttons for the session that produced its need (else any live session with a Remote Control URL). A plan-review cat with no session URL targets the board's plan page when this laptop has the plan, for example from its notification. A generic cat has none.
+- **Join** leads its buttons for the session that produced its need (else any live session with a Remote Control URL). A plan-review cat with no session URL targets the board's plan page when this machine has the plan, for example from its notification. A generic cat has none.
 - Clicking elsewhere or Escape closes the card.
 
 ## Furniture

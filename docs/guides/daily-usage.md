@@ -26,7 +26,7 @@ Details: [starting and stopping](../../devboard/docs/starting.md), [settings](..
 
 1. **Assign.** Click **Assign to me** on an issue in Backlog. Assigning is what puts an issue on your board, in To Do.
 2. **Refine** (optional). If the issue is vague, click **Refine**. The session asks you questions, then rewrites the issue.
-3. **Plan.** Click **Plan**. The session writes a plan to a file on this laptop (nothing is pushed), and the card moves to Plan ready. Read it on the card's `plan` page. Click **Re-plan** to change it, or close the issue as not planned to drop it.
+3. **Plan.** Click **Plan**. The session writes a plan to a file on this machine (nothing is pushed), and the card moves to Plan ready. Read it on the card's `plan` page. Click **Re-plan** to change it, or close the issue as not planned to drop it.
 4. **Work.** Clicking **Work** approves the plan. The session works the steps on a draft PR, the card shows its progress, and when it is done the PR is marked ready and the card moves to Work review.
 5. **Serve** (optional). Click **Serve** to run the branch's dev servers and try it, then **Stop serving**.
 6. **Review.** Review the PR on GitHub. To have Claude change something, leave comments and click **Re-work**. Otherwise merge it: the issue closes and the card moves to Recently completed.
