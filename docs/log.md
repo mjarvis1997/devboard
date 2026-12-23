@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-23
+* **Guides and the docs home**: new [setup](/guides/setup.md), [daily usage](/guides/daily-usage.md), and [features](/guides/features.md) guides, and the [index](/index.md) now says these docs are for people and the agent reference is in `devboard/docs` and `plugin/docs`.
 * **devboard reference split**: links into devboard's docs point at its new one-topic pages, in [purpose](/purpose.md), [Claude + GitHub](/dev/claude-github.md), and [Claude ticket workflow](/dev/claude-ticket-workflow.md).
 
 ## 2026-12-14

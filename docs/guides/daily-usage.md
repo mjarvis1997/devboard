@@ -1,0 +1,46 @@
+---
+type: Guide
+title: Daily usage
+description: Start and stop the board, start your own session, and take a ticket from Backlog to a merged PR.
+resource: ../../devboard/web/src/App.tsx
+tags: [guide, usage]
+---
+
+# Daily usage
+
+Once a repo is [set up](setup.md), a day with devboard is: start the board, move tickets through it with its buttons, and answer sessions when they need you.
+
+## Start and stop the board
+
+- `devboard start` (or `_devboard`) in the repo starts the board in the background and prints a local URL and, with Tailscale or a `remoteUrl` setting, one for your phone. It keeps running when you close the terminal.
+- `devboard stop` stops it. Your ticket sessions and dev servers keep running.
+- One board runs at a time on your port; it's per-user, set in `~/.devboard/settings.json`.
+
+Details: [starting and stopping](../../devboard/docs/starting.md), [settings](../../devboard/docs/settings.md).
+
+## Your own session
+
+`_rc` starts a Claude Code session in the repo, as your profile's account, with Remote Control on so you can follow it from the Claude app. It starts the repo's board first if it isn't running. Use it for anything that isn't a ticket button: `/devboard:issue` to file an issue, `/devboard:no-plan` for a tiny edit, or plain questions.
+
+## A ticket, start to finish
+
+1. **Assign.** Click **Assign to me** on an issue in Backlog. Assigning is what puts an issue on your board, in To Do.
+2. **Refine** (optional). If the issue is vague, click **Refine**. The session asks you questions, then rewrites the issue.
+3. **Plan.** Click **Plan**. The session writes a plan to a file on this laptop (nothing is pushed), and the card moves to Plan ready. Read it on the card's `plan` page. Click **Re-plan** to change it, or close the issue as not planned to drop it.
+4. **Work.** Clicking **Work** approves the plan. The session works the steps on a draft PR, the card shows its progress, and when it is done the PR is marked ready and the card moves to Work review.
+5. **Serve** (optional). Click **Serve** to run the branch's dev servers and try it, then **Stop serving**.
+6. **Review.** Review the PR on GitHub. To have Claude change something, leave comments and click **Re-work**. Otherwise merge it: the issue closes and the card moves to Recently completed.
+
+The workflow behind these buttons: [workflow.md](../../plugin/docs/workflow.md). Every button and what it needs: [the board](../../devboard/docs/board.md).
+
+## Waiting on you
+
+The **Waiting on you** panel lists everything that needs a person: a plan to read, a PR to review, and any session showing a permission prompt or asking a question. Answer sessions in the Claude app (each row links to its session; **Join** on a session does too) or with `tmux attach -t <session>`. The board itself is not a chat client.
+
+## Closing sessions
+
+When a session's work shows on GitHub, it reads **finished: close it**. Click **Close**: that ends the Claude process only, and the PR, issue and transcript stay. Leaving it open lets you ask follow-ups, but blocks starting the same skill on that issue again.
+
+## Upgrading
+
+Run `bun add -g @ragtag-dev/devboard` again. A few versions need a change to your config or profiles; devboard stops with an error that shows it, and [upgrading](../../devboard/docs/upgrading.md) lists them.
