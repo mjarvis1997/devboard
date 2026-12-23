@@ -5,9 +5,9 @@ An opinionated process for taking a GitHub issue to a merged PR with Claude Code
 It has two parts, installed together as one package:
 
 - **[The plugin](./plugin/)**: the ticket-workflow skills (`/devboard:*`) and the hooks that report sessions to the board.
-- **[The board](./devboard/)**: a laptop-local dashboard that shows each issue's stage, and launches and monitors the sessions working it.
+- **[The board](./devboard/)**: a dashboard on your machine that shows each issue's stage, and launches and monitors the sessions working it.
 
-To get started, follow the [setup guide](./docs/guides/setup.md). All the docs start at [docs/index.md](./docs/index.md).
+To get started, follow the [setup guide](./docs/guides/setup.md). devboard runs on macOS and Linux, both tested in CI; Windows support is planned. All the docs start at [docs/index.md](./docs/index.md).
 
 ## Docs
 

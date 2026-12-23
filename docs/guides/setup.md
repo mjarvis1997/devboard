@@ -14,6 +14,7 @@ This takes you from nothing to a board running for one repo. You do the first th
 
 - [Bun](https://bun.sh) 1.3 or later and [Claude Code](https://claude.com/claude-code).
 - macOS or Linux. Both are tested in CI; Windows support is planned.
+- On a Linux machine shared with other users, also read [Running on a shared machine](../../devboard/docs/shared-machine.md).
 - Optional: 1Password, to keep your GitHub token off disk, and Tailscale, to open the board from your phone.
 
 ## 1. Install devboard
