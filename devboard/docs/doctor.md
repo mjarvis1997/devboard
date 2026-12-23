@@ -12,6 +12,8 @@ tags: [devboard, doctor]
 
 - Prints a **Required** section, then an **Optional** one.
 - A line is ✓, ✗ with the fix, – when a check is skipped, or `·` with a `to add:` line saying how to get an optional thing.
+- Ends with a blank line and a count, such as `2 problems, 28 ok, 3 skipped, 4 to add` (skipped and to-add only when there are any).
+- On a terminal the marks are colored (✓ green, ✗ red, – and `·` dim) and `fix:` lines are bold yellow; piped or with `NO_COLOR` set it is plain text ([Output](cli.md#output)).
 - Exits 1 only when a Required check fails, or when a configured server script is missing; Optional lines never fail.
 - `/devboard:setup` runs it at the end.
 

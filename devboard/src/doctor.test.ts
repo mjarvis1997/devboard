@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { defaultConfig, parseConfig } from './config'
-import { doctor, formatResults, notStated, type DoctorDeps } from './doctor'
+import { doctor, formatResults, notStated, summary, type DoctorDeps } from './doctor'
+import { ansi } from './style'
 import { hostsFor } from './hosts'
 
 const ENV = `GH_TOKEN=op://v/i/token
@@ -252,8 +253,18 @@ describe('doctor', () => {
     expect(notStated({ ...defaultConfig('Board'), stations: { testDb: null, servers: { lockDir: '/l', down: 'd' } } })).toEqual(['stations.servers.up', 'stations.servers.appPort', 'stations.servers.serveWorktreePrefix'])
   })
 
-  test('formatResults marks each line under its group heading, and indents the fix and hint', () => {
-    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'b', status: 'fail', group: 'required', detail: 'd', fix: 'f' }])).toEqual(['Required', '✓ a', '✗ b — d', '    fix: f'])
-    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'c', status: 'info', group: 'optional', detail: 'd', hint: 'h' }])).toEqual(['Required', '✓ a', 'Optional', '· c — d', '    to add: h'])
+  test('formatResults marks each line under its group heading, indents the fix and hint, and ends with the count', () => {
+    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'b', status: 'fail', group: 'required', detail: 'd', fix: 'f' }])).toEqual(['Required', '✓ a', '✗ b — d', '    fix: f', '', '1 problem, 1 ok'])
+    expect(formatResults([{ name: 'a', status: 'ok', group: 'required' }, { name: 'c', status: 'info', group: 'optional', detail: 'd', hint: 'h' }])).toEqual(['Required', '✓ a', 'Optional', '· c — d', '    to add: h', '', '0 problems, 1 ok, 1 to add'])
+  })
+  test('summary counts problems, ok, and only the skipped and to-add there are', () => {
+    const r = (status: 'ok' | 'fail' | 'skip' | 'info') => ({ name: 'x', status, group: 'required' as const })
+    expect(summary([r('fail'), r('fail'), r('ok'), r('skip')])).toBe('2 problems, 1 ok, 1 skipped')
+  })
+  test('formatResults colors a failing line red and its fix yellow', () => {
+    const lines = formatResults([{ name: 'b', status: 'fail', group: 'required', fix: 'f' }], ansi)
+    expect(lines[1]).toBe(`${ansi.red('✗')} ${ansi.red('b')}`)
+    expect(lines[2]).toBe(`    ${ansi.bold(ansi.yellow('fix: f'))}`)
+    expect(lines.at(-1)).toBe(ansi.red('1 problem, 0 ok'))
   })
 })

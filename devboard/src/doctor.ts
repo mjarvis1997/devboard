@@ -8,6 +8,7 @@ import { moveCommand, type LeftBehind } from './home'
 import type { Profile } from './profiles'
 import { parseEnvFile } from './rc'
 import { runnerFor } from './runners'
+import { plain, type Paint } from './style'
 import { WORKTREES_DIR } from './traces'
 
 
@@ -275,11 +276,29 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
   return [...required.map((r): Result => ({ ...r, group: 'required' })), ...optional.map((r): Result => ({ ...r, group: 'optional' }))]
 }
 
-export function formatResults(results: Result[]): string[] {
-  const mark = { ok: '✓', fail: '✗', skip: '–', info: '·' }
-  const line = (r: Result) => [`${mark[r.status]} ${r.name}${r.detail ? ` — ${r.detail}` : ''}`, ...(r.fix ? [`    fix: ${r.fix}`] : []), ...(r.hint ? [`    to add: ${r.hint}`] : [])]
-  return (['required', 'optional'] as const).flatMap((group) => {
+// The closing count, e.g. "2 problems, 28 ok, 3 skipped"; skipped and to-add only when there are any.
+export function summary(results: Result[]): string {
+  const n = (status: Result['status']) => results.filter((r) => r.status === status).length
+  const fails = n('fail')
+  const parts = [`${fails} ${fails === 1 ? 'problem' : 'problems'}`, `${n('ok')} ok`]
+  if (n('skip')) parts.push(`${n('skip')} skipped`)
+  if (n('info')) parts.push(`${n('info')} to add`)
+  return parts.join(', ')
+}
+
+export function formatResults(results: Result[], paint: Paint = plain): string[] {
+  const mark = { ok: paint.green('✓'), fail: paint.red('✗'), skip: paint.dim('–'), info: paint.dim('·') }
+  const name = (r: Result) => (r.status === 'fail' ? paint.red(r.name) : r.name)
+  const detail = (r: Result) => (r.detail ? (r.status === 'skip' || r.status === 'info' ? paint.dim(` — ${r.detail}`) : ` — ${r.detail}`) : '')
+  const line = (r: Result) => [
+    `${mark[r.status]} ${name(r)}${detail(r)}`,
+    ...(r.fix ? [`    ${paint.bold(paint.yellow(`fix: ${r.fix}`))}`] : []),
+    ...(r.hint ? [`    ${paint.dim(`to add: ${r.hint}`)}`] : []),
+  ]
+  const groups = (['required', 'optional'] as const).flatMap((group) => {
     const lines = results.filter((r) => r.group === group)
-    return lines.length ? [group === 'required' ? 'Required' : 'Optional', ...lines.flatMap(line)] : []
+    return lines.length ? [paint.bold(group === 'required' ? 'Required' : 'Optional'), ...lines.flatMap(line)] : []
   })
+  const failed = results.some((r) => r.status === 'fail')
+  return [...groups, '', (failed ? paint.red : paint.green)(summary(results))]
 }
