@@ -28,50 +28,76 @@ import { version as VERSION } from '../package.json'
 const PKG = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const SERVER = join(PKG, 'src/server.ts')
 
-export const USAGE = `usage: devboard <command>
+// help's sections, everyday first; every command is listed.
+const HELP_GROUPS: { title: string; lines: [string, string][] }[] = [
+  {
+    title: 'Everyday',
+    lines: [
+      ['start [--foreground]', 'start the dashboard for the checkout you are in, in tmux session devboard-<prefix> (in this terminal with --foreground); the port from ~/.devboard/settings.json, default 20000'],
+      ['stop', 'stop the devboard that rc or start started for the checkout you are in'],
+      ['rc [--no-devb] [claude args…]', 'start this repo\'s devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile'],
+      ['rc [--profile <name>] […]', 'as that ~/.devboard profile, not the default; without a devboard.json, a session with no board'],
+      ['doctor', 'check this laptop and repo are set up for the workflow, with the fix for each problem'],
+      ['link [--plan] <issue>', 'print this repo\'s devboard URLs with the issue\'s card highlighted, or its plan page with --plan'],
+      ['preview [--root <path>]', 'build this devboard and run it on the port after the board\'s for the checkout at <path> (default: here)'],
+      ['help', 'print this list (also --help, -h)'],
+    ],
+  },
+  {
+    title: 'Setup',
+    lines: [
+      ['init --project <title> [--committed]', 'write this repo\'s per-user devboard.json (or the committed one) with every key at its default'],
+      ['config', 'print the file the repo\'s config comes from, then the whole config as JSON'],
+      ['config set <key> <value>', 'set one key in that file (value parsed as JSON when it parses, else a string), validated'],
+      ['shell', 'print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"'],
+      ['install-local [<ref>]', 'in a clone of the devboard repo, install devboard globally from origin/main or <ref>'],
+      ['plugin-dir', 'print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS'],
+      ['version', 'print the installed devboard version (also --version, -v)'],
+    ],
+  },
+  {
+    title: 'Called by the skills',
+    lines: [
+      ['serving', 'print the served checkout, branch, issue, and app URLs; nothing when idle'],
+      ['status <issue> [<status>]', `print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})`],
+      ['track <moment> <issue>', `run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})`],
+      ['issue view <issue>', 'print the issue as JSON (id, title, body, url, state, labels, assignees, comments)'],
+      ['issue create --title <t> [--label <l>] --body-file <f|->', 'file an issue; print id=<id> url=<url>'],
+      ['issue edit <issue> --body-file <f|->', 'replace the issue\'s body'],
+      ['issue comment <issue> --body-file <f|->', 'comment on the issue'],
+      ['issue assign <issue> <login|me>', 'add an assignee'],
+      ['issue close <issue> --reason completed|not-planned', 'close the issue'],
+      ['issue labels', 'print the tracker\'s labels, one per line'],
+      ['issue states', 'print the board\'s single-select fields and their options as JSON'],
+      ['pr find <issue> [--open]', 'print the issue\'s newest work PR as JSON (number, url, state, draft, branch); nothing when none'],
+      ['pr create --head <b> --title <t> --body-file <f|-> [--draft] [--base <b>]', 'open a PR (base main); print id=<pr> url=<url>'],
+      ['pr ready <pr> [--undo]', 'mark the PR ready for review, or back to draft with --undo'],
+      ['pr edit <pr> --body-file <f|->', 'replace the PR\'s body'],
+      ['pr comment <pr> --body-file <f|->', 'comment on the PR'],
+      ['pr feedback <pr>', 'print the PR\'s comments, reviews, and inline comments as JSON'],
+      ['pr reply <pr> <comment-id> --body-file <f|->', 'reply to an inline review comment'],
+      ['me', 'print your login on the tracker (the claim\'s "me")'],
+      ['auth', 'print the accounts the tracker and code host act as; exit 1 with the fix when one can\'t'],
+      ['branch work <issue> <title…>', 'print the work branch name, <branchPrefix><issue>-<slug>'],
+      ['branch prefix', 'print the config\'s branchPrefix (claude/ without a devboard.json)'],
+      ['approach-marker', 'print the line a plan\'s Decisions carries when the pick is given at work time'],
+      ['plan dir', 'create this repo\'s per-user plan folder and print it'],
+      ['plan path <issue>', 'print the issue\'s plan file in that folder'],
+      ['worktree add <name> [<ref>]', 'fetch, add .devboard/worktrees/<name> detached at <ref> (origin\'s default branch), or reuse it; print its path'],
+      ['worktree remove <name>', 'remove that worktree, even dirty, and prune'],
+      ['config [--raw] <key>', 'print one value of the repo\'s config as JSON (a string raw with --raw), e.g. stations.servers.up'],
+    ],
+  },
+]
 
-  start [--foreground]          start the dashboard for the checkout you are in, in tmux session devboard-<prefix> (in this terminal with --foreground); the port from ~/.devboard/settings.json, default 20000
-  stop                          stop the devboard that rc or start started for the checkout you are in
-  preview [--root <path>]       build this devboard and run it on the port after the board's for the checkout at <path> (default: here)
-  init --project <title> [--committed]  write this repo's per-user devboard.json (or the committed one) with every key at its default
-  config                        print the file the repo's config comes from, then the whole config as JSON
-  config [--raw] <key>          print one value of the repo's config as JSON (a string raw with --raw), e.g. stations.servers.up
-  config set <key> <value>      set one key in that file (value parsed as JSON when it parses, else a string), validated
-  rc [--no-devb] [claude args…]  start this repo's devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile
-  rc [--profile <name>] […]     as that ~/.devboard profile, not the default; without a devboard.json, a session with no board
-  shell                         print the _rc, _devboard, _check, and _reset shell helpers, for eval "$(devboard shell)"
-  doctor                        check this laptop and repo are set up for the workflow, with the fix for each problem
-  serving                       print the served checkout, branch, issue, and app URLs; nothing when idle
-  link [--plan] <issue>         print this repo's devboard URLs with the issue's card highlighted, or its plan page with --plan
-  status <issue> [<status>]     print the issue's project Status, or set it (${Object.values(STATUS).join(', ')})
-  track <moment> <issue>        run the tracker actions devboard.json maps to the moment (${MOMENTS.join(', ')})
-  issue view <issue>            print the issue as JSON (id, title, body, url, state, labels, assignees, comments)
-  issue create --title <t> [--label <l>] --body-file <f|->  file an issue; print id=<id> url=<url>
-  issue edit <issue> --body-file <f|->                     replace the issue's body
-  issue comment <issue> --body-file <f|->                  comment on the issue
-  issue assign <issue> <login|me>                          add an assignee
-  issue close <issue> --reason completed|not-planned       close the issue
-  issue labels                  print the tracker's labels, one per line
-  issue states                  print the board's single-select fields and their options as JSON
-  pr find <issue> [--open]      print the issue's newest work PR as JSON (number, url, state, draft, branch); nothing when none
-  pr create --head <b> --title <t> --body-file <f|-> [--draft] [--base <b>]  open a PR (base main); print id=<pr> url=<url>
-  pr ready <pr> [--undo]        mark the PR ready for review, or back to draft with --undo
-  pr edit <pr> --body-file <f|->                           replace the PR's body
-  pr comment <pr> --body-file <f|->                        comment on the PR
-  pr feedback <pr>              print the PR's comments, reviews, and inline comments as JSON
-  pr reply <pr> <comment-id> --body-file <f|->             reply to an inline review comment
-  me                            print your login on the tracker (the claim's "me")
-  auth                          print the accounts the tracker and code host act as; exit 1 with the fix when one can't
-  branch work <issue> <title…>  print the work branch name, <branchPrefix><issue>-<slug>
-  branch prefix                 print the config's branchPrefix (claude/ without a devboard.json)
-  approach-marker               print the line a plan's Decisions carries when the pick is given at work time
-  plan dir                      create this repo's per-user plan folder and print it
-  plan path <issue>             print the issue's plan file in that folder
-  worktree add <name> [<ref>]   fetch, add .devboard/worktrees/<name> detached at <ref> (origin's default branch), or reuse it; print its path
-  worktree remove <name>        remove that worktree, even dirty, and prune
-  install-local [<ref>]         in a clone of the devboard repo, install devboard globally from origin/main or <ref>
-  plugin-dir                    print the folder of the plugin that comes with devboard, for CLAUDE_CODE_PLUGIN_DIRS
-  version                       print the installed devboard version (also --version, -v)`
+// A command column of 30, or 57 for the long issue and pr forms; the usage on a bad argument is usage(plain).
+export function usage(paint: Paint): string {
+  const pad = (cmd: string) => (cmd.length <= 28 ? cmd.padEnd(30) : cmd.length <= 55 && /^(issue|pr) /.test(cmd) ? cmd.padEnd(57) : `${cmd}  `)
+  const row = ([cmd, what]: [string, string]) => `  ${pad(cmd)}${what}`
+  return ['usage: devboard <command>', ...HELP_GROUPS.flatMap((g) => ['', paint.bold(g.title), ...g.lines.map(row)])].join('\n')
+}
+
+export const USAGE = usage(plain)
 
 export class UsageError extends Error {}
 
@@ -799,7 +825,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     case 'help':
     case '--help':
     case '-h':
-      deps.out(USAGE)
+      deps.out(usage(deps.paint()))
       return 0
   }
   throw new UsageError(USAGE)

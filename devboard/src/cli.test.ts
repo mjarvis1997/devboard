@@ -103,6 +103,20 @@ describe('cli helpers', () => {
     }
   })
 
+  test('help prints the usage in its three groups, everyday first, with every command main handles', async () => {
+    const s = stub()
+    expect(await cli(['help'], s.deps)).toBe(0)
+    expect(s.out).toEqual([USAGE])
+    const titles = ['Everyday', 'Setup', 'Called by the skills'].map((t) => USAGE.indexOf(`\n${t}\n`))
+    expect(titles.every((i) => i > 0)).toBe(true)
+    expect([...titles].sort((a, b) => a - b)).toEqual(titles)
+    const src = await Bun.file(new URL('./cli.ts', import.meta.url)).text()
+    const main = src.slice(src.indexOf('export async function main('), src.indexOf('// Off GitHub with no config'))
+    const cases = [...main.matchAll(/case '([a-z][a-z-]*)'/g)].map((m) => m[1])
+    expect(cases.length).toBeGreaterThan(20)
+    for (const c of cases) expect(USAGE).toMatch(new RegExp(`\\n  ${c}( |\\n|$)`))
+  })
+
   test('stop prints its line to out on exit 0 and to err on exit 1', async () => {
     const ok = stub()
     ok.deps.stop = async () => ({ line: 'Stopped devboard', code: 0 })
