@@ -10,6 +10,8 @@ tags: [devboard, settings]
 
 `~/.devboard/settings.json` (under `DEVBOARD_HOME` when that is set) holds your per-user settings ([`src/settings.ts`](../src/settings.ts)); it is optional, and with no file devboard uses the defaults.
 
+Running on a machine several users share: [shared-machine.md](shared-machine.md).
+
 ```jsonc
 {
   // the scheme and host other devices reach this machine at; default none

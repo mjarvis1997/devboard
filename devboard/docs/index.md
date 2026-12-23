@@ -17,6 +17,7 @@ These pages are written for agents: terse, one topic each, read when a link send
 * [Starting and stopping](starting.md) - Read when starting the board (devboard start), starting your own session (devboard rc, _rc), or stopping the board (devboard stop).
 * [Profiles](profiles.md) - Read when choosing which GitHub account sessions and boards run as, writing ~/.devboard/profiles.json or a profile's env file, or picking a profile's token.
 * [Settings](settings.md) - Read when setting the board's port, its listening address, or the URL other devices reach this machine at (~/.devboard/settings.json).
+* [Running on a shared machine](shared-machine.md) - Read when running devboard on a Linux machine that several users share and reach from other devices: each user's install, port, host and remoteUrl, an HTTPS proxy, and what is skipped headless.
 * [Configuration](configuration.md) - Read when writing or changing a repo's devboard.json (committed or per-user), or running devboard in a repo that has none.
 * [Trackers and code hosts](trackers.md) - Read when mapping workflow moments to tracker actions (devboard track), setting up the project board, or working on the tracker and code-host seams.
 * [doctor](doctor.md) - Read when running devboard doctor or acting on one of its lines.
