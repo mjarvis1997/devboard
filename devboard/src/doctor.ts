@@ -67,6 +67,18 @@ function tools(d: DoctorDeps): Line[] {
   return wanted.map(([cmd, fix]) => (d.has(cmd) ? ok(`${cmd} on PATH`) : fail(`${cmd} on PATH`, 'not found', fix)))
 }
 
+// pr feedback and the heatmap page with gh's --slurp, new in 2.48.
+async function ghVersion(d: DoctorDeps): Promise<Line[]> {
+  if (!d.has('gh')) return []
+  const { stdout } = await d.run(['gh', '--version'])
+  const m = /gh version (\d+)\.(\d+)\.(\d+)/.exec(stdout)
+  if (!m) return [skip('gh version', 'could not read gh --version')]
+  const version = `${m[1]}.${m[2]}.${m[3]}`
+  const [major, minor] = [Number(m[1]), Number(m[2])]
+  if (major > 2 || (major === 2 && minor >= 48)) return [ok('gh version', version)]
+  return [fail('gh version', `${version}, below 2.48`, 'upgrade gh to 2.48 or later (brew upgrade gh)')]
+}
+
 // Each runner type the profile uses runs its own checks (Claude Code: on PATH and logged in), then the claim's login.
 async function laptop(d: DoctorDeps): Promise<Line[]> {
   const profile = 'profile' in d.profile ? d.profile.profile : null
@@ -247,6 +259,7 @@ export async function doctor(c: Config, d: DoctorDeps): Promise<Result[]> {
   const gh = await hostLines(c, d)
   const required: Line[] = [
     ...tools(d),
+    ...(await ghVersion(d)),
     ...(await laptop(d)),
     ...(await board(d)),
     home(d),
