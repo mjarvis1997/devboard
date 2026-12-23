@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-23
+* **devboard reference split**: links into devboard's docs point at its new one-topic pages, in [purpose](/purpose.md), [Claude + GitHub](/dev/claude-github.md), and [Claude ticket workflow](/dev/claude-ticket-workflow.md).
+
 ## 2026-12-14
 * **Purpose**: Claude Code and the Antigravity CLI are devboard's runners, in [purpose](/purpose.md).
 
