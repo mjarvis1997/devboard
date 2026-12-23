@@ -64,7 +64,7 @@ The commands people run by hand (`start`, `stop`, `rc`, `preview`, `doctor`, `in
 - `devboard config <key>` prints one value of the repo's config as JSON (dotted keys, e.g. `runnerArgs.claude` or `stations.servers.up`), for scripts and skills that share it.
   - `--raw` prints a string value without quotes, ready to run as printed. A worktree-isolated session refuses `sh -c "$(…)"`, so the skills read the value first and run it as a plain command.
   - A missing key, or one that is `null` (a station that is off), exits 1 with no output; an absent `workflow` prints with every key at its default.
-- `devboard config` with no key prints `file=<path>` on its first line, then the whole resolved config as indented JSON, defaults filled in.
+- `devboard config` with no key prints `Config from <path>` on its first line (`Config: GitHub defaults, no devboard.json` without one), then the whole resolved config as indented JSON, defaults filled in.
 - `devboard config set <key> <value>` changes one dotted key in the file the config comes from. The value is parsed as JSON when it parses (numbers, arrays, objects, `null`) and is a string otherwise. The whole file is validated before it is written, so an unknown key or a bad value exits 1 and leaves the file as it was.
 - `/devboard:setup` sets a repo up with `init` and `config set` alone.
 

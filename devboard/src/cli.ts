@@ -423,16 +423,19 @@ function init(rest: string[], deps: Deps): number {
   if (args.length !== 2 || args[0] !== '--project' || !args[1]) throw new UsageError(USAGE)
   const f = deps.files()
   const target = committed ? f.committed : f.user
+  const err = deps.paint('err')
   if (f.exists(target)) {
-    deps.err(`${target} already exists; change it with devboard config set`)
+    deps.err(error(`${target} already exists; change it with devboard config set`, err))
     return 1
   }
   if (!committed && f.exists(f.committed)) {
-    deps.err(`${f.committed} is committed and wins over a per-user file; change it with devboard config set`)
+    deps.err(error(`${f.committed} is committed and wins over a per-user file; change it with devboard config set`, err))
     return 1
   }
   f.write(target, JSON.stringify(defaultConfig(args[1]), null, 2) + '\n')
-  deps.out(target)
+  const out = deps.paint()
+  deps.out(`Wrote ${out.bold(target)}`)
+  deps.out(out.dim('Change it with devboard config set; check it with devboard doctor'))
   return 0
 }
 
@@ -682,7 +685,8 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     case 'config': {
       if (rest.length === 0) {
         const c = deps.config()
-        deps.out(`file=${deps.configFile() ?? 'none (GitHub defaults)'}`)
+        const file = deps.configFile()
+        deps.out(deps.paint().bold(file ? `Config from ${file}` : 'Config: GitHub defaults, no devboard.json'))
         deps.out(JSON.stringify(c, null, 2))
         return 0
       }
