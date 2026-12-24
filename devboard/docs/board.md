@@ -30,8 +30,8 @@ Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop).
 
     | Button | When | Does |
     | --- | --- | --- |
+    | `Refine` | to do, not refined on this machine | launches `/devboard:refine` |
     | `Plan` | to do | launches `/devboard:p` |
-    | `Refine` | to do | launches `/devboard:refine` |
     | `Work` | plan ready, with the plan file on this machine and no plan session still busy | approves the plan and starts the work session |
     | `Re-plan` | plan ready, no live work session | the session asks what to change |
     | `Resume` | working, no live session | resumes the work session |
@@ -53,7 +53,7 @@ Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop).
 
 ## Happy path
 
-1. Click **Assign to me** on an issue in Backlog (or assign yourself on GitHub): assigning is what puts an open issue on the board, in To Do. To settle it first, click **Refine** on its card: the session asks you its questions (answer in the Claude app; they show in Waiting on you), then rewrites the issue. Click **Plan** on its card. The session writes the plan to this machine's [plan folder](plans.md); nothing is pushed. The card moves to Plan ready and shows in Waiting on you. The session then reads **finished: close it**: click **Close**.
+1. Click **Assign to me** on an issue in Backlog (or assign yourself on GitHub): assigning is what puts an open issue on the board, in To Do. To settle it first, click **Refine** on its card: the session asks you its questions (answer in the Claude app; they show in Waiting on you), then rewrites the issue. **Refine** shows only until the issue is refined on this machine; to refine it again, run `/devboard:refine <n>` in a terminal. Click **Plan** on its card. The session writes the plan to this machine's [plan folder](plans.md); nothing is pushed. The card moves to Plan ready and shows in Waiting on you. The session then reads **finished: close it**: click **Close**.
 2. Read the plan on the board's plan page (the card's `plan` link). To change it, click **Re-plan**: the session asks what to change (answer in the Claude app or the terminal) and rewrites the file. To drop the idea, close the issue as not planned.
 3. **Work** approves the plan. The session works the steps on a draft PR, ticking them in the plan file (progress `k/n` on the card), then marks it ready; the card moves to Work review. If the plan offers approaches, the session asks for the pick first. **Close** the session.
 4. Optionally **Serve** to try the branch (the URL is in the Dev servers station and the serve session's reply), then **Stop serving** when you are done.

@@ -15,7 +15,7 @@ A skill that finishes a stage of an issue hands the next stage to devboard inste
 
 | After | Button |
 | --- | --- |
-| `issue` | **Refine** or **Plan** (once the issue is assigned, which puts it on the board) |
+| `issue` | **Refine** then **Plan** (only **Plan** once refined on this machine), once the issue is assigned, which puts it on the board |
 | `refine` | **Plan** |
 | `p` | **Work** (which approves the plan) or **Re-plan**, with the plan page's URLs from `devboard link --plan <issue>` |
 | `work` | **Serve** |
