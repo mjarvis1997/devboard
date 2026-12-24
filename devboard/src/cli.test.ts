@@ -17,12 +17,12 @@ const servers = { lockDir: FIXTURES, up: 'bin/up --app', down: 'bin/down', appPo
 describe('serverCommand', () => {
   const server = expect.stringMatching(/src\/server\.ts$/)
   test('op secrets run the server under op run, and caffeinate when present', () => {
-    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
+    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
     expect(serverCommand(p, () => true)).toEqual(['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'bun', 'run', server])
   })
   test('no secrets manager: Bun loads the env file, if any', () => {
-    expect(serverCommand({ name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, () => false)).toEqual(['bun', '--env-file=/h/.env', 'run', server])
-    expect(serverCommand({ name: 'me', envFile: null, secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, () => false)).toEqual(['bun', 'run', server])
+    expect(serverCommand({ name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, () => false)).toEqual(['bun', '--env-file=/h/.env', 'run', server])
+    expect(serverCommand({ name: 'me', envFile: null, secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, () => false)).toEqual(['bun', 'run', server])
   })
 })
 
@@ -640,6 +640,35 @@ describe('devboard pr', () => {
     expect(s.out).toEqual(['id=12 url=https://github.com/o/r/pull/12', '12 ready for review', '12 back to draft', '12 body updated', '12 commented', '12 replied to 55'])
   })
 
+  test('review posts a comment review with the inline comments from the file', async () => {
+    const s = stub({ 'repo view': repo }, 'Verdict: needs changes')
+    s.disk['/c.json'] = JSON.stringify([{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, startLine: 7, side: 'RIGHT', body: 'y' }])
+    expect(await cli(['pr', 'review', '12', '--body-file', '-', '--comments-file', '/c.json'], s.deps)).toBe(0)
+    expect(s.calls.at(-1)?.slice(0, 4)).toEqual(['api', 'repos/o/r/pulls/12/reviews', '-X', 'POST'])
+    expect(s.out).toEqual(['12 reviewed (2 inline comments)'])
+    const t = stub({ 'repo view': repo }, 'Verdict: ready to merge')
+    expect(await cli(['pr', 'review', '12', '--body-file', '-'], t.deps)).toBe(0)
+    expect(t.out).toEqual(['12 reviewed (0 inline comments)'])
+  })
+
+  test('a bad comments file exits 1 naming the comment, and posts nothing', async () => {
+    for (const [text, message] of [
+      ['{}', '--comments-file must be a JSON array of { path, line, body } comments'],
+      ['nope', '--comments-file must be a JSON array of { path, line, body } comments'],
+      [JSON.stringify([{ path: 'a', line: 1, body: 'x' }, { path: 'a', line: 0, body: 'x' }]), '--comments-file: comment 1 needs a line (a positive integer)'],
+      [JSON.stringify([{ path: 'a', line: 1, body: ' ' }]), '--comments-file: comment 0 needs a body'],
+      [JSON.stringify([{ path: 'a', line: 3, startLine: 3, body: 'x' }]), '--comments-file: comment 0 startLine must be a positive integer below line'],
+      [JSON.stringify([{ path: 'a', line: 3, body: 'x', side: 'UP' }]), '--comments-file: comment 0 side must be LEFT or RIGHT'],
+      [JSON.stringify([{ path: 'a', line: 3, body: 'x', event: 'APPROVE' }]), '--comments-file: comment 0 has an unknown key event'],
+    ]) {
+      const s = stub({ 'repo view': repo }, 'B')
+      s.disk['/c.json'] = text
+      expect(await cli(['pr', 'review', '12', '--body-file', '-', '--comments-file', '/c.json'], s.deps)).toBe(1)
+      expect(s.err).toEqual([message])
+      expect(s.calls).toEqual([])
+    }
+  })
+
   test('feedback prints comments, reviews, and inline comments', async () => {
     const view = { comments: [{ author: { login: 'a' }, body: 'c', createdAt: 't1' }], reviews: [{ author: { login: 'b' }, state: 'CHANGES_REQUESTED', body: 'r', submittedAt: 't2' }] }
     const inline = [{ id: 55, user: { login: 'b' }, path: 'x.ts', line: 3, body: 'fix', created_at: 't3' }, { id: 56, user: { login: 'a' }, path: 'x.ts', line: 3, body: 'ok', created_at: 't4', in_reply_to_id: 55 }]
@@ -659,14 +688,14 @@ describe('devboard pr', () => {
     const s = stub({}, 'b')
     const readOnly: CodeHost = { ...new GitHubCodeHost(new GitHubClient(async () => '')), kind: 'test', actions: new Set() } as unknown as CodeHost
     s.deps.code = () => readOnly
-    for (const args of [['pr', 'create', '--head', 'h', '--title', 't', '--body-file', '-'], ['pr', 'ready', '1'], ['pr', 'comment', '1', '--body-file', '-'], ['pr', 'reply', '1', '2', '--body-file', '-']]) {
+    for (const args of [['pr', 'create', '--head', 'h', '--title', 't', '--body-file', '-'], ['pr', 'ready', '1'], ['pr', 'comment', '1', '--body-file', '-'], ['pr', 'reply', '1', '2', '--body-file', '-'], ['pr', 'review', '1', '--body-file', '-']]) {
       expect(await cli(args, s.deps)).toBe(3)
     }
-    expect(s.err).toEqual(["the test code host can't create", "the test code host can't ready", "the test code host can't comment", "the test code host can't reply"])
+    expect(s.err).toEqual(["the test code host can't create", "the test code host can't ready", "the test code host can't comment", "the test code host can't reply", "the test code host can't review"])
   })
 
   test('bad usage exits 2', async () => {
-    for (const args of [['pr'], ['pr', 'find'], ['pr', 'find', '0'], ['pr', 'create', '--title', 't', '--body-file', '-'], ['pr', 'ready'], ['pr', 'reply', '1', '--body-file', '-'], ['pr', 'feedback'], ['pr', 'ready', '1', '--draft', '--nope']]) {
+    for (const args of [['pr'], ['pr', 'find'], ['pr', 'find', '0'], ['pr', 'create', '--title', 't', '--body-file', '-'], ['pr', 'ready'], ['pr', 'reply', '1', '--body-file', '-'], ['pr', 'feedback'], ['pr', 'ready', '1', '--draft', '--nope'], ['pr', 'review', '--body-file', '-'], ['pr', 'review', '1', '--comments-file']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.calls).toEqual([])

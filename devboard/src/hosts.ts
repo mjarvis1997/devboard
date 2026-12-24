@@ -105,6 +105,15 @@ export interface Feedback {
   inline: { id: string; author: string; path: string; line: number | null; body: string; createdAt: string; inReplyTo?: string }[]
 }
 
+// One inline comment of a review, on a line in the PR's diff; startLine makes it span startLine..line.
+export interface ReviewComment {
+  path: string
+  line: number
+  side?: 'LEFT' | 'RIGHT'
+  startLine?: number
+  body: string
+}
+
 export interface CodeHost {
   kind: string
   actions: ReadonlySet<CodeActionName>
@@ -119,6 +128,8 @@ export interface CodeHost {
   editPull?(pr: string, change: { body: string }): Promise<void>
   commentPull?(pr: string, body: string): Promise<void>
   replyInline?(pr: string, commentId: string, body: string): Promise<void>
+  // A comment review (never an approval or a change request): a summary and inline comments.
+  reviewPull?(pr: string, review: { body: string; comments: ReviewComment[] }): Promise<void>
   // Open and recent PRs whose branch starts with prefix.
   listWorkPulls(prefix: string): Promise<Pull[]>
   // Every PR merged on or after since (a UTC YYYY-MM-DD).

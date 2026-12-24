@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Review stage**: a profile can map a `review` stage to a runner and set `autoReview` (`off`, `once`, `always`; default `off`), in [Profiles](/profiles.md) and [Runners](/runners.md); `devboard pr review <pr> --body-file <f> [--comments-file <f>]` posts a comment review with inline comments through the code host's new `review` action, in [cli](/cli.md#issue-and-pr-commands) and [trackers](/trackers.md).
 * **Any gh**: the heatmap and `devboard pr feedback` page with `gh api --paginate --jq` instead of `--slurp`, so they work with gh before 2.48, and doctor no longer checks the gh version, in [Pipeline stages](/pipeline.md), [doctor](/doctor.md), and [cli](/cli.md).
 * **Refine before Plan**: a To Do card shows **Refine** then **Plan**, and only **Plan** once the issue is refined on this machine, with no badge; re-refine with `/devboard:refine <n>` in a terminal, in [board](/board.md).
 * **Refined field**: pipeline issues and backlog entries in `/api/state` carry `refined`, read from this machine's markers on each local tick, in [Pipeline stages](/pipeline.md#issue-fields).

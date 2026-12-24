@@ -1,6 +1,9 @@
 // GitHub as the code host: work PRs and merged PRs for the heatmap. See docs/trackers.md.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { MergedPr } from '../activity'
-import type { CodeHost, DoctorContext, DoctorLine, Feedback, HostAccount, WorkPull } from '../hosts'
+import { HostError, type CodeHost, type DoctorContext, type DoctorLine, type Feedback, type HostAccount, type ReviewComment, type WorkPull } from '../hosts'
 import type { IssueId } from '../issueId'
 import { KINDS, type CodeActionName } from '../kinds'
 import type { Pull } from '../stage'
@@ -101,6 +104,27 @@ export class GitHubCodeHost implements CodeHost {
   async replyInline(pr: string, commentId: string, body: string): Promise<void> {
     const { owner, name } = await this.client.repoName()
     await this.client.call(['api', `repos/${owner}/${name}/pulls/${pr}/comments/${commentId}/replies`, '-f', `body=${body}`])
+  }
+
+  // A file for --input, since the client passes no stdin; GitHub answers 422 for a comment outside the diff.
+  async reviewPull(pr: string, { body, comments }: { body: string; comments: ReviewComment[] }): Promise<void> {
+    const { owner, name } = await this.client.repoName()
+    const payload = {
+      event: 'COMMENT',
+      body,
+      comments: comments.map(({ path, line, side, startLine, body }) => ({ path, line, ...(side ? { side } : {}), ...(startLine !== undefined ? { start_line: startLine } : {}), body })),
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'devboard-review-'))
+    const file = join(dir, 'review.json')
+    try {
+      writeFileSync(file, JSON.stringify(payload))
+      await this.client.call(['api', `repos/${owner}/${name}/pulls/${pr}/reviews`, '-X', 'POST', '--input', file])
+    } catch (e) {
+      if (e instanceof HostError && /HTTP 422/.test(e.message)) throw new HostError('failed', `GitHub refused the review: each inline comment must be on a line in the PR's diff (${e.message.trim()})`)
+      throw e
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 
   async listWorkPulls(prefix: string): Promise<Pull[]> {

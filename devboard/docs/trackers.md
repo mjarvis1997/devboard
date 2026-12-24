@@ -11,7 +11,7 @@ tags: [devboard, tracker, github]
 devboard reaches issues only through the configured issue tracker and PRs only through the configured code host, the two seams in [`src/hosts.ts`](../src/hosts.ts).
 
 - **Tracker**: lists open and recently closed issues and runs the [tracker](#tracker) actions it supports (`move`, `comment`, `assign`, which also claims an issue on launch and assigns it from Backlog).
-- **Code host**: lists work PRs and merged PRs and reports the API budget for the page header.
+- **Code host**: lists work PRs and merged PRs, reports the API budget for the page header, and runs the PR actions it supports (`create`, `ready`, `edit`, `comment`, `reply`, and `review`, a comment review with inline comments).
 - Failures from either come back as one error type with a reason (`unauthenticated`, `not-found`, `unsupported`, `rate-limited` with when to retry, or `failed`); the board's backoff waits for a rate-limited one's reset.
 - GitHub is the only kind of either for now ([`src/github/`](../src/github)); both run `gh` and share one GraphQL request per poll.
 - The skills reach both through the [issue and PR commands](cli.md#issue-and-pr-commands).

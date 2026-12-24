@@ -113,7 +113,7 @@ export async function stopFree(n: string) {
 }
 
 // The planning skill is named p, since the built-in /plan would shadow a bare plan.
-const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', refine: 'refine' }
+const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', refine: 'refine', review: 'review' }
 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
 // also the stage's runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.

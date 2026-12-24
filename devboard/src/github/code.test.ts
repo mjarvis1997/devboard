@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { existsSync, readFileSync } from 'node:fs'
 import { HostError } from '../hosts'
 import { GitHubCodeHost } from './code'
 import { GitHubClient } from './gh'
@@ -31,6 +32,36 @@ describe('GitHubCodeHost', () => {
     // The next poll asks again.
     await h.issues.listIssues()
     expect(h.calls.filter((c) => c[1] === 'graphql')).toHaveLength(2)
+  })
+
+  test('reviewPull posts a COMMENT review from a temp file, and removes it', async () => {
+    let sent: unknown = null
+    let file = ''
+    const h = hosts((args) => {
+      if (args[0] === 'repo') return JSON.stringify({ owner: { login: 'o' }, name: 'r' })
+      file = args[args.indexOf('--input') + 1]
+      sent = JSON.parse(readFileSync(file, 'utf8'))
+      return '{}'
+    })
+    await h.code.reviewPull('12', { body: 'Verdict: ready to merge', comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, startLine: 7, side: 'RIGHT', body: 'y' }] })
+    expect(h.calls.at(-1)).toEqual(['api', 'repos/o/r/pulls/12/reviews', '-X', 'POST', '--input', file])
+    expect(sent).toEqual({
+      event: 'COMMENT',
+      body: 'Verdict: ready to merge',
+      comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, side: 'RIGHT', start_line: 7, body: 'y' }],
+    })
+    expect(existsSync(file)).toBe(false)
+  })
+
+  test('a 422 from reviewPull says comments must be on lines in the diff', async () => {
+    const h = hosts((args) => {
+      if (args[0] === 'repo') return JSON.stringify({ owner: { login: 'o' }, name: 'r' })
+      if (args[1] === 'graphql') return JSON.stringify({ data: { rateLimit: { remaining: 10, resetAt: '' } } })
+      throw new Error('gh: Unprocessable Entity (HTTP 422): pull_request_review_thread.line must be part of the diff')
+    })
+    const e = await h.code.reviewPull('12', { body: 'b', comments: [{ path: 'a.ts', line: 400, body: 'x' }] }).catch((e) => e)
+    expect(e).toBeInstanceOf(HostError)
+    expect(e.message).toStartWith("GitHub refused the review: each inline comment must be on a line in the PR's diff")
   })
 
   test('listMerged searches the repo since the date', async () => {

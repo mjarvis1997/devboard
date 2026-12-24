@@ -119,10 +119,11 @@ The workflow skills reach issues and PRs only through these commands, so they re
 | `devboard pr comment <pr> --body-file <f>` | a confirmation line |
 | `devboard pr feedback <pr>` | JSON: `comments` (`{author, body, createdAt}`), `reviews` (`{author, state, body, submittedAt}`), and `inline` (`{id, author, path, line, body, createdAt, inReplyTo?}`) |
 | `devboard pr reply <pr> <comment-id> --body-file <f>` | a confirmation line; replies to an inline comment |
+| `devboard pr review <pr> --body-file <f> [--comments-file <f>]` | `<pr> reviewed (<k> inline comments)`; posts a comment review, never an approval or a change request, with the body as its summary and the comments file's JSON array of `{path, line, body, side?, startLine?}` as inline comments, each on a line in the PR's diff. A bad comments file exits 1 naming the comment; GitHub refusing a comment outside the diff exits 1 saying so |
 | `devboard me` | the dev's login on the tracker: `$GITHUB_USERNAME`, else the machine's own `gh` login |
 | `devboard auth` | `issues=<kind> as <login> code=<kind> as <login>`, the accounts the tracker and code host act as; exits 1 with the fix when either isn't authenticated |
 
 - `<pr>` is whatever `pr find` or `pr create` printed, passed back as is.
 - Exit codes: 0 done, 1 failed, 2 bad usage, and **3** when the configured tracker or code host can't do that action (`the <kind> tracker can't close` or `the <kind> code host can't ready` on stderr). On 3 a skill says so in one line, gives the user the text to apply by hand, and carries on.
 - Reads are required of every tracker; `create`, `edit`, `comment`, `assign`, `close`, and `labels` are optional actions, declared per kind in [`src/kinds.ts`](../src/kinds.ts), and `states` an optional read that exits 3 the same way (`the <kind> tracker can't list its states`). Only `move`, `comment`, and `assign` can be [tracker](trackers.md#tracker) moment actions.
-- Every code host finds work PRs and reads feedback; `create`, `ready`, `edit`, `comment`, and `reply` are its optional actions.
+- Every code host finds work PRs and reads feedback; `create`, `ready`, `edit`, `comment`, `reply`, and `review` are its optional actions.

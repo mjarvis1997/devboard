@@ -4,7 +4,7 @@
 export type ActionName = 'move' | 'comment' | 'assign' | 'create' | 'edit' | 'close' | 'labels'
 
 // What a code host can write; reads are required of every host.
-export type CodeActionName = 'create' | 'ready' | 'edit' | 'comment' | 'reply'
+export type CodeActionName = 'create' | 'ready' | 'edit' | 'comment' | 'reply' | 'review'
 
 export interface IssuesConfig {
   kind: 'github'
@@ -29,12 +29,12 @@ export interface CodeKind {
 
 export const KINDS: { issues: Record<string, IssuesKind>; code: Record<string, CodeKind> } = {
   issues: { github: { actions: ['move', 'comment', 'assign', 'create', 'edit', 'close', 'labels'], keys: ['project'] } },
-  code: { github: { actions: ['create', 'ready', 'edit', 'comment', 'reply'] } },
+  code: { github: { actions: ['create', 'ready', 'edit', 'comment', 'reply', 'review'] } },
 }
 
 // The runner types a profile can declare; implementations are in src/runners.ts.
 export const RUNNER_TYPES: readonly string[] = ['claude', 'antigravity']
 
 // The launch verbs a profile's stages map to a runner.
-export const STAGES = ['plan', 'work', 'serve', 'refine'] as const
+export const STAGES = ['plan', 'work', 'serve', 'refine', 'review'] as const
 export type Stage = (typeof STAGES)[number]

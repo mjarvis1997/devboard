@@ -21,9 +21,14 @@ export interface Profile {
   runners: Record<string, RunnerConfig>
   // Names one of runners.
   defaultRunner: string
-  // Stage → a runner name; an unmapped stage uses defaultRunner.
+  // Stage (plan, work, serve, refine, review) → a runner name; an unmapped stage uses defaultRunner.
   stages: Partial<Record<Stage, string>>
+  // Whether the board starts a review when the work skill fires work-ready: never, once per work PR, or on every ready.
+  autoReview: AutoReview
 }
+
+export const AUTO_REVIEW = ['off', 'once', 'always'] as const
+export type AutoReview = (typeof AUTO_REVIEW)[number]
 
 // A profile's runner, by name.
 export type NamedRunner = RunnerConfig & { name: string }
@@ -113,12 +118,14 @@ export function parseProfiles(raw: unknown, file: string, home: string = homedir
     if ('claudeArgs' in p) {
       throw bad(`${at}.claudeArgs is no longer read: replace it with "runners": { "claude": { "type": "claude", "args": ${JSON.stringify(p.claudeArgs)} } } (docs/profiles.md)`)
     }
-    for (const k of Object.keys(p)) if (!['envFile', 'secrets', 'runners', 'defaultRunner', 'stages'].includes(k)) throw bad(`unknown key ${at}.${k}`)
+    for (const k of Object.keys(p)) if (!['envFile', 'secrets', 'runners', 'defaultRunner', 'stages', 'autoReview'].includes(k)) throw bad(`unknown key ${at}.${k}`)
     if (p.envFile !== undefined && (typeof p.envFile !== 'string' || p.envFile === '')) throw bad(`${at}.envFile must be a non-empty string`)
     const secrets = p.secrets ?? 'none'
     if (secrets !== 'op' && secrets !== 'none') throw bad(`${at}.secrets must be "op" or "none"`)
     if (secrets === 'op' && !p.envFile) throw bad(`${at}: secrets "op" needs envFile`)
-    profiles[name] = { name, envFile: p.envFile ? resolveEnvFile(p.envFile, file, home) : null, secrets, ...parseRunners(p, at, bad) }
+    const autoReview = p.autoReview ?? 'off'
+    if (!(AUTO_REVIEW as readonly unknown[]).includes(autoReview)) throw bad(`${at}.autoReview must be one of ${AUTO_REVIEW.map((v) => `"${v}"`).join(', ')}`)
+    profiles[name] = { name, envFile: p.envFile ? resolveEnvFile(p.envFile, file, home) : null, secrets, ...parseRunners(p, at, bad), autoReview: autoReview as AutoReview }
   }
   const def = raw.default ?? null
   if (def !== null && (typeof def !== 'string' || !Object.hasOwn(profiles, def))) throw bad('default must name one of the profiles')
