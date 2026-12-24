@@ -3,14 +3,16 @@ import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
 import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
-import { config, repoRoot, setupConfig } from './config'
+import { config, repoRoot, setupConfig, stateDir } from './config'
 import { dashboardPort, listenFailure, loadSettings } from './settings'
 import { streamSSE } from 'hono/streaming'
-import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Verb } from './launch'
+import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Check, type Verb } from './launch'
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { FREE_VERB, freeSessionName, nextFreeNumber } from './names'
-import { activeProfile, runnerByName, runnerForStage } from './profiles'
+import { activeProfile, runnerByName, runnerForStage, type AutoReview } from './profiles'
+import { readReviews, shouldAutoReview, writeReviews } from './reviews'
+import { isMoment } from './tracker'
 import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
 import { isIssueId, issueRef, type IssueId } from './issueId'
@@ -121,21 +123,24 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 type Started = { ok: true; session: string } | { ok: false; status: 409 | 500; error: string; confirm: boolean }
 
-// Checks and launches a verb on an issue: /api/launch, and the automatic review. See docs/server.md#launching-claims-and-release.
-async function startSession(v: Verb, n: IssueId, confirmed = false): Promise<Started> {
+// The /api/launch checks against the current snapshot and live sessions.
+async function checkSession(v: Verb, n: IssueId, confirmed = false): Promise<Check> {
   const snap = getSnapshot()
-  const issue = snap.issues.find((i) => i.id === n)
-  const check = checkLaunch(v, n, {
+  return checkLaunch(v, n, {
     login: LOGIN,
-    issue,
+    issue: snap.issues.find((i) => i.id === n),
     // Registry names cover a launch still starting, before tmux lists it.
     tmuxNames: [...(await tmuxSessions()), ...registry.live().map((s) => s.name)],
     sessions: registry.live(),
     canServe: snap.stations.servers !== null,
     servingIssue: snap.stations.servers?.holder?.issue ?? null,
   }, confirmed)
-  if (!check.ok) return { ok: false, status: 409, error: check.reason, confirm: check.confirm ?? false }
+}
 
+// Claims, clears the way, and launches a verb that passed checkSession.
+async function runSession(v: Verb, n: IssueId): Promise<Started> {
+  const snap = getSnapshot()
+  const issue = snap.issues.find((i) => i.id === n)
   const name = sessionName(v, n)
   try {
     if (CLAIMING.includes(v) && issue && LOGIN) await claim(issue, LOGIN)
@@ -161,7 +166,12 @@ async function startSession(v: Verb, n: IssueId, confirmed = false): Promise<Sta
   return { ok: true, session: name }
 }
 
-const startReview = (n: IssueId) => startSession('review', n)
+// /api/launch: checks, then launches. See docs/server.md#launching-claims-and-release.
+async function startSession(v: Verb, n: IssueId, confirmed = false): Promise<Started> {
+  const check = await checkSession(v, n, confirmed)
+  if (!check.ok) return { ok: false, status: 409, error: check.reason, confirm: check.confirm ?? false }
+  return runSession(v, n)
+}
 
 app.post('/api/launch', async (c) => {
   const { verb, issue: rawIssue, confirm } = await body(c)
@@ -170,6 +180,50 @@ app.post('/api/launch', async (c) => {
   const r = await startSession(t.verb, t.issue, confirm === true)
   if (!r.ok) return c.json(r.status === 409 ? { error: r.error, confirm: r.confirm } : { error: r.error }, r.status)
   return c.json({ ok: true, session: r.session })
+})
+
+const REVIEWS_FILE = join(stateDir(), 'devboard-reviews.json')
+
+// What the board does with a skill's moment: on work-ready, the profile's autoReview. See docs/server.md#moments.
+async function onWorkReady(n: IssueId): Promise<string | null> {
+  let mode: AutoReview
+  try {
+    mode = activeProfile()?.autoReview ?? 'off'
+  } catch {
+    mode = 'off'
+  }
+  if (mode === 'off') return null
+  const ref = issueRef(n)
+  // So the PR's ready state is current; a paused poll keeps the last one.
+  await pollGithub()
+  const pr = getSnapshot().issues.find((i) => i.id === n)?.workPr
+  const record = readReviews(REVIEWS_FILE)
+  if (pr && !shouldAutoReview(mode, record, n, pr.number)) return `${ref} already reviewed once on PR #${pr.number} (autoReview once); no review started`
+  const check = await checkSession('review', n)
+  if (!check.ok || !pr) return `${check.ok ? `${ref} has no work PR` : check.reason}; no review started`
+  writeReviews(REVIEWS_FILE, [...record.filter((r) => !(r.issue === n && r.pr === pr.number)), { issue: n, pr: pr.number, at: new Date().toISOString() }])
+  // Launching waits for the harness, longer than the skill should wait on track.
+  void runSession('review', n).then((r) => {
+    if (r.ok) return
+    console.error(`automatic review of ${ref} failed to start: ${r.error}`)
+    // So once tries again on the next ready.
+    writeReviews(REVIEWS_FILE, readReviews(REVIEWS_FILE).filter((x) => !(x.issue === n && x.pr === pr.number)))
+  })
+  return `${ref} review started (autoReview ${mode})`
+}
+
+// A skill's devboard track tells the board its moment.
+app.post('/api/moment', async (c) => {
+  const { moment, issue } = await c.req.json().catch(() => ({}))
+  const n = issueIdOf(issue)
+  if (typeof moment !== 'string' || !isMoment(moment) || n === null) return c.json({ error: 'expected { moment: <a tracker moment>, issue: <id> }' }, 400)
+  if (moment !== 'work-ready') return c.json({ ok: true })
+  try {
+    const line = await onWorkReady(n)
+    return c.json(line ? { ok: true, line } : { ok: true })
+  } catch (e) {
+    return c.json({ error: message(e) }, 500)
+  }
 })
 
 // A free session: no issue, no claim and no prompt, so none of /api/launch's checks apply.

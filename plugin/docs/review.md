@@ -19,4 +19,4 @@ tags: [workflow, review]
 
 - The board's review sessions run the profile's `stages.review` runner, so reviews can run under another harness than planning and coding, such as Antigravity ([devboard's profiles](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md)).
 - The **Review** button on a Work review card of your own starts one on demand.
-- The profile's `autoReview` starts one when the work skill marks the PR ready: `once` on a work PR's first ready, `always` after every ready, `off` (the default) never.
+- The profile's `autoReview` starts one when the work skill marks the PR ready: `once` on a work PR's first ready, `always` after every ready, `off` (the default) never. The trigger is the work skill's `devboard track work-ready` reaching a running board, so a PR marked ready by hand on GitHub starts nothing; use **Review** then.
