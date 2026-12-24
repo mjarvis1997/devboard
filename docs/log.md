@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-24
+* **Plugin workflow pages**: [purpose](/purpose.md), [daily usage](/guides/daily-usage.md), and [Claude ticket workflow](/dev/claude-ticket-workflow.md) link the plugin's new one-topic pages in place of `workflow.md`.
+
 ## 2026-12-23
 * **Shared machine**: [setup](/guides/setup.md) links devboard's new page on running on a shared Linux machine.
 * **Machine, not laptop**: pages say machine for wherever devboard runs, and setup's once-per-machine parts are once per account on a shared one, in [purpose](/purpose.md), [setup](/guides/setup.md), [daily usage](/guides/daily-usage.md), [features](/guides/features.md), and [Claude + GitHub](/dev/claude-github.md).

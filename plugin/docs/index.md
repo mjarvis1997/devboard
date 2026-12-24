@@ -8,7 +8,14 @@ This folder is an [OKF](okf.md) v0.2 bundle, checked by `devboard/src/okf.test.t
 
 # Workflow
 
-* [Claude ticket workflow](workflow.md) - How Claude takes a GitHub issue from filed to a reviewed PR through a local plan and a work PR, and the guardrails around it.
+* [Lifecycle](lifecycle.md) - The workflow skills and how they are invoked, the six stages from plan to merged PR, running without a ticket, and where to read each thing.
+* [Tracker moments](tracker-moments.md) - The moments the skills fire with devboard track, how a repo maps them to board changes, how an issue is claimed, and the traces devboard reads an issue's stage from.
+* [Design step](design-step.md) - How the design skill settles an open look-and-feel question with two to four directions on a canvas, and where work, p and refine run it.
+* [Commit messages](commit-messages.md) - The default commit subject convention for the work and no-plan skills, and how a repo's Commit areas and Commit format change it.
+* [Launching](launching.md) - How a workflow session is started, which account it acts as, and which permission mode to run it in.
+* [Handing off](handing-off.md) - How a skill that finishes a stage hands the next stage to a devboard button instead of naming the next skill.
+* [Guardrails](guardrails.md) - What keeps workflow sessions safe - session identity, main protection, plan-first approval, and worktrees.
+* [Limits](limits.md) - Known limits of running the workflow - shared resources, what auto mode and worktree sessions refuse, read blocks, per-machine plans, and plain http.
 
 # Setting up a repo
 

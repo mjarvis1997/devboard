@@ -89,7 +89,7 @@ local=http://localhost:<port>/#<issue> remote=<remote>:<port>/#<issue>
 ```
 
 - No `remote=` without [`remoteUrl`](settings.md#remoteurl) or Tailscale; the port as `devboard start` picks it.
-- The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([workflow.md](../../plugin/docs/workflow.md#handing-off)).
+- The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([handing-off.md](../../plugin/docs/handing-off.md)).
 - `devboard link --plan <issue>` prints the issue's [plan page](board.md) instead (`/plan/<issue>` in place of `/#<issue>`), which `/p` gives when it finishes a plan.
 
 ## plan

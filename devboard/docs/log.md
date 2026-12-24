@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-24
+* **Plugin workflow pages**: [board](/board.md) and [cli](/cli.md) link the plugin's new lifecycle and handing-off pages in place of `workflow.md`.
+
 ## 2026-12-23
 * **Shared machine**: new [Running on a shared machine](/shared-machine.md) page on running devboard in your own account on a Linux machine several users share (install, port, host, remoteUrl, an HTTPS proxy, and what is skipped headless), linked from [Settings](/settings.md) and listed in the [index](/index.md).
 * **Machine, not laptop**: pages say machine for wherever devboard runs, and doctor's section is **Tools and machine**, in [board](/board.md), [Pipeline stages](/pipeline.md), [cat-room](/cat-room.md), [doctor](/doctor.md), [cli](/cli.md), [Server](/server.md), [Starting it](/starting.md), [trackers](/trackers.md), [traces](/traces.md), [Settings](/settings.md), [Profiles](/profiles.md), [Install](/install.md), and [Configuration](/configuration.md); "60/20/20 on a laptop" and the cat that types on the laptop stay. The same goes for `devboard doctor`'s help line and the package description.
