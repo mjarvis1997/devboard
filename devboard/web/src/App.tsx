@@ -338,7 +338,7 @@ export function App() {
       </header>
       {board?.error && <p className="rounded bg-red-950 p-2 text-sm text-red-300">GitHub poll failed: {board.error}</p>}
       {board && !board.login && (
-        <p className="rounded bg-zinc-900 p-2 text-sm text-zinc-400">GITHUB_USERNAME is unset, so Refine, Plan, and Work are refused. Start with devboard start.</p>
+        <p className="rounded bg-zinc-900 p-2 text-sm text-zinc-400">GITHUB_USERNAME is unset, so Refine, Plan, Work, and Review are refused. Start with devboard start.</p>
       )}
       {!board ? (
         <p className="text-zinc-500">Loading…</p>
