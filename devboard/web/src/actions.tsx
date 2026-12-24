@@ -73,10 +73,11 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: Is
   const launch = (label: string, verb: string, hint: string): Action => ({ label, path: '/api/launch', body: { verb, issue: n }, hint })
   const running = (verb: string) => live.some((s) => s.verb === verb)
   const actions: Action[] = []
-  if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan to this machine for you to read on the board'))
-  if (issue.stage === 'todo' && !running('refine')) {
+  // Refine first while the issue still needs it; once refined here, only Plan.
+  if (issue.stage === 'todo' && !issue.refined && !running('refine')) {
     actions.push(launch('Refine', 'refine', 'Start a Claude session that asks you about this issue until its product decisions are settled, then rewrites it ready to plan'))
   }
+  if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan to this machine for you to read on the board'))
   if (issue.stage === 'plan_review' && issue.hasPlan && !running('work') && !planClash('work', n, live)) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
   if (issue.stage === 'plan_review' && !running('plan') && !planClash('plan', n, live)) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that asks what to change in the plan'))
   if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))

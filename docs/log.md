@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Refined cards**: [daily usage](/guides/daily-usage.md) says the **Refine** button goes away once the issue is refined.
 * **GitHub guide**: new [GitHub account and settings](/guides/github.md) guide with the session account and PAT steps and the ruleset, delete-branch, and board-view click paths, moved from the plugin's old repo setup page; [setup](/guides/setup.md) links it and the plugin's new install and setup-output pages, and [Claude ticket workflow](/dev/claude-ticket-workflow.md) links the install page.
 * **Plugin workflow pages**: [purpose](/purpose.md), [daily usage](/guides/daily-usage.md), and [Claude ticket workflow](/dev/claude-ticket-workflow.md) link the plugin's new one-topic pages in place of `workflow.md`.
 
