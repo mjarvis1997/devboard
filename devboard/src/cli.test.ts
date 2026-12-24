@@ -736,7 +736,7 @@ describe('devboard pr', () => {
   })
 
   test('bad usage exits 2', async () => {
-    for (const args of [['pr'], ['pr', 'find'], ['pr', 'find', '0'], ['pr', 'create', '--title', 't', '--body-file', '-'], ['pr', 'ready'], ['pr', 'reply', '1', '--body-file', '-'], ['pr', 'feedback'], ['pr', 'ready', '1', '--draft', '--nope'], ['pr', 'review', '--body-file', '-'], ['pr', 'review', '1', '--comments-file']]) {
+    for (const args of [['pr'], ['pr', 'find'], ['pr', 'find', '0'], ['pr', 'create', '--title', 't', '--body-file', '-'], ['pr', 'ready'], ['pr', 'reply', '1', '--body-file', '-'], ['pr', 'feedback'], ['pr', 'ready', '1', '--draft', '--nope'], ['pr', 'review', '--body-file', '-'], ['pr', 'review', '1', '--comments-file'], ['pr', 'review', '1', '--comments-file', '/bad.json']]) {
       const s = stub()
       expect(await cli(args, s.deps)).toBe(2)
       expect(s.calls).toEqual([])

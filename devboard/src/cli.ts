@@ -409,8 +409,10 @@ async function prCommand(rest: string[], deps: Deps): Promise<number> {
     case 'review': {
       const n = pr()
       const review = need(h, 'code host', 'review', h.reviewPull)
+      // The body first, so a missing --body-file is a usage error before the comments are read.
+      const text = await body()
       const comments = flags['--comments-file'] === undefined ? [] : parseReviewComments(await deps.readFile(flags['--comments-file']))
-      await review.call(h, n, { body: await body(), comments })
+      await review.call(h, n, { body: text, comments })
       deps.out(`${n} reviewed (${comments.length} inline comment${comments.length === 1 ? '' : 's'})`)
       return 0
     }
