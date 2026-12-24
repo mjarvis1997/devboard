@@ -32,7 +32,7 @@ const GH: Record<string, string> = {
   'api graphql': graphql(FIELDS),
 }
 
-const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
+const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
 
 function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown>; committed?: boolean; ignored?: boolean; listening?: boolean; owner?: string } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }

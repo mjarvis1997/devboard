@@ -7,7 +7,7 @@ const PLUGIN = '/pkg/plugin'
 describe('rcCommand', () => {
   test("op secrets: caffeinate, op run on the profile's env file, the plugin, the repo's pin, the profile's, then the passed args", () => {
     const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf', runnerArgs: { claude: ['--model', 'm'] } })
-    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {} }
+    const p = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
     expect(rcCommand(c, 4301, p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
       cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'low', '--effort', 'high'],
       env: { DEVBOARD_PORT: '4301', DEVBOARD_PROFILE: 'work' },
@@ -18,7 +18,7 @@ describe('rcCommand', () => {
   test('no secrets manager: the env file is loaded into the env, no caffeinate without it', () => {
     const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' } })
     const read = (p: string) => (p === '/h/.env' ? 'GH_TOKEN=t\n' : '')
-    expect(rcCommand(c, 20000, { name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, [], () => false, read, null)).toEqual({
+    expect(rcCommand(c, 20000, { name: 'me', envFile: '/h/.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, [], () => false, read, null)).toEqual({
       cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
       env: { DEVBOARD_PORT: '20000', DEVBOARD_PROFILE: 'me', GH_TOKEN: 't' },
     })
@@ -114,7 +114,7 @@ describe('portHolder', () => {
 })
 
 describe('boardEnv', () => {
-  const p = { name: 'work', envFile: null, secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
+  const p = { name: 'work', envFile: null, secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
 
   test('passes the set variables, the profile, and DEVBOARD_OPEN=1 from a plain shell', () => {
     expect(boardEnv(p, { PATH: '/bin', HOME: '/h', DEVBOARD_HOME: '/d', EDITOR: 'vi' })).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_HOME=/d', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1'])
@@ -127,7 +127,7 @@ describe('boardEnv', () => {
 
 describe('profileCommand', () => {
   test('op secrets: the profile env file as given, the plugin, the plan folder, the pin, the passed args, and no DEVBOARD_PORT', () => {
-    const p = { name: 'work', envFile: '/h/.devboard/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: ['--model', 'm'] } }, defaultRunner: 'claude', stages: {} }
+    const p = { name: 'work', envFile: '/h/.devboard/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: ['--model', 'm'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
     expect(profileCommand(p, ['--effort', 'high'], () => true, undefined, PLUGIN)).toEqual({
       cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/.devboard/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'high'],
       env: {},
@@ -136,8 +136,8 @@ describe('profileCommand', () => {
 
   test('no secrets manager: the env file is loaded into the env; no env file, nothing added', () => {
     const read = (path: string) => (path === '/e' ? 'GH_TOKEN=t\n' : '')
-    expect(profileCommand({ name: 'p', envFile: '/e', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, [], () => false, read).env).toEqual({ GH_TOKEN: 't' })
-    expect(profileCommand({ name: 'p', envFile: null, secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, [], () => false, read, null)).toEqual({
+    expect(profileCommand({ name: 'p', envFile: '/e', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, [], () => false, read).env).toEqual({ GH_TOKEN: 't' })
+    expect(profileCommand({ name: 'p', envFile: null, secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, [], () => false, read, null)).toEqual({
       cmd: ['claude', '--permission-mode', 'auto', '--remote-control'],
       env: {},
     })
@@ -174,7 +174,7 @@ describe('setupCommand', () => {
 
 describe('launchBoard', () => {
   const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
-  const profile = { name: 'work', envFile: '/h/work.env', secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }
+  const profile = { name: 'work', envFile: '/h/work.env', secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
   // `answers` is what the port check returns, in order (the first is portHolder's); the last one repeats.
   function deps(answers: boolean[], o: { owner?: string; tmuxCode?: number; session?: boolean } = {}) {
     const seen = { tmux: [] as string[][], sleeps: 0, envAsked: false }

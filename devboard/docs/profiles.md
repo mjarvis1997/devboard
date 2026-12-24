@@ -35,8 +35,10 @@ A profile is a token and runners of your own, kept outside any repo, that every 
       },
       // the runner rc and unmapped stages use; optional with a single runner
       "defaultRunner": "claude",
-      // plan, work, serve, refine → a runner name, for the board's launches; default {}
-      "stages": { "serve": "quick" }
+      // plan, work, serve, refine, review → a runner name, for the board's launches; default {}
+      "stages": { "serve": "quick", "review": "quick" },
+      // "once" or "always": the board starts a review when the work skill marks your PR ready; default "off"
+      "autoReview": "once"
     },
     "work": { "envFile": "work.env", "secrets": "op" }
   }
@@ -44,7 +46,7 @@ A profile is a token and runners of your own, kept outside any repo, that every 
 ```
 
 - `secrets` defaults to `none`: the env file holds the token itself, readable only by you (`chmod 600`), and nothing else needs installing. 1Password is optional: with `secrets: "op"` the file holds `op://` references that its CLI resolves at launch, which keeps the token off disk.
-- Errors: unknown keys, a runner type devboard doesn't know, a `defaultRunner` or `stages` value that doesn't name a runner, and an unknown stage. A profile with a `claudeArgs`, which older versions read, is an error that prints its replacement, `"runners": { "claude": { "type": "claude", "args": <the same array> } }`.
+- Errors: unknown keys, a runner type devboard doesn't know, a `defaultRunner` or `stages` value that doesn't name a runner, an unknown stage, and an `autoReview` other than `off`, `once`, or `always`. A profile with a `claudeArgs`, which older versions read, is an error that prints its replacement, `"runners": { "claude": { "type": "claude", "args": <the same array> } }`.
 - Which profile: `--profile <name>` (`rc` only), else `DEVBOARD_PROFILE`, else `default`, else the only profile. With several and none chosen, devboard lists them and exits.
 - No per-repo mapping: to use another profile in one repo, pass `--profile` there.
 - A profile with no `envFile` only pins runners: its sessions act as your own `gh` login and SSH key. Sessions launched from a board still need a `GH_TOKEN`, so such a profile suits `rc` only.

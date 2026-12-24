@@ -18,8 +18,8 @@ describe('parseProfiles', () => {
       '/h',
     )
     expect(p.default).toBe('personal')
-    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.devboard/personal.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--model', 'm'] } }, defaultRunner: 'claude', stages: {} })
-    expect(p.profiles.work).toEqual({ name: 'work', envFile: '/h/w.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} })
+    expect(p.profiles.personal).toEqual({ name: 'personal', envFile: '/h/.devboard/personal.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--model', 'm'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const })
+    expect(p.profiles.work).toEqual({ name: 'work', envFile: '/h/w.env', secrets: 'none', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const })
     expect(p.profiles.abs.envFile).toBe('/a.env')
     expect(p.profiles.bare.envFile).toBeNull()
   })
@@ -67,6 +67,16 @@ describe('parseProfiles', () => {
     expect(defaultRunnerOf(p)).toEqual({ name: 'agy', type: 'antigravity', args: ['--mode', 'accept-edits'] })
     expect(runnerForStage(p, 'refine').type).toBe('antigravity')
     expect(runnerForStage(p, 'work').type).toBe('claude')
+  })
+
+  test('a review stage on another runner, and autoReview', () => {
+    const p = parseProfiles({ profiles: { a: { runners: { claude: { type: 'claude' }, agy: { type: 'antigravity' } }, defaultRunner: 'claude', stages: { review: 'agy' }, autoReview: 'once' } } }, FILE).profiles.a
+    expect(runnerForStage(p, 'review').type).toBe('antigravity')
+    expect(p.autoReview).toBe('once')
+    expect(parseProfiles({ profiles: { a: { autoReview: 'always' } } }, FILE).profiles.a.autoReview).toBe('always')
+    expect(parseProfiles({ profiles: { a: {} } }, FILE).profiles.a.autoReview).toBe('off')
+    expect(() => parseProfiles({ profiles: { a: { autoReview: true } } }, FILE)).toThrow('profiles.a.autoReview must be one of "off", "once", "always"')
+    expect(() => parseProfiles({ profiles: { a: { autoreview: 'once' } } }, FILE)).toThrow('unknown key profiles.a.autoreview')
   })
 
   test('the only runner is the default without defaultRunner', () => {

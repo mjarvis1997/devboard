@@ -7,7 +7,7 @@ import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitte
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
-import { codeHost, HostError, hostsFor, issueTracker, type CodeHost, type IssueTracker } from './hosts'
+import { codeHost, HostError, hostsFor, issueTracker, type CodeHost, type IssueTracker, type ReviewComment } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readStations } from './locks'
 import { openFlag } from './open'
@@ -77,6 +77,7 @@ const HELP_GROUPS: { title: string; lines: [string, string][] }[] = [
       ['pr comment <pr> --body-file <f|->', 'comment on the PR'],
       ['pr feedback <pr>', 'print the PR\'s comments, reviews, and inline comments as JSON'],
       ['pr reply <pr> <comment-id> --body-file <f|->', 'reply to an inline review comment'],
+      ['pr review <pr> --body-file <f|-> [--comments-file <f>]', 'post a comment review: the body as its summary, the file\'s JSON array as inline comments'],
       ['me', 'print your login on the tracker (the claim\'s "me")'],
       ['auth', 'print the accounts the tracker and code host act as; exit 1 with the fix when one can\'t'],
       ['branch work <issue> <title…>', 'print the work branch name, <branchPrefix><issue>-<slug>'],
@@ -321,11 +322,34 @@ async function issueCommand(rest: string[], deps: Deps): Promise<number> {
   throw new UsageError(USAGE)
 }
 
+// --comments-file's JSON array, checked before anything is posted; a bad one exits 1.
+export function parseReviewComments(text: string): ReviewComment[] {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('--comments-file must be a JSON array of { path, line, body } comments')
+  }
+  if (!Array.isArray(raw)) throw new Error('--comments-file must be a JSON array of { path, line, body } comments')
+  const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0
+  return raw.map((c, i) => {
+    const bad = (what: string) => new Error(`--comments-file: comment ${i} ${what}`)
+    if (typeof c !== 'object' || c === null || Array.isArray(c)) throw bad('must be an object')
+    for (const k of Object.keys(c)) if (!['path', 'line', 'side', 'startLine', 'body'].includes(k)) throw bad(`has an unknown key ${k}`)
+    if (typeof c.path !== 'string' || !c.path) throw bad('needs a path')
+    if (!posInt(c.line)) throw bad('needs a line (a positive integer)')
+    if (typeof c.body !== 'string' || !c.body.trim()) throw bad('needs a body')
+    if (c.side !== undefined && c.side !== 'LEFT' && c.side !== 'RIGHT') throw bad('side must be LEFT or RIGHT')
+    if (c.startLine !== undefined && (!posInt(c.startLine) || c.startLine >= c.line)) throw bad('startLine must be a positive integer below line')
+    return { path: c.path, line: c.line, ...(c.side ? { side: c.side } : {}), ...(c.startLine !== undefined ? { startLine: c.startLine } : {}), body: c.body }
+  })
+}
+
 // `devboard pr <verb>`: the code host side of the skills. See docs/cli.md#issue-and-pr-commands.
 async function prCommand(rest: string[], deps: Deps): Promise<number> {
   const [verb, ...more] = rest
   const h = deps.code()
-  const { args, flags, on } = parseFlags(more, ['--head', '--base', '--title', '--body-file'], ['--open', '--draft', '--undo'])
+  const { args, flags, on } = parseFlags(more, ['--head', '--base', '--title', '--body-file', '--comments-file'], ['--open', '--draft', '--undo'])
   const pr = (n = 1) => {
     if (args.length !== n || !args[0]) throw new UsageError(USAGE)
     return args[0]
@@ -374,6 +398,14 @@ async function prCommand(rest: string[], deps: Deps): Promise<number> {
       const reply = need(h, 'code host', 'reply', h.replyInline)
       await reply.call(h, n, args[1], await body())
       deps.out(`${n} replied to ${args[1]}`)
+      return 0
+    }
+    case 'review': {
+      const n = pr()
+      const review = need(h, 'code host', 'review', h.reviewPull)
+      const comments = flags['--comments-file'] === undefined ? [] : parseReviewComments(await deps.readFile(flags['--comments-file']))
+      await review.call(h, n, { body: await body(), comments })
+      deps.out(`${n} reviewed (${comments.length} inline comment${comments.length === 1 ? '' : 's'})`)
       return 0
     }
   }

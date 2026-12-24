@@ -120,14 +120,14 @@ describe('serveWorktree', () => {
 
 describe('launcherEnv', () => {
   test("the board's profile gives the env file; no launch, no runner command", () => {
-    const env = launcherEnv(null, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {} }, '/pkg/plugin')
+    const env = launcherEnv(null, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
     expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env' })
     expect(env.DEVBOARD_CMD).toBeUndefined()
     expect(launcherEnv(null, null, null)).toMatchObject({ DEVBOARD_ENV_FILE: '' })
   })
 
   test("a launch: the runner's command with the plugin then the profile's args, the skill's prompt, the ready pattern, and the runner type", () => {
-    const env = launcherEnv({ verb: 'plan', issue: '42' }, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {} }, '/pkg/plugin')
+    const env = launcherEnv({ verb: 'plan', issue: '42' }, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
     expect(env).toMatchObject({
       DEVBOARD_CMD: JSON.stringify(['claude', '--permission-mode', 'auto', '--remote-control', 'af-plan-42', '--plugin-dir', '/pkg/plugin', '--effort', 'low']),
       DEVBOARD_PROMPT: '/devboard:p 42',
@@ -154,6 +154,7 @@ describe('launcherEnv', () => {
       runners: { claude: { type: 'claude', args: ['--model', 'm'] }, quick: { type: 'claude', args: ['--effort', 'low'] } },
       defaultRunner: 'claude',
       stages: { plan: 'quick' },
+      autoReview: 'off' as const,
     }
     const args = (verb: 'plan' | 'work') => (JSON.parse(launcherEnv({ verb, issue: '1' }, p, null).DEVBOARD_CMD) as string[]).slice(5)
     expect(args('plan')).toEqual(['--effort', 'low'])
