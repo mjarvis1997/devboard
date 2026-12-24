@@ -42,7 +42,7 @@ export const WORKTREES_DIR = '.devboard/worktrees'
 // Where Claude Code's EnterWorktree put them before; still read so sessions started before the move stay on the board.
 export const LEGACY_WORKTREES_DIR = '.claude/worktrees'
 
-const SESSION_WORKTREE = /^(?:work|plan|serve|no-plan)-[A-Za-z0-9._-]+$/
+const SESSION_WORKTREE = /^(?:work|plan|serve|review|no-plan)-[A-Za-z0-9._-]+$/
 
 export function isSessionWorktree(name: string): boolean {
   return SESSION_WORKTREE.test(name) && !name.includes('..')
@@ -50,7 +50,7 @@ export function isSessionWorktree(name: string): boolean {
 
 // A session's worktree, relative to the checkout; refuses any other name, so nothing is written outside the folder.
 export function sessionWorktree(name: string): string {
-  if (!isSessionWorktree(name)) throw new Error(`not a session worktree name: ${name} (work-, plan-, serve- or no-plan- and letters, digits, ., _, -)`)
+  if (!isSessionWorktree(name)) throw new Error(`not a session worktree name: ${name} (work-, plan-, serve-, review- or no-plan- and letters, digits, ., _, -)`)
   return `${WORKTREES_DIR}/${name}`
 }
 

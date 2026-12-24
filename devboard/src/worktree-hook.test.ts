@@ -21,6 +21,7 @@ for (const r of [REPO, OTHER]) {
 }
 const WT = join(REPO, '.devboard/worktrees')
 git(REPO, 'worktree', 'add', '-q', '--detach', join(WT, 'plan-1'))
+git(REPO, 'worktree', 'add', '-q', '--detach', join(WT, 'review-7'))
 git(REPO, 'worktree', 'add', '-q', '--detach', join(WT, 'scratch'))
 git(REPO, 'worktree', 'add', '-q', '--detach', join(REPO, '.claude/worktrees/plan-2'))
 git(REPO, 'worktree', 'add', '-q', '--detach', join(TMP, 'plan-3'))
@@ -52,6 +53,10 @@ async function run(stdin: string) {
 describe('allow-own-worktrees', () => {
   test('allows a session worktree under .devboard/worktrees', async () => {
     expect(JSON.parse((await run(payload(join(WT, 'plan-1')))).stdout)).toEqual(ALLOW)
+  })
+
+  test('allows a review worktree', async () => {
+    expect(JSON.parse((await run(payload(join(WT, 'review-7')))).stdout)).toEqual(ALLOW)
   })
 
   test('allows it from a session already inside another of its worktrees', async () => {

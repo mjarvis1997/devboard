@@ -10,6 +10,7 @@ This folder is an [OKF](okf.md) v0.2 bundle, checked by `devboard/src/okf.test.t
 
 * [Lifecycle](lifecycle.md) - The workflow skills and how they are invoked, the six stages from plan to merged PR, running without a ticket, and where to read each thing.
 * [Tracker moments](tracker-moments.md) - The moments the skills fire with devboard track, how a repo maps them to board changes, how an issue is claimed, and the traces devboard reads an issue's stage from.
+* [Review](review.md) - How /devboard:review posts a comment review on a ready work PR, why it never approves or requests changes, and how a profile's stages.review and autoReview pick its runner and start it.
 * [Design step](design-step.md) - How the design skill settles an open look-and-feel question with two to four directions on a canvas, and where work, p and refine run it.
 * [Commit messages](commit-messages.md) - The default commit subject convention for the work and no-plan skills, and how a repo's Commit areas and Commit format change it.
 * [Launching](launching.md) - How a workflow session is started, which account it acts as, and which permission mode to run it in.

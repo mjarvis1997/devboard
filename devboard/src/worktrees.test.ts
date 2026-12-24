@@ -52,6 +52,14 @@ describe('devboard worktree', () => {
     expect(existsSync(join(checkout, '.devboard/worktrees/serve-1'))).toBe(false)
   })
 
+  test('a review worktree is added detached at the ref it is given', async () => {
+    const git = gitIn(checkout)
+    const path = await addWorktree(git, 'review-1', 'origin/main')
+    expect(path).toBe(join(checkout, '.devboard/worktrees/review-1'))
+    expect(sh(['git', 'rev-parse', 'HEAD'], path)).toBe(sh(['git', 'rev-parse', 'origin/main'], checkout))
+    expect(await removeWorktree(git, 'review-1')).toBe(path)
+  })
+
   test('remove takes a dirty worktree away, and is a no-op when it is gone', async () => {
     const git = gitIn(checkout)
     const path = await removeWorktree(git, 'plan-999')

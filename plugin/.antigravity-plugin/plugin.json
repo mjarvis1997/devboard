@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "description": "Ticket workflow skills (issue, refine, design, plan, work, no-plan, serve, setup, dev-help), the devboard hooks, and the session rules",
+  "description": "Ticket workflow skills (issue, refine, design, plan, work, review, no-plan, serve, setup, dev-help), the devboard hooks, and the session rules",
   "author": { "name": "mjarvis1997" },
   "repository": "https://github.com/mjarvis1997/devboard"
 }
