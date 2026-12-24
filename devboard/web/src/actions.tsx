@@ -80,7 +80,8 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: Is
   if (issue.stage === 'todo' && !running('plan')) actions.push(launch('Plan', 'plan', 'Start a Claude session that writes a plan to this machine for you to read on the board'))
   if (issue.stage === 'plan_review' && issue.hasPlan && !running('work') && !planClash('work', n, live)) actions.push(launch('Work', 'work', 'Approve this plan and start a Claude session that implements it on a work PR'))
   if (issue.stage === 'plan_review' && !running('plan') && !planClash('plan', n, live)) actions.push(launch('Re-plan', 'plan', 'Start a Claude session that asks what to change in the plan'))
-  if (issue.stage === 'work_review' && !running('work')) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
+  if (issue.stage === 'work_review' && !issue.reviewing) actions.push(launch('Review', 'review', 'Start a session that reviews the work PR and posts a comment review'))
+  if (issue.stage === 'work_review' && !running('work') && !issue.reviewing) actions.push(launch('Re-work', 'work', 'Start a Claude session that addresses the work PR review comments, then marks it ready again'))
   if (issue.stage === 'working' && live.length === 0) actions.push(launch('Resume', 'work', 'Start a Claude session that picks the work PR up from its first unfinished step'))
   const serving = canServe && (servingIssue === n || running('serve'))
   if (canServe && (issue.stage === 'working' || issue.stage === 'work_review') && !serving) {

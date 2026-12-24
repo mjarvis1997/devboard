@@ -108,6 +108,7 @@ export function Card({
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Labels labels={issue.labels} />
         {steps && <Badge tone="zinc">steps {issue.stepsDone}/{issue.stepsTotal}</Badge>}
+        {issue.reviewing && <Badge tone="zinc">reviewing</Badge>}
         {issue.needsApproachChoice && <Badge tone="amber">choose approach</Badge>}
         {issue.changesRequested && <Badge tone="amber">changes requested</Badge>}
         {issue.mergeConflict && <Badge tone="red">merge conflict</Badge>}

@@ -12,6 +12,7 @@ function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): Bo
     updatedAt: '',
     stage,
     waitingOnHuman: false,
+    reviewing: false,
     needsApproachChoice: false,
     changesRequested: false,
     mergeConflict: false,

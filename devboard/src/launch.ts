@@ -37,7 +37,28 @@ export type Check =
   | { ok: true }
   | { ok: false; reason: string; confirm?: boolean }
 
+// The issue's live review session that has not gone idle: it is still reading the PR or posting.
+export function activeReview(issueId: IssueId, live: Session[]): Session | undefined {
+  return live.find((s) => s.verb === 'review' && s.issue === issueId && s.state !== 'ended' && s.state !== 'idle')
+}
+
+// Not claiming: only your own ready work PR. An idle review session is let through, for the launch to replace.
+function checkReview(issueId: IssueId, ctx: LaunchContext): Check {
+  const name = sessionName('review', issueId)
+  const ref = issueRef(issueId)
+  if (activeReview(issueId, ctx.sessions)) return { ok: false, reason: `already reviewing ${ref}` }
+  const idle = ctx.sessions.some((s) => s.name === name && s.state === 'idle')
+  if (!idle && ctx.tmuxNames.includes(name)) return { ok: false, reason: `${name} is already running` }
+  const issue = ctx.issue
+  if (!issue) return { ok: false, reason: `${ref} is not an open issue on the board` }
+  if (issue.stage !== 'work_review') return { ok: false, reason: `${ref} has no work PR ready for review (${issue.stage})` }
+  if (!ctx.login) return { ok: false, reason: 'GITHUB_USERNAME is unset, so whose issue it is cannot be told (start with devboard start)' }
+  if (!issue.claimedBy.includes(ctx.login)) return { ok: false, reason: `${ref} is not yours: reviews run only on your own issues` }
+  return { ok: true }
+}
+
 export function checkLaunch(verb: Verb, issueId: IssueId, ctx: LaunchContext, confirmed = false): Check {
+  if (verb === 'review') return checkReview(issueId, ctx)
   const name = sessionName(verb, issueId)
   const ref = issueRef(issueId)
   if (ctx.tmuxNames.includes(name)) return { ok: false, reason: `${name} is already running` }
@@ -60,6 +81,7 @@ export function checkLaunch(verb: Verb, issueId: IssueId, ctx: LaunchContext, co
   const others = issue.claimedBy.filter((l) => l !== ctx.login)
   if (others.length) return { ok: false, reason: `${ref} is claimed by ${others.join(', ')}` }
   const clash = planClash(verb, issueId, ctx.sessions)
+  if (clash?.verb === 'review') return { ok: false, reason: `${clash.name} is reviewing ${ref}'s work PR; let it finish first` }
   if (clash) return { ok: false, reason: `${clash.name} is running on ${ref}'s plan; stop it or let it finish first` }
   // An open work PR can be resumed or reworked from its review feedback alone.
   if (verb === 'work' && !issue.hasPlan && issue.workPr?.state !== 'OPEN') {

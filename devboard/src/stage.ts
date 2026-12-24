@@ -66,6 +66,8 @@ export interface LocalState {
   planUpdatedAt: string | null
   // This machine recorded a refine that left the issue ready to plan.
   refined: boolean
+  // A live review session on the issue; idle once it has posted or given up.
+  reviewSession: { idle: boolean } | null
 }
 
 export interface PipelineIssue {
@@ -76,7 +78,10 @@ export interface PipelineIssue {
   assignees: Issue['assignees']
   updatedAt: string
   stage: Stage
+  // Out of Waiting on you while a review session works on the ready PR.
   waitingOnHuman: boolean
+  // A review session is working on the ready work PR.
+  reviewing: boolean
   needsApproachChoice: boolean
   changesRequested: boolean
   mergeConflict: boolean
@@ -138,6 +143,7 @@ export function deriveStage(issue: Issue, prs: Pull[], local: LocalState, prefix
   const work = workPrFor(String(issue.number), prs, prefix)
   const stage = stageOf(issue, work, local)
   const steps = local.plan?.steps
+  const reviewing = stage === 'work_review' && local.reviewSession !== null && !local.reviewSession.idle
   return {
     id: String(issue.number),
     title: issue.title,
@@ -146,7 +152,8 @@ export function deriveStage(issue: Issue, prs: Pull[], local: LocalState, prefix
     assignees: issue.assignees,
     updatedAt: issue.updatedAt,
     stage,
-    waitingOnHuman: stage === 'plan_review' || stage === 'work_review',
+    waitingOnHuman: (stage === 'plan_review' || stage === 'work_review') && !reviewing,
+    reviewing,
     needsApproachChoice: stage === 'plan_review' && !!local.plan?.approachChoice,
     // A Working card's draft is already being reworked.
     changesRequested: stage === 'work_review' && work?.reviewDecision === 'CHANGES_REQUESTED',

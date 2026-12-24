@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a devboard plugin skill (p, work, serve, refine) in a detached tmux session running the
+# Start a devboard plugin skill (p, work, serve, refine, review) in a detached tmux session running the
 # runner's harness, as the board's profile, or stop one. Run by the devboard server, which passes
 # DEVBOARD_ROOT, DEVBOARD_PREFIX, DEVBOARD_ENV_FILE (the profile's), and for a launch DEVBOARD_CMD (the
 # harness argv as a JSON array), DEVBOARD_PROMPT, DEVBOARD_READY (the regex of the line that means the
@@ -19,7 +19,7 @@ env_file="${DEVBOARD_ENV_FILE:-}"
 PROMPT_WAIT=30
 
 usage() {
-  echo "usage: $0 plan|work|serve|refine <issue> | session <n> | stop <verb> <issue> | stop session <n>" >&2
+  echo "usage: $0 plan|work|serve|refine|review <issue> | session <n> | stop <verb> <issue> | stop session <n>" >&2
   exit 2
 }
 
@@ -30,7 +30,7 @@ check_verb_issue() {
     [[ $n =~ ^[1-9][0-9]*$ ]] || usage
     return
   fi
-  [[ $1 =~ ^(plan|work|serve|refine)$ ]] || usage
+  [[ $1 =~ ^(plan|work|serve|refine|review)$ ]] || usage
   # An issue id, the same shape as ISSUE_ID_SOURCE in src/issueId.ts.
   [[ $2 =~ ^([1-9][0-9]*|[A-Za-z][A-Za-z0-9_]*-[0-9]+)$ ]] || usage
 }
@@ -107,7 +107,7 @@ launch() {
 }
 
 case "${1:-}" in
-  plan|work|serve|refine)
+  plan|work|serve|refine|review)
     [[ $# -eq 2 ]] || usage
     check_verb_issue "$1" "$2"
     launch "$prefix-$1-$2" "$2" "$1"

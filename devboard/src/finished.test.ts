@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { finished, PLAN_DONE } from './finished'
+import { finished, planClash, PLAN_DONE } from './finished'
 import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type Issue, type LocalState } from './stage'
 import type { BoardIssue, Session } from './types'
 
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false, reviewSession: null }
 
 function issue(over: Partial<Issue> = {}, local: Partial<LocalState> = {}): BoardIssue {
   const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '2026-10-05T11:00:00Z', commentCount: 0, labels: [], assignees: [], ...over }
@@ -33,5 +33,20 @@ describe('finished', () => {
     expect(finished(session('plan', '42'), issue({}, { planSession }))).toBe(false)
     expect(finished(session('plan', '42'), issue({}, { planSession, plan, planUpdatedAt: '2026-10-05T12:30:00Z' }))).toBe(true)
     expect(PLAN_DONE).not.toContain('todo')
+  })
+
+  test('review: as soon as it is idle, since it runs one turn', () => {
+    expect(finished(session('review', '42'), issue())).toBe(true)
+    expect(finished(session('review', '42', { state: 'running' }), issue())).toBe(false)
+  })
+})
+
+describe('planClash', () => {
+  test('work clashes with a plan or review session that is not idle', () => {
+    expect(planClash('work', '42', [session('review', '42', { state: 'running' })])?.verb).toBe('review')
+    expect(planClash('work', '42', [session('review', '42', { state: 'waiting' })])?.verb).toBe('review')
+    expect(planClash('work', '42', [session('review', '42')])).toBeUndefined()
+    expect(planClash('work', '42', [session('review', '7', { state: 'running' })])).toBeUndefined()
+    expect(planClash('review', '42', [session('work', '42', { state: 'running' })])).toBeUndefined()
   })
 })

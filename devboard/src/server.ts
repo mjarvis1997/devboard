@@ -25,9 +25,9 @@ process.env.DEVBOARD_PORT = String(PORT)
 const HEARTBEAT_MS = 20_000
 // How soon a page retries a dropped stream: keeps reconnects inside OPEN_WAIT_MS.
 const RETRY_MS = 2000
-const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine']
-const USAGE = 'expected { verb: plan|work|serve|refine, issue: string }'
-const STOP_USAGE = 'expected { verb: plan|work|serve|refine, issue: string } or { verb: session, issue: <n> }'
+const VERBS: Verb[] = ['plan', 'work', 'serve', 'refine', 'review']
+const USAGE = 'expected { verb: plan|work|serve|refine|review, issue: string }'
+const STOP_USAGE = 'expected { verb: plan|work|serve|refine|review, issue: string } or { verb: session, issue: <n> }'
 const WEB_DIST = new URL('../web/dist', import.meta.url).pathname
 // A preview exits this long after its last page closes, so a forgotten one stops polling GitHub.
 const PREVIEW = process.env.DEVBOARD_PREVIEW === '1'
@@ -119,11 +119,10 @@ export function freeTarget(verb: unknown, issue: unknown): string | null {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-app.post('/api/launch', async (c) => {
-  const { verb, issue: rawIssue, confirm } = await body(c)
-  const t = target(verb, rawIssue)
-  if (!t) return c.json({ error: USAGE }, 400)
-  const { verb: v, issue: n } = t
+type Started = { ok: true; session: string } | { ok: false; status: 409 | 500; error: string; confirm: boolean }
+
+// Checks and launches a verb on an issue: /api/launch, and the automatic review. See docs/server.md#launching-claims-and-release.
+async function startSession(v: Verb, n: IssueId, confirmed = false): Promise<Started> {
   const snap = getSnapshot()
   const issue = snap.issues.find((i) => i.id === n)
   const check = checkLaunch(v, n, {
@@ -134,8 +133,8 @@ app.post('/api/launch', async (c) => {
     sessions: registry.live(),
     canServe: snap.stations.servers !== null,
     servingIssue: snap.stations.servers?.holder?.issue ?? null,
-  }, confirm === true)
-  if (!check.ok) return c.json({ error: check.reason, confirm: check.confirm ?? false }, 409)
+  }, confirmed)
+  if (!check.ok) return { ok: false, status: 409, error: check.reason, confirm: check.confirm ?? false }
 
   const name = sessionName(v, n)
   try {
@@ -143,6 +142,11 @@ app.post('/api/launch', async (c) => {
     // Replacing another issue's stack (confirmed above): stop it whole, session and worktree too.
     const serving = snap.stations.servers?.holder
     if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
+    // The check let only an idle (finished) review through: the new one replaces it.
+    if (v === 'review' && registry.live().some((s) => s.name === name)) {
+      await stop('review', n).catch(() => undefined)
+      registry.remove(name)
+    }
     registry.starting(v, n, new Date(), runnerForStage(activeProfile(), v).type)
     refresh()
     await launch(v, n)
@@ -150,11 +154,22 @@ app.post('/api/launch', async (c) => {
   } catch (e) {
     registry.remove(name)
     refresh()
-    return c.json({ error: message(e) }, 500)
+    return { ok: false, status: 500, error: message(e), confirm: false }
   }
   // Pick up the new assignee without waiting for the next tick.
   void pollGithub()
-  return c.json({ ok: true, session: name })
+  return { ok: true, session: name }
+}
+
+const startReview = (n: IssueId) => startSession('review', n)
+
+app.post('/api/launch', async (c) => {
+  const { verb, issue: rawIssue, confirm } = await body(c)
+  const t = target(verb, rawIssue)
+  if (!t) return c.json({ error: USAGE }, 400)
+  const r = await startSession(t.verb, t.issue, confirm === true)
+  if (!r.ok) return c.json(r.status === 409 ? { error: r.error, confirm: r.confirm } : { error: r.error }, r.status)
+  return c.json({ ok: true, session: r.session })
 })
 
 // A free session: no issue, no claim and no prompt, so none of /api/launch's checks apply.

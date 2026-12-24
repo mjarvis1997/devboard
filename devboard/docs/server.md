@@ -34,8 +34,9 @@ Servers stay one per repo, and share only a registry of which are running ([`src
 
 - the tmux session `<prefix>-<verb>-<issue>` already exists (or a launch of it is still starting);
 - `refine`: the issue's stage is not `todo`;
+- `review`: the stage is not `work_review` (no open, ready work PR), the issue is not assigned to `GITHUB_USERNAME` (reviews run only on your own issues), or a `review` session on it is live and not idle ("already reviewing"). An idle review session has posted, so it is stopped and replaced rather than refused;
 - `plan`/`work`/`refine`: the issue is assigned to someone other than `GITHUB_USERNAME`. Your own claim does not block, so resume and re-plan work. An unassigned open issue is not in the lanes, so it can't be launched from the board: take it with **Assign to me** in Backlog first;
-- `plan` while a `work` session is live on the issue, or `work` while a `plan` session on it is not idle: both edit the plan file, and an idle plan session has written its plan (the card hides the button too);
+- `plan` while a `work` session is live on the issue, or `work` while a `plan` session on it is not idle: both edit the plan file, and an idle plan session has written its plan (the card hides the button too). Also `work` while a `review` session on it is not idle, since a Re-work turns the PR the review is reading back to draft;
 - `work` when this machine has no plan file for the issue and it has no open work PR ("plan it here first"). With an open work PR, **Resume** and **Re-work** launch without the plan and go by the PR's review feedback;
 - `serve` while the dev servers serve a different issue: 409 with `confirm: true`; repeat with `confirm: true` to replace it (serving is last-one-wins).
 
@@ -43,13 +44,13 @@ Servers stay one per repo, and share only a registry of which are running ([`src
 
 - Before a `refine`, `plan`, or `work` launch the server assigns the issue to `GITHUB_USERNAME` (your GitHub username, from `devboard start`).
 - The profile's token makes the assignment, so devboard never needs a personal token; a personal `gh auth login` on the machine is not required.
-- It never touches the project; the skills' [tracker](trackers.md#tracker) moments do. `serve` claims nothing.
+- It never touches the project; the skills' [tracker](trackers.md#tracker) moments do. `serve` and `review` claim nothing.
 
 Other endpoints:
 
 - `POST /api/assign { issue }` assigns an issue in Backlog to `GITHUB_USERNAME` with the profile's token, then re-polls GitHub so it moves to To Do at once. 409 when `GITHUB_USERNAME` is unset, or when the issue is not in the board's current Backlog (assigned since, or closed), so a stale page can't take a claim.
 - `POST /api/session { runner }` starts a [free session](sessions.md#free-sessions) with a runner named in the board's profile (`claude` without a profile): 400 for any other name. It claims nothing and skips every `/api/launch` check, so `GITHUB_USERNAME` is not needed. Two at once can pick the same number; the second then fails as already running.
-- `POST /api/stop { verb, issue }` kills a `plan`, `work`, or `refine` session's tmux session, and `{ verb: "session", issue: <n> }` a free session's.
+- `POST /api/stop { verb, issue }` kills a `plan`, `work`, `refine`, or `review` session's tmux session, and `{ verb: "session", issue: <n> }` a free session's.
 
 ## Serving
 

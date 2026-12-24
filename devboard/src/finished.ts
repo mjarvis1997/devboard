@@ -7,11 +7,12 @@ export const PLAN_DONE: Stage[] = ['plan_review', 'working', 'work_review', 'don
 export const WORK_DONE: Stage[] = ['work_review', 'done']
 
 // The live session that launching `verb` on the issue would clash with: a plan and a work session both edit the plan
-// file. An idle plan session has written its plan, so work can start beside it.
+// file. An idle plan session has written its plan, so work can start beside it. A Re-work waits for a review still
+// reading the PR, since it turns the PR back to draft.
 export function planClash(verb: string, issue: IssueId, live: Session[]): Session | undefined {
   const on = live.filter((s) => s.issue === issue && s.state !== 'ended')
   if (verb === 'plan') return on.find((s) => s.verb === 'work')
-  if (verb === 'work') return on.find((s) => s.verb === 'plan' && s.state !== 'idle')
+  if (verb === 'work') return on.find((s) => (s.verb === 'plan' || s.verb === 'review') && s.state !== 'idle')
   return undefined
 }
 
@@ -26,6 +27,9 @@ export function finished(s: Session, issue: BoardIssue | undefined): boolean {
     // Closed (split or not planned), or the issue changed since the session started (body rewritten or questions asked).
     case 'refine':
       return !!issue && (issue.stage === 'done' || Date.parse(issue.updatedAt) > Date.parse(s.startedAt))
+    // A review runs one turn: idle means it has posted or given up.
+    case 'review':
+      return true
     default:
       return false
   }
