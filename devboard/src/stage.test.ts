@@ -43,7 +43,7 @@ function plan(done: number, total: number, approachChoice = false): PlanSummary 
   return { steps: Array.from({ length: total }, (_, i) => ({ title: `Step ${i + 1}`, done: i < done })), approachChoice }
 }
 
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false, reviewSession: null }
 const PLANNED_AT = '2026-10-05T00:00:00Z'
 const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ ...NONE, plan: p, workSession, planUpdatedAt: PLANNED_AT })
 // A live plan session started at `startedAt`.
@@ -111,6 +111,17 @@ describe('deriveStage', () => {
     expect(s.stepsDone).toBe(2)
     expect(s.stepsTotal).toBe(3)
     expect(s.workPr?.isDraft).toBe(true)
+  })
+
+  test('a review session working on the ready PR holds it out of Waiting on you until it goes idle', () => {
+    const ready = [pr(workBranch('42', 'a ticket', P))]
+    const reviewing = deriveStage(issue(), ready, { ...NONE, reviewSession: { idle: false } }, P)
+    expect([reviewing.stage, reviewing.reviewing, reviewing.waitingOnHuman]).toEqual(['work_review', true, false])
+    const posted = deriveStage(issue(), ready, { ...NONE, reviewSession: { idle: true } }, P)
+    expect([posted.reviewing, posted.waitingOnHuman]).toEqual([false, true])
+    // Not reviewing once the PR is back to draft.
+    const draft = deriveStage(issue(), [pr(workBranch('42', 'a ticket', P), { isDraft: true })], { ...NONE, reviewSession: { idle: false } }, P)
+    expect(draft.reviewing).toBe(false)
   })
 
   test('ready work PR is work review, waiting on a human', () => {

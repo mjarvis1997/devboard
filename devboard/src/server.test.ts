@@ -27,6 +27,7 @@ describe('target', () => {
     expect(target('refine', 144)).toEqual({ verb: 'refine', issue: '144' })
     expect(target('refine', '144')).toEqual({ verb: 'refine', issue: '144' })
     expect(target('plan', 'ENG-45')).toEqual({ verb: 'plan', issue: 'ENG-45' })
+    expect(target('review', 56)).toEqual({ verb: 'review', issue: '56' })
     expect(target('plan', 0)).toBeNull()
     expect(target('plan', '../x')).toBeNull()
     expect(target('plan', undefined)).toBeNull()

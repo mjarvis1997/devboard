@@ -43,7 +43,8 @@ An `idle` session shows **finished: close it** with a `Close` button once the sk
 
 - plan → plan ready or later, i.e. the plan file was written after the session started;
 - work → work review or later;
-- refine → the issue closed (split or not planned) or changed on GitHub after the session started (body rewritten or questions commented).
+- refine → the issue closed (split or not planned) or changed on GitHub after the session started (body rewritten or questions commented);
+- review → as soon as it is idle, since it runs one turn: idle means it has posted its review or given up.
 
 A finished session is left running so you can still read or follow up in it, and closed with one click.
 
@@ -57,7 +58,7 @@ Every Claude Code session started from a configured repo runs `devboard-hook` ([
 - The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`. `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in [`~/.devboard/settings.json`](settings.md) (under `DEVBOARD_HOME` when set; read with `sed`, so no Bun start on every tool call), else 20000.
 - Headers, from the session's environment:
   - `X-Devboard-Issue: $DEVBOARD_ISSUE`: the [issue id](traces.md#issue-ids) the session was launched for; empty for a session you started yourself;
-  - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, or `refine`, or `session` for a [free session](#free-sessions), whose `X-Devboard-Issue` is its number; empty for your own sessions;
+  - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, `refine`, or `review`, or `session` for a [free session](#free-sessions), whose `X-Devboard-Issue` is its number; empty for your own sessions;
   - `X-Devboard-Runner: $DEVBOARD_RUNNER`: the [runner](runners.md) type the launcher started the session with; empty for your own sessions, which are read as the session's stored runner, else Claude Code.
 
 Claude Code's events, which the [runner](runners.md) maps to session states:
@@ -90,7 +91,7 @@ An [Antigravity](runners.md#antigravity) session runs the same `devboard-hook` f
 The server runs [`bin/devboard-launch.sh`](../bin/devboard-launch.sh), which starts a skill in a detached tmux session (needs `tmux`):
 
 ```bash
-# tmux session <prefix>-plan-42 running /devboard:p 42; also work, serve, and refine
+# tmux session <prefix>-plan-42 running /devboard:p 42; also work, serve, refine, and review
 bin/dev/devboard-launch.sh plan 42
 # kill <prefix>-plan-42
 bin/dev/devboard-launch.sh stop plan 42

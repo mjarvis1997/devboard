@@ -6,7 +6,7 @@ import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type Issue, type Pull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false, reviewSession: null }
 
 function issue(over: Partial<Issue> = {}, hasPlan = false) {
   const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
@@ -61,6 +61,30 @@ describe('checkLaunch', () => {
     expect(checkLaunch('work', '42', ctx({ issue: ready, sessions: [session('plan', 'waiting')] })).ok).toBe(false)
     expect(checkLaunch('work', '42', ctx({ issue: ready, sessions: [session('plan', 'idle')] })).ok).toBe(true)
     expect(checkLaunch('plan', '42', ctx({ issue: ready, sessions: [session('work', 'ended')] })).ok).toBe(true)
+  })
+
+  test('review: only your own ready work PR, never while one is reviewing; an idle review is let through to be replaced', () => {
+    const session = (verb: string, state: Session['state']): Session => ({ name: `af-${verb}-42`, verb, issue: '42', state, waitingOn: null, sessionId: null, runner: 'claude', joinUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
+    const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [me] }
+    const pr = (isDraft: boolean): Pull => ({ number: 7, url: 'p', headRefName: 'claude/42-x', isDraft, state: 'OPEN', mergedAt: null, closedAt: null, reviewDecision: null, mergeable: 'MERGEABLE' })
+    const ready = deriveStage(base, [pr(false)], NONE, P)
+    expect(checkLaunch('review', '42', ctx({ issue: ready }))).toEqual({ ok: true })
+    expect(checkLaunch('review', '42', ctx({ issue: deriveStage(base, [pr(true)], NONE, P) }))).toMatchObject({ ok: false, reason: '#42 has no work PR ready for review (working)' })
+    expect(checkLaunch('review', '42', ctx({ issue: deriveStage({ ...base, assignees: [them] }, [pr(false)], NONE, P) }))).toMatchObject({ ok: false, reason: '#42 is not yours: reviews run only on your own issues' })
+    expect(checkLaunch('review', '42', ctx({ issue: deriveStage({ ...base, assignees: [] }, [pr(false)], NONE, P) })).ok).toBe(false)
+    expect(checkLaunch('review', '42', ctx({ issue: ready, login: null })).ok).toBe(false)
+    expect(checkLaunch('review', '42', ctx({ issue: ready, tmuxNames: ['af-review-42'], sessions: [session('review', 'running')] }))).toMatchObject({ ok: false, reason: 'already reviewing #42' })
+    expect(checkLaunch('review', '42', ctx({ issue: ready, tmuxNames: ['af-review-42'], sessions: [session('review', 'idle')] }))).toEqual({ ok: true })
+    expect(checkLaunch('review', '42', ctx({ issue: ready, tmuxNames: ['af-review-42'] }))).toMatchObject({ ok: false, reason: 'af-review-42 is already running' })
+    // A live work session (the one firing work-ready) does not block it.
+    expect(checkLaunch('review', '42', ctx({ issue: ready, sessions: [session('work', 'running')] }))).toEqual({ ok: true })
+  })
+
+  test('refuses a Re-work while a review is reading the PR, and allows it once the review is idle', () => {
+    const session = (state: Session['state']): Session => ({ name: 'af-review-42', verb: 'review', issue: '42', state, waitingOn: null, sessionId: null, runner: 'claude', joinUrl: null, lastEvent: null, lastEventAt: '', startedAt: '' })
+    const mine = issue({ assignees: [me] }, true)
+    expect(checkLaunch('work', '42', ctx({ issue: mine, sessions: [session('running')] }))).toMatchObject({ ok: false, reason: "af-review-42 is reviewing #42's work PR; let it finish first" })
+    expect(checkLaunch('work', '42', ctx({ issue: mine, sessions: [session('idle')] })).ok).toBe(true)
   })
 
   test('refuses plan/work without GITHUB_USERNAME', () => {

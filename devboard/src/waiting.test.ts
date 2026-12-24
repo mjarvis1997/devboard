@@ -33,6 +33,11 @@ test('waiting sessions come first, then reviews, with their titles and reasons',
   ])
 })
 
+test('no review row while a review session works on the PR; its own waiting session still shows', () => {
+  const rows = waitingRows(board([issue(4, { stage: 'work_review', waitingOnHuman: false, reviewing: true })], [session('af-review-4', 4, { state: 'waiting', waitingOn: 'permission' })]))
+  expect(rows.map((r) => [r.kind, r.issue])).toEqual([['session', '4']])
+})
+
 test('a waiting session belongs to the first assignee when your login is unknown', () => {
   const b = { ...board([issue(2, { assignees: [{ login: 'alice', avatarUrl: '' }] })], [session('af-work-2', 2, { state: 'waiting' })]), login: null }
   expect(waitingRows(b).map((r) => r.owner)).toEqual(['alice'])

@@ -45,6 +45,8 @@ Each remaining issue's stage comes from its work PR, whether it is closed, and t
 | `refined` | this machine recorded a refine that left the issue ready to plan ([traces](traces.md#the-traces)), in every stage and on backlog entries; another machine says false |
 | `needsApproachChoice` | in `plan_review`, the plan file carries the approach marker |
 | `changesRequested` | the ready work PR's review decision, in `work_review` |
+| `reviewing` | in `work_review`, a live `review` session on the issue has not gone idle |
+| `waitingOnHuman` | `plan_review` or `work_review`, and not `reviewing`: the issue is in Waiting on you |
 | `mergeConflict` | the open work PR's `mergeable` is `CONFLICTING`; `UNKNOWN`, which GitHub returns until it has computed it, counts as no conflict |
 | `stepsDone`/`stepsTotal` | from the plan file's checklist, in every stage; `null` without a plan file |
 | `claimedBy` | assignee logins |

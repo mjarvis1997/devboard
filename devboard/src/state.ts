@@ -59,11 +59,13 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
   const issues = pipeline.issues.filter(onBoard).map((i) => {
     const plan = readPlan(PLANS_DIR, String(i.number))
     const planSession = live.find((s) => s.verb === 'plan' && s.issue === String(i.number))
+    const reviewSession = live.find((s) => s.verb === 'review' && s.issue === String(i.number))
     return deriveStage(i, pipeline.prs, {
       plan: plan?.summary ?? null,
       planUpdatedAt: plan?.updatedAt ?? null,
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === String(i.number)),
+      reviewSession: reviewSession ? { idle: reviewSession.state === 'idle' } : null,
       workTree: workWorktrees(String(i.number)).some((w) => existsSync(join(repoRoot(), w))),
       refined: isRefined(REFINED_DIR, String(i.number)),
     }, config().branchPrefix)

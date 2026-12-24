@@ -2,7 +2,7 @@
 
 import { ISSUE_ID_SOURCE, type IssueId } from './issueId'
 
-const ISSUE_VERBS = ['plan', 'work', 'serve', 'refine']
+const ISSUE_VERBS = ['plan', 'work', 'serve', 'refine', 'review']
 
 // A free session's verb: not an issue verb, so its names never clash with a ticket session's.
 export const FREE_VERB = 'session'
