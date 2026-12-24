@@ -15,7 +15,7 @@ The server derives each issue's stage from GitHub and this machine's sessions, w
 - The server: `devboard start`, or `bun run start` in `devboard/`; port `DEVBOARD_PORT`, else the [settings](settings.md) `port`, on the settings `host` (`0.0.0.0` by default).
 - Polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/github/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only branches starting with the config's `branchPrefix` count.
 - Stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds.
-- **Backlog**: open issues with no assignee are dropped from the stages first ([`onBoard`](../src/stage.ts)) and listed as `backlog` instead ([`backlogIssues`](../src/stage.ts): `{ id, title, url, labels, createdAt, updatedAt, commentCount }`, `id` being the [issue id](traces.md) as on the pipeline issues, most recently updated first). Assigning an issue is what puts it in the lanes; closed issues stay whoever is assigned.
+- **Backlog**: open issues with no assignee are dropped from the stages first ([`onBoard`](../src/stage.ts)) and listed as `backlog` instead ([`backlogIssues`](../src/stage.ts): `{ id, title, url, labels, createdAt, updatedAt, commentCount, refined }`, `id` being the [issue id](traces.md) as on the pipeline issues, most recently updated first). Assigning an issue is what puts it in the lanes; closed issues stay whoever is assigned.
 - **Activity**: separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/github/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones.
 
 ## Stages
@@ -42,6 +42,7 @@ Each remaining issue's stage comes from its work PR, whether it is closed, and t
 | Field | Meaning |
 | --- | --- |
 | `hasPlan` | this machine has its plan file |
+| `refined` | this machine recorded a refine that left the issue ready to plan ([traces](traces.md#the-traces)), in every stage and on backlog entries; another machine says false |
 | `needsApproachChoice` | in `plan_review`, the plan file carries the approach marker |
 | `changesRequested` | the ready work PR's review decision, in `work_review` |
 | `mergeConflict` | the open work PR's `mergeable` is `CONFLICTING`; `UNKNOWN`, which GitHub returns until it has computed it, counts as no conflict |

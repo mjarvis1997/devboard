@@ -6,7 +6,7 @@ import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type Issue, type Pull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
 
 function issue(over: Partial<Issue> = {}, hasPlan = false) {
   const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '', commentCount: 0, labels: [], assignees: [], ...over }
@@ -95,7 +95,7 @@ describe('checkLaunch: refine', () => {
 })
 
 describe('checkAssign', () => {
-  const open = { id: '7', title: 'Up for grabs', url: 'u', labels: [], createdAt: '', updatedAt: '', commentCount: 0 }
+  const open = { id: '7', title: 'Up for grabs', url: 'u', labels: [], createdAt: '', updatedAt: '', commentCount: 0, refined: false }
 
   test('needs a login and an issue in the backlog', () => {
     expect(checkAssign('7', { login: 'me', backlog: [open] })).toEqual({ ok: true })

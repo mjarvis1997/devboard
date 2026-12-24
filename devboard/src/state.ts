@@ -11,6 +11,7 @@ import { codeHost, HostError, issueTracker } from './hosts'
 import { tmuxSessions } from './launch'
 import { readStations } from './locks'
 import { plansDir, readPlan } from './plans'
+import { isRefined, refinedDir } from './refined'
 import { activeProfile, profileRunners } from './profiles'
 import { runnerSupports } from './runners'
 import { Registry, type Session } from './sessions'
@@ -32,6 +33,8 @@ export const LOGIN = process.env.GITHUB_USERNAME || null
 export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
 // This repo's per-user plan folder (docs/plans.md).
 export const PLANS_DIR = plansDir(repoRoot())
+// This repo's refined markers on this machine (docs/traces.md).
+export const REFINED_DIR = refinedDir(repoRoot())
 // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
 let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
 let stations: Stations = readStations()
@@ -62,6 +65,7 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === String(i.number)),
       workTree: workWorktrees(String(i.number)).some((w) => existsSync(join(repoRoot(), w))),
+      refined: isRefined(REFINED_DIR, String(i.number)),
     }, config().branchPrefix)
   })
   return keepRecentDone(issues, RECENT_DONE)
@@ -85,7 +89,7 @@ function build(): Snapshot {
     rateLimit: pipeline.rateLimit,
     login: LOGIN,
     issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
-    backlog: backlogIssues(pipeline.issues),
+    backlog: backlogIssues(pipeline.issues, (id) => isRefined(REFINED_DIR, id)),
     sessions: registry.list(),
     runners: runnerSupports(),
     profileRunners: boardRunners(),

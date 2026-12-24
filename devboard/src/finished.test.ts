@@ -4,7 +4,7 @@ import { DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type Issue, type LocalState } from './stage'
 import type { BoardIssue, Session } from './types'
 
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
 
 function issue(over: Partial<Issue> = {}, local: Partial<LocalState> = {}): BoardIssue {
   const base: Issue = { number: 42, title: 't', url: 'u', state: 'OPEN', createdAt: '', closedAt: null, updatedAt: '2026-10-05T11:00:00Z', commentCount: 0, labels: [], assignees: [], ...over }

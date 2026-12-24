@@ -64,6 +64,8 @@ export interface LocalState {
   planSession: { startedAt: string } | null
   // The plan file's mtime, null without one.
   planUpdatedAt: string | null
+  // This machine recorded a refine that left the issue ready to plan.
+  refined: boolean
 }
 
 export interface PipelineIssue {
@@ -86,6 +88,8 @@ export interface PipelineIssue {
   workPr: PrRef | null
   // Whether this machine has the issue's plan file.
   hasPlan: boolean
+  // This machine recorded a refine that left the issue ready to plan.
+  refined: boolean
 }
 
 // An open unassigned issue, listed in Backlog for anyone to take; never a pipeline card.
@@ -97,6 +101,7 @@ export interface BacklogIssue {
   createdAt: string
   updatedAt: string
   commentCount: number
+  refined: boolean
 }
 
 // An open PR wins (a resume in flight); otherwise the latest merged one.
@@ -152,6 +157,7 @@ export function deriveStage(issue: Issue, prs: Pull[], local: LocalState, prefix
     claimedBy: issue.assignees.map((a) => a.login),
     workPr: ref(work),
     hasPlan: local.plan !== null,
+    refined: local.refined,
   }
 }
 
@@ -170,9 +176,9 @@ export function onBoard(issue: Issue): boolean {
 }
 
 // Open unassigned issues, most recently updated first.
-export function backlogIssues(issues: Issue[]): BacklogIssue[] {
+export function backlogIssues(issues: Issue[], refined: (id: IssueId) => boolean = () => false): BacklogIssue[] {
   return issues
     .filter((i) => i.state === 'OPEN' && i.assignees.length === 0)
-    .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ id: String(number), title, url, labels, createdAt, updatedAt, commentCount }))
+    .map(({ number, title, url, labels, createdAt, updatedAt, commentCount }) => ({ id: String(number), title, url, labels, createdAt, updatedAt, commentCount, refined: refined(String(number)) }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
