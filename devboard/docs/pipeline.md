@@ -60,7 +60,7 @@ Only the 10 latest `done` issues by `completedAt` are kept.
 - `GET /api/events` is an SSE stream that sends it on connect and on every change.
 - `GET /api/plan/<n>` returns the issue's plan file as `{ markdown, updatedAt, steps }`, or 404 when this machine has none.
 - A failed pipeline poll keeps the last good issues and sets `error`, and pauses every GitHub call (both polls and the refresh after a launch) until the token's GraphQL budget resets when it is spent, else for 5 minutes; `error` ends with the time it will retry.
-- A failed activity poll keeps the last heatmap and backs off only itself for 5 minutes, so the issues keep refreshing; only a spent budget pauses every GitHub call, as above. With gh before 2.48, which has no `--slurp`, its error is `heatmap requires gh 2.48 or later`.
+- A failed activity poll keeps the last heatmap and backs off only itself for 5 minutes, so the issues keep refreshing; only a spent budget pauses every GitHub call, as above.
 
 ## Token and rate limit
 
