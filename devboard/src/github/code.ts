@@ -6,8 +6,7 @@ import { KINDS, type CodeActionName } from '../kinds'
 import type { Pull } from '../stage'
 import type { RateLimit } from '../types'
 import { accessLines, checkAccess, githubApi, githubRepo } from './access'
-import { HostError } from '../hosts'
-import { rejectsSlurp, type GitHubClient } from './gh'
+import type { GitHubClient } from './gh'
 
 const ok = (name: string, detail?: string): DoctorLine => ({ name, status: 'ok', detail })
 const fail = (name: string, detail: string, fix: string): DoctorLine => ({ name, status: 'fail', detail, fix })
@@ -20,6 +19,11 @@ function json<T>(text: string): T | null {
   } catch {
     return null
   }
+}
+
+// `gh api --paginate --jq` prints one compact item per line, across pages.
+function jsonLines<T>(out: string): T[] {
+  return out.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as T)
 }
 
 const ACTIVITY_QUERY_FILE = new URL('./activity.graphql', import.meta.url).pathname
@@ -47,7 +51,7 @@ export class GitHubCodeHost implements CodeHost {
       reviews: { author: { login: string } | null; state: string; body: string; submittedAt: string }[]
     }
     const { owner, name } = await this.client.repoName()
-    const inline = JSON.parse(await this.slurp(['api', '--paginate', '--slurp', `repos/${owner}/${name}/pulls/${pr}/comments`], 'devboard pr feedback')) as {
+    const inline = jsonLines<{
       id: number
       user: { login: string } | null
       path: string
@@ -55,11 +59,11 @@ export class GitHubCodeHost implements CodeHost {
       body: string
       created_at: string
       in_reply_to_id?: number
-    }[][]
+    }>(await this.client.call(['api', '--paginate', '--jq', '.[]', `repos/${owner}/${name}/pulls/${pr}/comments`]))
     return {
       comments: comments.map((c) => ({ author: c.author?.login ?? '', body: c.body, createdAt: c.createdAt })),
       reviews: reviews.map((r) => ({ author: r.author?.login ?? '', state: r.state, body: r.body, submittedAt: r.submittedAt })),
-      inline: inline.flat().map((c) => ({
+      inline: inline.map((c) => ({
         id: String(c.id),
         author: c.user?.login ?? '',
         path: c.path,
@@ -106,19 +110,7 @@ export class GitHubCodeHost implements CodeHost {
   async listMerged(since: string): Promise<MergedPr[]> {
     const { owner, name } = await this.client.repoName()
     const q = `repo:${owner}/${name} is:pr is:merged merged:>=${since}`
-    const out = await this.slurp(['api', 'graphql', '--paginate', '--slurp', '-f', `q=${q}`, '-F', `query=@${ACTIVITY_QUERY_FILE}`], 'heatmap')
-    const pages: { data: { search: { nodes: MergedPr[] } } }[] = JSON.parse(out)
-    return pages.flatMap((p) => p.data.search.nodes)
-  }
-
-  // A gh too old for --slurp says which version is needed, not its usage text.
-  private async slurp(args: string[], what: string): Promise<string> {
-    try {
-      return await this.client.call(args)
-    } catch (e) {
-      if (e instanceof HostError && rejectsSlurp(e.message)) throw new HostError('failed', `${what} requires gh 2.48 or later`)
-      throw e
-    }
+    return jsonLines<MergedPr>(await this.client.call(['api', 'graphql', '--paginate', '--jq', '.data.search.nodes[]', '-f', `q=${q}`, '-F', `query=@${ACTIVITY_QUERY_FILE}`]))
   }
 
   budget(): RateLimit | null {

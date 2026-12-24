@@ -34,9 +34,17 @@ describe('GitHubCodeHost', () => {
   })
 
   test('listMerged searches the repo since the date', async () => {
-    const h = hosts((args) => (args[0] === 'repo' ? JSON.stringify({ owner: { login: 'o' }, name: 'r' }) : JSON.stringify([{ data: { search: { nodes: [{ number: 1 }] } } }])))
-    expect(await h.code.listMerged('2026-12-01')).toEqual([{ number: 1 }] as never)
+    const h = hosts((args) => (args[0] === 'repo' ? JSON.stringify({ owner: { login: 'o' }, name: 'r' }) : '{"number":1}\n{"number":2}\n'))
+    expect(await h.code.listMerged('2026-12-01')).toEqual([{ number: 1 }, { number: 2 }] as never)
     expect(h.calls.at(-1)).toContain('q=repo:o/r is:pr is:merged merged:>=2026-12-01')
+    expect(h.calls.at(-1)).toContain('--jq')
+    expect(h.calls.at(-1)).toContain('.data.search.nodes[]')
+    expect(h.calls.at(-1)).not.toContain('--slurp')
+  })
+
+  test('listMerged with no merged PRs is empty', async () => {
+    const h = hosts((args) => (args[0] === 'repo' ? JSON.stringify({ owner: { login: 'o' }, name: 'r' }) : ''))
+    expect(await h.code.listMerged('2026-12-01')).toEqual([])
   })
 
   test('a failure with the budget spent is rate-limited, with when it resets', async () => {
@@ -54,17 +62,5 @@ describe('GitHubCodeHost', () => {
     const fail = (message: string) => hosts(() => { throw new Error(message) }).code.listWorkPulls('claude/').catch((e) => e.reason)
     expect(await fail('gh repo view: To get started with GitHub CLI, please run:  gh auth login')).toBe('unauthenticated')
     expect(await fail('gh api graphql: boom')).toBe('failed')
-  })
-
-  test('a gh too old for --slurp says which version is needed, without asking for the budget', async () => {
-    const h = hosts((args) => {
-      if (args[0] === 'repo') return JSON.stringify({ owner: { login: 'o' }, name: 'r' })
-      if (args[0] === 'pr') return JSON.stringify({ comments: [], reviews: [] })
-      if (args.includes('--slurp')) throw new Error('gh api graphql: unknown flag: --slurp\n\nUsage:  gh api <endpoint> [flags]')
-      throw new Error('unexpected call')
-    })
-    expect(await h.code.listMerged('2026-12-01').catch((e) => [e.reason, e.message])).toEqual(['failed', 'heatmap requires gh 2.48 or later'])
-    expect(await h.code.feedback('9').catch((e) => [e.reason, e.message])).toEqual(['failed', 'devboard pr feedback requires gh 2.48 or later'])
-    expect(h.calls.some((c) => c.some((a) => a.includes('rateLimit { remaining')))).toBe(false)
   })
 })

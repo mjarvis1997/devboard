@@ -642,8 +642,8 @@ describe('devboard pr', () => {
 
   test('feedback prints comments, reviews, and inline comments', async () => {
     const view = { comments: [{ author: { login: 'a' }, body: 'c', createdAt: 't1' }], reviews: [{ author: { login: 'b' }, state: 'CHANGES_REQUESTED', body: 'r', submittedAt: 't2' }] }
-    const inline = [[{ id: 55, user: { login: 'b' }, path: 'x.ts', line: 3, body: 'fix', created_at: 't3' }, { id: 56, user: { login: 'a' }, path: 'x.ts', line: 3, body: 'ok', created_at: 't4', in_reply_to_id: 55 }]]
-    const s = stub({ 'pr view': JSON.stringify(view), 'repo view': repo, 'api --paginate': JSON.stringify(inline) })
+    const inline = [{ id: 55, user: { login: 'b' }, path: 'x.ts', line: 3, body: 'fix', created_at: 't3' }, { id: 56, user: { login: 'a' }, path: 'x.ts', line: 3, body: 'ok', created_at: 't4', in_reply_to_id: 55 }]
+    const s = stub({ 'pr view': JSON.stringify(view), 'repo view': repo, 'api --paginate': inline.map((c) => JSON.stringify(c)).join('\n') })
     expect(await cli(['pr', 'feedback', '12'], s.deps)).toBe(0)
     expect(JSON.parse(s.out[0])).toEqual({
       comments: [{ author: 'a', body: 'c', createdAt: 't1' }],
