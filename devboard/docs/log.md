@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Any gh**: the heatmap and `devboard pr feedback` page with `gh api --paginate --jq` instead of `--slurp`, so they work with gh before 2.48, and doctor no longer checks the gh version, in [Pipeline stages](/pipeline.md), [doctor](/doctor.md), and [cli](/cli.md).
 * **Refine before Plan**: a To Do card shows **Refine** then **Plan**, and only **Plan** once the issue is refined on this machine, with no badge; re-refine with `/devboard:refine <n>` in a terminal, in [board](/board.md).
 * **Refined field**: pipeline issues and backlog entries in `/api/state` carry `refined`, read from this machine's markers on each local tick, in [Pipeline stages](/pipeline.md#issue-fields).
 * **Refined marker**: `devboard track refined <id>` records the issue as refined on this machine, as an empty file under `~/.devboard/refined/<repoKey>/`, in any repo and whatever the tracker maps, and `devboard issue view` adds `refined`, in [traces](/traces.md), [trackers](/trackers.md#tracker), and [cli](/cli.md#issue-and-pr-commands).
