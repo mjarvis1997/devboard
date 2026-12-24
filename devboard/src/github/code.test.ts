@@ -43,12 +43,12 @@ describe('GitHubCodeHost', () => {
       sent = JSON.parse(readFileSync(file, 'utf8'))
       return '{}'
     })
-    await h.code.reviewPull('12', { body: 'Verdict: ready to merge', comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, startLine: 7, side: 'RIGHT', body: 'y' }] })
+    await h.code.reviewPull('12', { body: 'Verdict: ready to merge', comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, startLine: 7, side: 'LEFT', body: 'y' }] })
     expect(h.calls.at(-1)).toEqual(['api', 'repos/o/r/pulls/12/reviews', '-X', 'POST', '--input', file])
     expect(sent).toEqual({
       event: 'COMMENT',
       body: 'Verdict: ready to merge',
-      comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, side: 'RIGHT', start_line: 7, body: 'y' }],
+      comments: [{ path: 'a.ts', line: 4, body: 'x' }, { path: 'b.ts', line: 9, side: 'LEFT', start_line: 7, start_side: 'LEFT', body: 'y' }],
     })
     expect(existsSync(file)).toBe(false)
   })
@@ -62,6 +62,17 @@ describe('GitHubCodeHost', () => {
     const e = await h.code.reviewPull('12', { body: 'b', comments: [{ path: 'a.ts', line: 400, body: 'x' }] }).catch((e) => e)
     expect(e).toBeInstanceOf(HostError)
     expect(e.message).toStartWith("GitHub refused the review: each inline comment must be on a line in the PR's diff")
+  })
+
+  test('a 422 for a review with no inline comments keeps its own message', async () => {
+    const h = hosts((args) => {
+      if (args[0] === 'repo') return JSON.stringify({ owner: { login: 'o' }, name: 'r' })
+      if (args[1] === 'graphql') return JSON.stringify({ data: { rateLimit: { remaining: 10, resetAt: '' } } })
+      throw new Error('gh: Unprocessable Entity (HTTP 422): Pull request is locked')
+    })
+    const e = await h.code.reviewPull('12', { body: 'b', comments: [] }).catch((e) => e)
+    expect(e).toBeInstanceOf(HostError)
+    expect(e.message).not.toContain('inline comment')
   })
 
   test('listMerged searches the repo since the date', async () => {

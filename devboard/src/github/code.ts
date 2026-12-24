@@ -112,7 +112,8 @@ export class GitHubCodeHost implements CodeHost {
     const payload = {
       event: 'COMMENT',
       body,
-      comments: comments.map(({ path, line, side, startLine, body }) => ({ path, line, ...(side ? { side } : {}), ...(startLine !== undefined ? { start_line: startLine } : {}), body })),
+      // GitHub takes start_side as RIGHT when it is missing, so a range on removed lines needs it too.
+      comments: comments.map(({ path, line, side, startLine, body }) => ({ path, line, ...(side ? { side } : {}), ...(startLine !== undefined ? { start_line: startLine, ...(side ? { start_side: side } : {}) } : {}), body })),
     }
     const dir = mkdtempSync(join(tmpdir(), 'devboard-review-'))
     const file = join(dir, 'review.json')
@@ -120,7 +121,8 @@ export class GitHubCodeHost implements CodeHost {
       writeFileSync(file, JSON.stringify(payload))
       await this.client.call(['api', `repos/${owner}/${name}/pulls/${pr}/reviews`, '-X', 'POST', '--input', file])
     } catch (e) {
-      if (e instanceof HostError && /HTTP 422/.test(e.message)) throw new HostError('failed', `GitHub refused the review: each inline comment must be on a line in the PR's diff (${e.message.trim()})`)
+      // A 422 with no inline comments is about something else (an empty body, a locked PR).
+      if (e instanceof HostError && comments.length > 0 && /HTTP 422/.test(e.message)) throw new HostError('failed', `GitHub refused the review: each inline comment must be on a line in the PR's diff (${e.message.trim()})`)
       throw e
     } finally {
       rmSync(dir, { recursive: true, force: true })
