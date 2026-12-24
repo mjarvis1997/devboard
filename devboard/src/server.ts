@@ -142,30 +142,30 @@ async function runSession(v: Verb, n: IssueId): Promise<Started> {
   const snap = getSnapshot()
   const issue = snap.issues.find((i) => i.id === n)
   const name = sessionName(v, n)
+  // The check let only an idle (finished) review through: the new one replaces it.
+  const finished = v === 'review' ? registry.live().find((s) => s.name === name) : undefined
+  // Until it is gone from tmux, a failure keeps it as it was, not adopted later as a review in progress.
+  let replaced = !finished
   try {
     if (CLAIMING.includes(v) && issue && LOGIN) await claim(issue, LOGIN)
     // Replacing another issue's stack (confirmed above): stop it whole, session and worktree too.
     const serving = snap.stations.servers?.holder
     if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
-    // The check let only an idle (finished) review through: the new one replaces it.
-    const finished = v === 'review' ? registry.live().find((s) => s.name === name) : undefined
     // Starting before the stop, so a click meanwhile sees a review running and is refused.
     registry.starting(v, n, new Date(), runnerForStage(activeProfile(), v).type)
     refresh()
-    if (finished) {
-      try {
-        await stop('review', n)
-      } catch (e) {
-        // Still running in tmux: keep it as it was, not adopted later as a review in progress.
-        registry.restore(finished)
-        refresh()
-        return { ok: false, status: 500, error: `could not stop the finished review session: ${message(e)}`, confirm: false }
-      }
+    // One that already exited in tmux, before the next reconcile, needs no stop.
+    if (finished && (await tmuxSessions()).includes(name)) {
+      await stop('review', n).catch((e) => {
+        throw new Error(`could not stop the finished review session: ${message(e)}`)
+      })
     }
+    replaced = true
     await launch(v, n)
     registry.launched(name)
   } catch (e) {
-    registry.remove(name)
+    if (replaced) registry.remove(name)
+    else registry.restore(finished!)
     refresh()
     return { ok: false, status: 500, error: message(e), confirm: false }
   }
