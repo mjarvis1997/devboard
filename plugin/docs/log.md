@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **work-ready after the final comment**: the work skill fires `work-ready` after its final PR comment, so an automatic [review](/review.md) reads it; the review skill refreshes `origin/main` as well as the branch in a reused worktree.
 * **Automatic reviews**: [Review](/review.md) says `autoReview` is triggered by the work skill's `devboard track work-ready` reaching a running board, not by a PR marked ready by hand.
 * **Review skill**: new [Review](/review.md) page on `/devboard:review <issue>`, which posts a comment review (inline comments and a verdict in words) on the ready work PR from a `review-<issue>` worktree, listed in the [index](/index.md) and the [lifecycle](/lifecycle.md)'s skills and stages; [hooks](/hooks.md) approves entering `review-` worktrees.
 * **Refined cards**: [handing off](/handing-off.md) says an assigned issue's card shows **Refine** then **Plan**, and only **Plan** once the issue is refined on this machine.

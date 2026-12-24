@@ -26,7 +26,7 @@ Run `devboard pr find <issue> --open` on its own. It prints the issue's open wor
 
 ## 2. Worktree
 
-Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches, then adds `.devboard/worktrees/review-<issue>` detached at the PR's head, or prints an existing one unchanged. Make the printed path the session's working directory for everything after (in Claude Code, `EnterWorktree` with `path` set to it; in a harness without such a tool, `cd` there and run every later command from it). An existing worktree is from an earlier review: move it to the PR's head with `git fetch origin <branch> && git reset --hard origin/<branch>`.
+Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches, then adds `.devboard/worktrees/review-<issue>` detached at the PR's head, or prints an existing one unchanged. Make the printed path the session's working directory for everything after (in Claude Code, `EnterWorktree` with `path` set to it; in a harness without such a tool, `cd` there and run every later command from it). An existing worktree is from an earlier review, and `worktree add` did not fetch for it: refresh both refs the diff reads and move it to the PR's head with `git fetch origin main <branch> && git reset --hard origin/<branch>`.
 
 Run the repo's **Worktree setup** commands only if you will run the **Verify** checks.
 
