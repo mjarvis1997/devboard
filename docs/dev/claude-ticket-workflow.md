@@ -8,7 +8,7 @@ tags: [dev, claude, workflow]
 
 # Claude ticket workflow
 
-The skills (issue, refine, design, plan, work, no-plan, serve) and devboard's hooks come from the `devboard` plugin, which comes with devboard ([install.md](../../plugin/docs/install.md#the-plugin)). Its docs cover the [lifecycle](../../plugin/docs/lifecycle.md), [tracker moments](../../plugin/docs/tracker-moments.md), [launching](../../plugin/docs/launching.md), and [guardrails](../../plugin/docs/guardrails.md). The repo settings the skills read are the `workflow` object in [devboard.json](../../devboard.json). Sessions run as the account in each developer's devboard profile ([Claude + GitHub](/dev/claude-github.md)). There are no dev servers to serve; a devboard change is tried with a [branch preview](../../devboard/docs/preview.md).
+The skills (issue, refine, design, plan, work, review, no-plan, serve) and devboard's hooks come from the `devboard` plugin, which comes with devboard ([install.md](../../plugin/docs/install.md#the-plugin)). Its docs cover the [lifecycle](../../plugin/docs/lifecycle.md), [tracker moments](../../plugin/docs/tracker-moments.md), [launching](../../plugin/docs/launching.md), and [guardrails](../../plugin/docs/guardrails.md). The repo settings the skills read are the `workflow` object in [devboard.json](../../devboard.json). Sessions run as the account in each developer's devboard profile ([Claude + GitHub](/dev/claude-github.md)). There are no dev servers to serve; a devboard change is tried with a [branch preview](../../devboard/docs/preview.md).
 
 # Commit messages
 

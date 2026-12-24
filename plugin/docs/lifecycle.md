@@ -23,6 +23,7 @@ Claude takes a GitHub issue from filed to "PR ready for review" in two stages, p
 | [`refine`](../skills/refine/SKILL.md) | `/devboard:refine <issue>` | Questions you until no product question (what, for whom, how big, what's out, whether at all) is open; rewrites the body with its decisions and marks it refined, splits it, or closes it as not planned. Leaves the *how* to the plan |
 | [`p`](../skills/p/SKILL.md) (ticket mode: [ticket.md](../skills/p/ticket.md)) | `/p <issue>` | Plans |
 | [`work`](../skills/work/SKILL.md) (ticket mode: [ticket.md](../skills/work/ticket.md)) | `/devboard:work <issue>` | Works the plan |
+| [`review`](../skills/review/SKILL.md) | `/devboard:review <issue>` | Posts a comment review on the ready work PR, started by hand, by the card's **Review** button, or by the profile's `autoReview` ([Review](review.md)) |
 | [`serve`](../skills/serve/SKILL.md) | `/devboard:serve <issue>` | Runs the branch |
 | [`no-plan`](../skills/no-plan/SKILL.md) | `/devboard:no-plan <description>` | A truly small edit without issue or plan |
 | [`design`](../skills/design/SKILL.md) | `/devboard:design <element and goal>` | The [design step](design-step.md) |
@@ -49,7 +50,7 @@ Before them, a ticket: filed by hand or by `/devboard:issue`. A vague ticket wai
    - Ticks each step ✅ in the local plan file (devboard reads progress from the ticks), opens a draft PR with a short summary after the first step, marks it ready and fires `work-ready` at the end.
    - Prints one line per step; a question stops the run until you answer.
 5. **Try it**: `/devboard:serve <issue>` checks the branch out in a `serve-<issue>` worktree, starts the servers in the background with the `up` command from `devboard.json`, and replies with the URLs (localhost at the machine, the tailnet host from another device). `/devboard:serve stop` tears them down. While a stack is up, a `/devboard:work` push to that branch refreshes it and links the changed page. Each step's **Verification** is written to be checked this way. Or check the branch out and use the repo's **Try it** commands.
-6. **Review and merge on GitHub.** For changes, leave line comments or request changes and run `/devboard:work <issue>` again: it turns the PR back to draft, addresses the review in new commits (open look-and-feel feedback goes through the [design step](design-step.md) first), replies on the threads, and marks it ready. Merging is the approval; `Closes #<issue>` closes the issue. The plan stays in the plan folder as history, linked from the done card. A blocked step leaves the PR draft and the step unticked until a follow-up run.
+6. **Review and merge on GitHub.** Optionally first `/devboard:review <issue>` (or **Review** on the card, or the profile's `autoReview`) posts a comment review with a verdict ([Review](review.md)). For changes, leave line comments or request changes and run `/devboard:work <issue>` again: it turns the PR back to draft, addresses the review in new commits (open look-and-feel feedback goes through the [design step](design-step.md) first), replies on the threads, and marks it ready. Merging is the approval; `Closes #<issue>` closes the issue. The plan stays in the plan folder as history, linked from the done card. A blocked step leaves the PR draft and the step unticked until a follow-up run.
 
 ## Where to read what
 

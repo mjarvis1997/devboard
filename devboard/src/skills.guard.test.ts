@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const PLUGIN = new URL('../../plugin', import.meta.url).pathname
-const SKILLS = ['issue', 'refine', 'design', 'p', 'work', 'no-plan', 'serve', 'setup', 'dev-help']
+const SKILLS = ['issue', 'refine', 'design', 'p', 'work', 'review', 'no-plan', 'serve', 'setup', 'dev-help']
 const GH = /(^|[\s`(])gh (issue|pr|api|label|auth|repo|project)\b/
 
 const SETS_UP_ENV = ['skills/setup/', 'docs/install.md']

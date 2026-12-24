@@ -19,7 +19,7 @@ esac
 
 # The session names devboard's helper accepts (sessionWorktree in devboard/src/traces.ts).
 name=${path##*/}
-printf '%s' "$name" | grep -Eq '^(work|plan|serve|no-plan)-[A-Za-z0-9._-]+$' || exit 0
+printf '%s' "$name" | grep -Eq '^(work|plan|serve|review|no-plan)-[A-Za-z0-9._-]+$' || exit 0
 
 # Resolved through the filesystem, so it must be a real folder (not a symlink) right under <main checkout>/.devboard/worktrees.
 [ -d "$path" ] && [ ! -L "$path" ] || exit 0

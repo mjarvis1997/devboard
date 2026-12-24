@@ -10,7 +10,7 @@ tags: [devboard, worktrees]
 
 The skills' sessions each work in a worktree under `.devboard/worktrees/` in the main checkout, so they never switch or dirty the dev's own checkout ([`src/worktrees.ts`](../src/worktrees.ts)).
 
-- Names: `work-<id>`, `plan-<id>`, `serve-<id>`, or `no-plan-<slug>`. Any other name is refused, so nothing is written outside the folder.
+- Names: `work-<id>`, `plan-<id>`, `serve-<id>`, `review-<id>`, or `no-plan-<slug>`. Any other name is refused, so nothing is written outside the folder.
 - The folder is git-ignored ([doctor](doctor.md) checks).
 - They stay inside the checkout so they are within the folder the session started in, where harnesses scope a session's edits and sandbox.
 - Any harness can make one, since entering and leaving it is the session's own job.
