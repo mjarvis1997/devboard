@@ -1,5 +1,5 @@
 // Guards on the skills' wording: they reach issues and PRs only through devboard (docs/cli.md#issue-and-pr-commands), and they are
-// harness-neutral (plugin/docs/workflow.md), so a Claude Code tool appears only as an example and links to the plugin's docs are relative.
+// harness-neutral (plugin/docs/lifecycle.md), so a Claude Code tool appears only as an example and links to the plugin's docs are relative.
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -20,10 +20,11 @@ function skillFiles(): string[] {
 }
 
 function files(): string[] {
-  return [...skillFiles(), 'docs/workflow.md', 'docs/repo-setup.md']
+  const docs = [...new Bun.Glob('*.md').scanSync(join(PLUGIN, 'docs'))].filter((f) => !['index.md', 'log.md', 'okf.md'].includes(f))
+  return [...skillFiles(), ...docs.map((f) => join('docs', f))]
 }
 
-test('the skills and repo-setup.md use no gh command', () => {
+test('the skills and plugin docs use no gh command', () => {
   const list = files()
   expect(list.length).toBeGreaterThan(SKILLS.length)
   expect(list.flatMap((f) => ghLines(f, readFileSync(join(PLUGIN, f), 'utf8')))).toEqual([])
@@ -90,6 +91,6 @@ test('every relative link in a skill resolves', () => {
 })
 
 test('the check catches a broken relative link', () => {
-  const text = '[ok](../../docs/workflow.md#limits) [bad](../../docs/nope.md) [also bad](./gone.md#x) [abs](https://x/y.md) [anchor](#here)'
+  const text = '[ok](../../docs/limits.md) [bad](../../docs/nope.md) [also bad](./gone.md#x) [abs](https://x/y.md) [anchor](#here)'
   expect(brokenLinks('skills/work/ticket.md', text, existsSync)).toEqual(['skills/work/ticket.md: ../../docs/nope.md', 'skills/work/ticket.md: ./gone.md'])
 })

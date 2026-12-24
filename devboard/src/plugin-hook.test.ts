@@ -8,7 +8,7 @@ const SCRIPT = new URL('../../plugin/hooks/allow-own-reads.sh', import.meta.url)
 // The hook resolves paths on disk, so the cases run against a small plugin tree, with files outside it to point at.
 const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'devboard-hook-')))
 const ROOT = join(TMP, 'plugin')
-for (const f of ['skills/p/ticket.md', 'docs/workflow.md', 'docs/okf.md', 'x']) {
+for (const f of ['skills/p/ticket.md', 'docs/lifecycle.md', 'docs/okf.md', 'x']) {
   mkdirSync(join(ROOT, f, '..'), { recursive: true })
   writeFileSync(join(ROOT, f), '')
 }
@@ -56,7 +56,7 @@ describe('allow-own-reads', () => {
   })
 
   test('allows a path with .. that resolves inside the root, as a skill relative link reads', async () => {
-    expect(JSON.parse((await run(payload(`${ROOT}/skills/p/../../docs/workflow.md`))).stdout)).toEqual(ALLOW.PermissionRequest)
+    expect(JSON.parse((await run(payload(`${ROOT}/skills/p/../../docs/lifecycle.md`))).stdout)).toEqual(ALLOW.PermissionRequest)
   })
 
   test('allows a root reached through a symlink or a .. of its own', async () => {

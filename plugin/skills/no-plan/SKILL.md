@@ -35,7 +35,7 @@ Then run the repo's **Worktree setup** commands. If they fail, stop and report, 
 
 Do what was asked and nothing else. Verify per the repo's **Verify**, and update any doc the change affects. When the repo's docs are an OKF bundle (`docs/index.md` declares `okf_version`; [okf.md](../../docs/okf.md)), keep each touched page's frontmatter valid, list a new page in its folder's `index.md`, and add a bullet under today's `## YYYY-MM-DD` at the top of `docs/log.md`. If the README has a generated docs tree, run `bun test/okf.ts tree`.
 
-Commit with the subject the repo's **Commit format** gives outside a ticket. Without one, that is `(<area>) <blurb>`: the [Commit messages](../../docs/workflow.md#commit-messages) convention, with the repo's **Commit areas**, without the `#<issue>:` prefix. Usually one commit.
+Commit with the subject the repo's **Commit format** gives outside a ticket. Without one, that is `(<area>) <blurb>`: the [Commit messages](../../docs/commit-messages.md) convention, with the repo's **Commit areas**, without the `#<issue>:` prefix. Usually one commit.
 
 ## 4. Push and open the PR
 
