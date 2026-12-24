@@ -13,6 +13,7 @@ import { readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
+import { isRefined, markRefined, refinedDir } from './refined'
 import { pluginDir } from './plugin'
 import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, rc, rcProfile, serving, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
@@ -124,6 +125,8 @@ export interface Deps {
   pluginDir: () => string | null
   // This repo's plan folder, created.
   plansDir: () => string
+  // This repo's folder of refined markers on this machine; not created.
+  refinedDir: () => string
   // The dev's login on the tracker: devboard me.
   me: () => Promise<string>
   // A --body-file that is not -.
@@ -184,6 +187,7 @@ const realDeps: Deps = {
   stop: stopBoard,
   pluginDir,
   plansDir: () => ensurePlansDir(repoRoot()),
+  refinedDir: () => refinedDir(repoRoot()),
   me: () => githubUsername(),
   readFile: (path) => readFileSync(path, 'utf8'),
   configFile,
@@ -256,9 +260,11 @@ async function issueCommand(rest: string[], deps: Deps): Promise<number> {
     return issueArg(args[0])
   }
   switch (verb) {
-    case 'view':
-      deps.out(JSON.stringify(await t.view(one()), null, 2))
+    case 'view': {
+      const id = one()
+      deps.out(JSON.stringify({ ...(await t.view(id)), refined: isRefined(deps.refinedDir(), id) }, null, 2))
       return 0
+    }
     case 'create': {
       if (args.length || !flags['--title']) break
       const create = need(t, 'tracker', 'create', t.create)
@@ -755,6 +761,15 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (!isMoment(moment)) {
         deps.err(`unknown moment "${moment}"; one of: ${MOMENTS.join(', ')}`)
         return 1
+      }
+      // Local state, so recorded in any repo and whatever the tracker maps.
+      if (moment === 'refined') {
+        try {
+          markRefined(deps.refinedDir(), issue)
+          deps.out(`${issueRef(issue)} refined: recorded on this machine`)
+        } catch (e) {
+          deps.err(`${issueRef(issue)} refined: recording on this machine failed: ${(e as Error).message}`)
+        }
       }
       if (!deps.configured()) {
         deps.out('no board set up for this repo; nothing tracked (devboard init sets one up)')

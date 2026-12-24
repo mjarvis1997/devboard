@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { plain } from './style'
 import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
 import { ConfigError, DEFAULT_COMMIT_FORMAT, defaultConfig, NoConfigError, parseConfig, type Config } from './config'
@@ -64,6 +67,7 @@ function stub(
     stop: async () => { throw new Error('not in this test') },
     pluginDir: () => '/pkg/plugin',
     plansDir: () => '/data/devboard/plans/o/r',
+    refinedDir: () => '/data/devboard/refined/o/r',
     me: async () => 'dev',
     readFile: (path) => disk[path] ?? '',
     configFile: () => '/r/devboard.json',
@@ -218,6 +222,43 @@ describe('cli helpers', () => {
     expect(s.err).toEqual(['#252 work-ready: Status → Gone failed: no "Gone" option on the test-project project\'s Status field'])
     expect(s.out).toEqual(['#252 work-ready: commented', '#252 work-ready: assigned dev'])
     expect(s.calls.slice(-2)).toEqual([['issue', 'comment', '252', '--body', 'Ready.'], ['issue', 'edit', '252', '--add-assignee', 'dev']])
+  })
+
+  test('track refined records the marker here, with no config or nothing mapped; other moments record nothing', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'devboard-refined-'))
+    try {
+      const none = stub()
+      none.deps.refinedDir = () => join(dir, 'a')
+      none.deps.configured = () => false
+      expect(await cli(['track', 'refined', '7'], none.deps)).toBe(0)
+      expect(none.out).toEqual(['#7 refined: recorded on this machine', 'no board set up for this repo; nothing tracked (devboard init sets one up)'])
+      expect(existsSync(join(dir, 'a', 'issue-7'))).toBe(true)
+      const unmapped = stub({}, null, parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, tracker: { filed: [{ comment: 'Filed.' }] } }))
+      unmapped.deps.refinedDir = () => join(dir, 'b')
+      expect(await cli(['track', 'refined', '8'], unmapped.deps)).toBe(0)
+      expect(unmapped.out).toEqual(['#8 refined: recorded on this machine'])
+      expect(unmapped.calls).toEqual([])
+      expect(existsSync(join(dir, 'b', 'issue-8'))).toBe(true)
+      const other = stub()
+      other.deps.refinedDir = () => join(dir, 'c')
+      expect(await cli(['track', 'plan-ready', '9'], other.deps)).toBe(0)
+      expect(existsSync(join(dir, 'c'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('track refined reports a failed write on err and still exits 0', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'devboard-refined-'))
+    try {
+      const s = stub()
+      s.deps.refinedDir = () => join(dir, 'issue-file', 'x')
+      await Bun.write(join(dir, 'issue-file'), 'not a folder')
+      expect(await cli(['track', 'refined', '7'], s.deps)).toBe(0)
+      expect(s.err[0]).toStartWith('#7 refined: recording on this machine failed: ')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   test('branch work and approach-marker print', async () => {
@@ -454,7 +495,25 @@ describe('devboard issue, me, and auth', () => {
     const raw = { number: 40, title: 'T', body: 'B', url: 'u', state: 'OPEN', labels: [{ name: 'bug' }], assignees: [{ login: 'dev' }], comments: [{ author: { login: 'bot' }, body: 'hi', createdAt: 'c' }] }
     const s = stub({ 'issue view': JSON.stringify(raw) })
     expect(await cli(['issue', 'view', '40'], s.deps)).toBe(0)
-    expect(JSON.parse(s.out[0])).toEqual({ id: '40', title: 'T', body: 'B', url: 'u', state: 'open', labels: ['bug'], assignees: ['dev'], comments: [{ author: 'bot', body: 'hi', createdAt: 'c' }] })
+    expect(JSON.parse(s.out[0])).toEqual({ id: '40', title: 'T', body: 'B', url: 'u', state: 'open', labels: ['bug'], assignees: ['dev'], comments: [{ author: 'bot', body: 'hi', createdAt: 'c' }], refined: false })
+  })
+
+  test('view carries refined: true once track refined recorded it here', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'devboard-refined-'))
+    try {
+      const raw = { number: 40, title: 'T', body: 'B', url: 'u', state: 'OPEN', labels: [], assignees: [], comments: [] }
+      const s = stub({ 'issue view': JSON.stringify(raw) })
+      s.deps.refinedDir = () => dir
+      expect(await cli(['track', 'refined', '40'], s.deps)).toBe(0)
+      s.out.length = 0
+      expect(await cli(['issue', 'view', '40'], s.deps)).toBe(0)
+      expect(JSON.parse(s.out[0]).refined).toBe(true)
+      s.out.length = 0
+      expect(await cli(['issue', 'view', '41'], s.deps)).toBe(0)
+      expect(JSON.parse(s.out[0]).refined).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   test('create reads the body from stdin and prints id= url=', async () => {

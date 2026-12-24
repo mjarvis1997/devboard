@@ -26,7 +26,7 @@ tags: [devboard, cli]
 | `devboard link [--plan] <issue>` | prints the board's URLs for an issue | [link](#link) |
 | `devboard plan dir`, `plan path <issue>` | prints the plan folder and a plan file | [plan](#plan) |
 | `devboard worktree add\|remove <name>` | makes and removes a session's worktree | [worktrees.md](worktrees.md) |
-| `devboard track <moment> <issue>` | runs the tracker actions for a moment | [trackers.md](trackers.md#tracker) |
+| `devboard track <moment> <issue>` | runs the tracker actions for a moment; `refined` also records the issue as refined on this machine | [trackers.md](trackers.md#tracker) |
 | `devboard status <n> [<status>]` | prints or sets an issue's Status by hand | [trackers.md](trackers.md#project-board) |
 | `devboard branch work\|prefix`, `devboard approach-marker` | print the work branch and the approach marker | [traces.md](traces.md) |
 | `devboard issue …`, `devboard pr …`, `devboard me`, `devboard auth` | reach the tracker and code host | [Issue and PR commands](#issue-and-pr-commands) |
@@ -104,7 +104,7 @@ The workflow skills reach issues and PRs only through these commands, so they re
 
 | Command | Prints |
 | --- | --- |
-| `devboard issue view <issue>` | JSON: `id`, `title`, `body`, `url`, `state` (`open`/`closed`), `labels` and `assignees` (string arrays of names and logins), `comments` (`{author, body, createdAt}`) |
+| `devboard issue view <issue>` | JSON: `id`, `title`, `body`, `url`, `state` (`open`/`closed`), `labels` and `assignees` (string arrays of names and logins), `comments` (`{author, body, createdAt}`), then `refined`, whether this machine recorded a refine that left it ready to plan ([traces](traces.md#the-traces)) |
 | `devboard issue create --title <t> [--label <l>] --body-file <f>` | `id=<id> url=<url>` |
 | `devboard issue edit <issue> --body-file <f>` | a confirmation line; replaces the body |
 | `devboard issue comment <issue> --body-file <f>` | a confirmation line |

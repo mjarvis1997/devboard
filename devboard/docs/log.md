@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Refined marker**: `devboard track refined <id>` records the issue as refined on this machine, as an empty file under `~/.devboard/refined/<repoKey>/`, in any repo and whatever the tracker maps, and `devboard issue view` adds `refined`, in [traces](/traces.md), [trackers](/trackers.md#tracker), and [cli](/cli.md#issue-and-pr-commands).
 * **Plugin setup pages**: [cli](/cli.md), [configuration](/configuration.md), [doctor](/doctor.md), [sessions](/sessions.md), and [trackers](/trackers.md) link the plugin's new install, workflow-settings, repo-settings, setup-output, and repo-config pages in place of the old repo setup page; doctor's repo-settings hints name `plugin/docs/repo-settings.md`.
 * **Plugin workflow pages**: [board](/board.md) and [cli](/cli.md) link the plugin's new lifecycle and handing-off pages in place of `workflow.md`.
 
