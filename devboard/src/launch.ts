@@ -38,7 +38,7 @@ export type Check =
   | { ok: false; reason: string; confirm?: boolean }
 
 // The issue's live review session that has not gone idle: it is still reading the PR or posting.
-export function activeReview(issueId: IssueId, live: Session[]): Session | undefined {
+function activeReview(issueId: IssueId, live: Session[]): Session | undefined {
   return live.find((s) => s.verb === 'review' && s.issue === issueId && s.state !== 'ended' && s.state !== 'idle')
 }
 
