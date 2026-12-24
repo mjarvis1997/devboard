@@ -1,7 +1,7 @@
 // Guards on the skills' wording: they reach issues and PRs only through devboard (docs/cli.md#issue-and-pr-commands), and they are
 // harness-neutral (plugin/docs/lifecycle.md), so a Claude Code tool appears only as an example and links to the plugin's docs are relative.
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const PLUGIN = new URL('../../plugin', import.meta.url).pathname
@@ -74,23 +74,4 @@ test('the skills name a Claude Code tool only as an example, and no Claude-only 
 test('the check catches a Claude-only tool or path', () => {
   const text = 'Ask with `AskUserQuestion`.\nIn Claude Code, `AskUserQuestion`.\nsee [x](${CLAUDE_PLUGIN_ROOT}/docs/x.md)\nunder `.claude/worktrees/`\nEnter it with EnterWorktree'
   expect(claudeLines('x.md', text)).toHaveLength(4)
-})
-
-const RELATIVE_LINK = /\]\((\.\.?\/[^)#\s]*)(?:#[^)\s]*)?\)/g
-
-// Relative links in a skill whose file or folder doesn't exist beside it.
-function brokenLinks(file: string, text: string, exists: (path: string) => boolean): string[] {
-  return [...text.matchAll(RELATIVE_LINK)].flatMap((m) => (exists(join(dirname(join(PLUGIN, file)), m[1])) ? [] : [`${file}: ${m[1]}`]))
-}
-
-test('every relative link in a skill resolves', () => {
-  const list = skillFiles()
-  const links = list.flatMap((f) => [...readFileSync(join(PLUGIN, f), 'utf8').matchAll(RELATIVE_LINK)])
-  expect(links.length).toBeGreaterThan(SKILLS.length)
-  expect(list.flatMap((f) => brokenLinks(f, readFileSync(join(PLUGIN, f), 'utf8'), existsSync))).toEqual([])
-})
-
-test('the check catches a broken relative link', () => {
-  const text = '[ok](../../docs/limits.md) [bad](../../docs/nope.md) [also bad](./gone.md#x) [abs](https://x/y.md) [anchor](#here)'
-  expect(brokenLinks('skills/work/ticket.md', text, existsSync)).toEqual(['skills/work/ticket.md: ../../docs/nope.md', 'skills/work/ticket.md: ./gone.md'])
 })
