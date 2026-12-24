@@ -62,7 +62,7 @@ Each repo devboard serves has one `devboard.json`, committed or per-user, read f
     "work-ready": [{ "comment": "Ready for review." }]
   },
   // the repo's ticket-workflow settings the skills read (devboard config workflow); each is a string, "" is not set;
-  // null or omitted: every key unset (plugin/docs/repo-setup.md#3-the-workflow-settings)
+  // null or omitted: every key unset (plugin/docs/workflow-settings.md)
   "workflow": {
     // commands a session runs at a new worktree's root
     "worktreeSetup": "bun install",
@@ -87,7 +87,7 @@ Each repo devboard serves has one `devboard.json`, committed or per-user, read f
 - `branchPrefix` is how the board tells work PRs from other PRs, so everyone sharing a board must use the same one: commit it (or agree on one value in each per-user file), since a teammate's board can't find work PRs made under a different prefix.
 - `${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`).
 - The page shows only configured stations and leaves the Stations panel out when there are none; the cat room keeps the scratching post and cat tree as furniture, empty.
-- `tracker`: [trackers.md](trackers.md#tracker). `stations`: [server.md](server.md#stations). `workflow`: [repo-setup.md](../../plugin/docs/repo-setup.md#3-the-workflow-settings).
+- `tracker`: [trackers.md](trackers.md#tracker). `stations`: [server.md](server.md#stations). `workflow`: [workflow-settings.md](../../plugin/docs/workflow-settings.md).
 - In these docs, `<prefix>` is the configured `sessionPrefix`, and paths and commands not under devboard are examples.
 
 ## Running without a config

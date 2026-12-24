@@ -56,7 +56,7 @@ The commands people run by hand (`start`, `stop`, `rc`, `preview`, `doctor`, `in
 
 - `plugin/` beside `devboard/` in a source checkout, else `plugin/` inside the installed package.
 - `rc` and the launcher pass it to `claude --plugin-dir`, so their sessions load the plugin without an install.
-- For plain `claude` sessions, export it as `CLAUDE_CODE_PLUGIN_DIRS` ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)).
+- For plain `claude` sessions, export it as `CLAUDE_CODE_PLUGIN_DIRS` ([install.md](../../plugin/docs/install.md#the-plugin)).
 - Exits 1 when the package has no plugin folder.
 
 ## config

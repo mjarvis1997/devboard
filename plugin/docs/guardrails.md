@@ -9,7 +9,7 @@ tags: [workflow, safety]
 # Guardrails
 
 - **Session identity.** Each developer's profile says which account their sessions run as; no repo names one ([Launching](launching.md)). A machine account should be a collaborator with a token that reaches the repo and its project only, and it cannot approve its own PRs.
-- **`main` protection.** Require a PR with an approving review on `main`, with an empty bypass list, so the bot cannot merge or push `main` directly ([`templates/ruleset-main.json`](../templates/ruleset-main.json); [repo settings](repo-setup.md#5-github-repo-settings)). The skills' "never merge, never push `main`" rules are convention on top of that.
+- **`main` protection.** Require a PR with an approving review on `main`, with an empty bypass list, so the bot cannot merge or push `main` directly ([`templates/ruleset-main.json`](../templates/ruleset-main.json); [repo settings](repo-settings.md)). The skills' "never merge, never push `main`" rules are convention on top of that.
 - **Plan first.** Work only starts from a plan a human read and approved by clicking **Work**, so a vague planning run wastes little and work never starts from a raw ticket.
   - The Work click approves the plan; the PR merge approves the work. Neither leaves a record beyond the work starting and the PR merging.
   - There is no separate sign-off step and no message to send afterwards.

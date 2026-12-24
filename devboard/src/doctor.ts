@@ -141,7 +141,7 @@ function committer(d: DoctorDeps, login: string): Line[] {
     : fail('env file: committer identity', `GIT_COMMITTER_EMAIL is "${email}", but the token is ${login}'s`, `use <id>+${login}@users.noreply.github.com (id from gh api users/${login} --jq .id), or remove GIT_COMMITTER_* to commit as you`)]
 }
 
-// The plugin comes with the package and is loaded per session. See plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard.
+// The plugin comes with the package and is loaded per session. See plugin/docs/install.md.
 function plugin(d: DoctorDeps): Line[] {
   const entries = repoEntries(d.read('.claude/settings.json'))
   return [

@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Plugin setup pages**: [cli](/cli.md), [configuration](/configuration.md), [doctor](/doctor.md), [sessions](/sessions.md), and [trackers](/trackers.md) link the plugin's new install, workflow-settings, repo-settings, setup-output, and repo-config pages in place of the old repo setup page; doctor's repo-settings hints name `plugin/docs/repo-settings.md`.
 * **Plugin workflow pages**: [board](/board.md) and [cli](/cli.md) link the plugin's new lifecycle and handing-off pages in place of `workflow.md`.
 
 ## 2026-12-23

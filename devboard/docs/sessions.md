@@ -51,7 +51,7 @@ A finished session is left running so you can still read or follow up in it, and
 
 Every Claude Code session started from a configured repo runs `devboard-hook` ([`bin/devboard-hook.sh`](../bin/devboard-hook.sh)) on its lifecycle events, registered by the `devboard` plugin's [`hooks/hooks.json`](../../plugin/hooks/hooks.json).
 
-- The plugin comes with devboard and is loaded per session with `--plugin-dir` ([repo-setup.md](../../plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set.
+- The plugin comes with devboard and is loaded per session with `--plugin-dir` ([install.md](../../plugin/docs/install.md#the-plugin)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set.
 - That file also holds three hooks that are not devboard's: one approves reads of the plugin's own files, one approves entering a session worktree under `.devboard/worktrees/` ([worktrees.md](worktrees.md)), and a `SessionStart` hook prints the plugin's session rules (`rules/AGENTS.md`) into the session's context.
 - Each `devboard-hook` entry runs only when `devboard-hook` is on `PATH`.
 - The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`. `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in [`~/.devboard/settings.json`](settings.md) (under `DEVBOARD_HOME` when set; read with `sed`, so no Bun start on every tool call), else 20000.

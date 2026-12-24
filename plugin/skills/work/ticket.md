@@ -4,7 +4,7 @@
 
 Implements the plan `/p <issue>` wrote to this machine's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
 
-The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
+The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## 1. Preconditions
 
@@ -15,7 +15,7 @@ command -v devboard
 devboard auth
 ```
 
-If `devboard` is not on `PATH`, point at [repo-setup.md](../../docs/repo-setup.md#2-install-devboard). If `devboard auth` exits 1, report the fix it prints.
+If `devboard` is not on `PATH`, point at [install.md](../../docs/install.md#the-cli). If `devboard auth` exits 1, report the fix it prints.
 
 Issues and PRs are reached only through `devboard issue …` and `devboard pr …` ([devboard's Issue and PR commands](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands)). When one that writes (`pr create`, `pr ready`, `pr edit`, `pr comment`, `pr reply`) exits 3, the repo's code host can't do it: say so in one line, give the user the text and what to do by hand, and carry on.
 

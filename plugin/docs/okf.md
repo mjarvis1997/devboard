@@ -12,7 +12,7 @@ sources:
 
 # OKF docs bundles
 
-A devboard repo keeps its docs as an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) v0.2 bundle in `docs/`[^okf-spec]. That gives the skills one known place to ground issues and plans (the **Docs** key defaults to `docs/index.md`; [repo-setup.md](./repo-setup.md#3-add-a-ticket-workflow-section-to-claudemd)), and every page says what it is and which code it documents. The spec is deliberately lenient. The devboard profile is a little stricter, so a test can catch drift in CI.
+A devboard repo keeps its docs as an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) v0.2 bundle in `docs/`[^okf-spec]. That gives the skills one known place to ground issues and plans (the **Docs** key defaults to `docs/index.md`; [workflow-settings.md](./workflow-settings.md)), and every page says what it is and which code it documents. The spec is deliberately lenient. The devboard profile is a little stricter, so a test can catch drift in CI.
 
 # Layout
 

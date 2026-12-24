@@ -9,7 +9,7 @@ description: Stand up the dev servers for a ticket's work branch (or any branch)
 
 Serves a branch on the machine's dev servers without touching the user's own checkout. The same servers answer on `http://localhost:<appPort>` at the machine and on the remote URL from another device. The remote URL exists only with devboard's `remoteUrl` setting or Tailscale running; without either, give the localhost URL alone. It does not review, edit, or merge anything. The servers keep running after the session's turn ends, until `/devboard:serve stop` or a later `up` replaces them.
 
-The commands come from the servers station in the repo's `devboard.json`, committed or per-user ([Configuration](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md)), and the pages to link and warnings to give from **Serve notes** in the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
+The commands come from the servers station in the repo's `devboard.json`, committed or per-user ([Configuration](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md)), and the pages to link and warnings to give from **Serve notes** in the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## Preconditions
 
@@ -18,7 +18,7 @@ command -v devboard
 devboard config --raw stations.servers.up
 ```
 
-If `devboard` is not on `PATH`, stop and point at [repo-setup.md](../../docs/repo-setup.md#2-install-devboard). If the config lookup exits 1, the repo has no servers station: reply in one line that this repo has nothing to serve, and stop. Otherwise it prints the `up` command; run it as written below, not through `sh -c "$(…)"`, which a worktree session refuses ([limits.md](../../docs/limits.md#worktree-sessions-refuse-untraceable-git)).
+If `devboard` is not on `PATH`, stop and point at [install.md](../../docs/install.md#the-cli). If the config lookup exits 1, the repo has no servers station: reply in one line that this repo has nothing to serve, and stop. Otherwise it prints the `up` command; run it as written below, not through `sh -c "$(…)"`, which a worktree session refuses ([limits.md](../../docs/limits.md#worktree-sessions-refuse-untraceable-git)).
 
 ## Start
 

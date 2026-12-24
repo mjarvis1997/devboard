@@ -1,5 +1,5 @@
 #!/bin/sh
-# Approves Read of the plugin's own files; silent for anything else. See ../docs/repo-setup.md.
+# Approves Read of the plugin's own files; silent for anything else. See ../docs/hooks.md.
 
 payload=$(tr -d '\n\r')
 root=${CLAUDE_PLUGIN_ROOT%/}

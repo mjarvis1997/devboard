@@ -13,7 +13,7 @@ Claude takes a GitHub issue from filed to "PR ready for review" in two stages, p
 - Tailscale is optional: tailnet URLs appear only with it running; everything works on localhost without it.
 - The same skills run from the machine's terminal or from a phone or another device through the Claude app's Remote Control; only the launch differs ([Launching](launching.md)).
 - Plans and progress are read on devboard (the plan page renders the markdown and its checklist), the work on GitHub; the session only needs a trigger and short answers.
-- Everything particular to one repo lives in the `workflow` object of its `devboard.json`, committed or per-user, read with `devboard config workflow` ([Workflow settings](repo-setup.md#3-the-workflow-settings)). [`/devboard:setup`](../skills/setup/SKILL.md) sets a new repo up.
+- Everything particular to one repo lives in the `workflow` object of its `devboard.json`, committed or per-user, read with `devboard config workflow` ([Workflow settings](workflow-settings.md)). [`/devboard:setup`](../skills/setup/SKILL.md) sets a new repo up.
 
 ## Skills
 

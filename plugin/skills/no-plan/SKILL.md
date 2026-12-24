@@ -7,7 +7,7 @@ description: Make a truly small, fully specified edit with no GitHub issue and n
 
 `/devboard:no-plan <description>`
 
-For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan, and the tracker moments. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
+For quick edits whose scope and implementation are already obvious, such as moving a label, tweaking copy or styling, or a one-file fix. It runs the [`work`](../work/SKILL.md) ticket flow ([ticket.md](../work/ticket.md)) minus the issue, the plan, and the tracker moments. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## 1. Gate
 
