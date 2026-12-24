@@ -8,11 +8,11 @@ tags: [workflow, review]
 
 # Review
 
-[`/devboard:review <issue>`](../skills/review/SKILL.md) reviews the issue's open, ready work PR and posts one comment review on it: inline comments on lines of the diff, and a summary whose first line is the verdict in words (`ready to merge`, `needs changes`, or `needs a human decision`). It posts through `devboard pr review` ([devboard's cli](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands)).
+[`/devboard:review <issue>`](../skills/review/SKILL.md) reviews the issue's open, ready work PR and posts one comment review on it: inline comments on lines of the diff, and a summary headed by its verdict, `✅ Approved` or `❌ Changes requested`, that lists every finding under **Blockers** or **Suggestions**. It approves only when there are no blockers; on GitHub the review is still a comment review, so the verdict is words. It posts through `devboard pr review` ([devboard's cli](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands)).
 
 - **Comment only.** The PR's author is usually the profile's own account, and GitHub doesn't let an account approve or request changes on its own PR, so the review never does either. The board's `changes requested` badge stays tied to human reviews.
 - **Read only.** It reads the PR in a `review-<issue>` worktree detached at the PR's head, can run the repo's **Verify** checks there, and removes the worktree at the end. It never commits, pushes, or turns the PR back to draft.
-- **Unattended.** It asks nothing, since the board often starts it with nobody watching; a question for a person goes in the review as "needs a human decision".
+- **Unattended.** It asks nothing, since the board often starts it with nobody watching; a question for a person goes in the review as a blocker, so the verdict is changes requested until someone answers it.
 - **After it.** A human reads the review and follows with **Re-work** (the work skill addresses review feedback first) or merges, as with any review.
 
 ## Which runner, and when
