@@ -21,6 +21,7 @@ function issue(number: number, stage: Stage, over: Partial<BoardIssue> = {}): Bo
     claimedBy: [],
     workPr: null,
     hasPlan: false,
+    refined: false,
     teammate: false,
     ...over,
   }

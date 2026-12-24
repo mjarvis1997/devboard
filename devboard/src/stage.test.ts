@@ -43,13 +43,20 @@ function plan(done: number, total: number, approachChoice = false): PlanSummary 
   return { steps: Array.from({ length: total }, (_, i) => ({ title: `Step ${i + 1}`, done: i < done })), approachChoice }
 }
 
-const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null }
+const NONE: LocalState = { plan: null, workSession: false, workTree: false, planSession: null, planUpdatedAt: null, refined: false }
 const PLANNED_AT = '2026-10-05T00:00:00Z'
 const withPlan = (p: PlanSummary, workSession = false): LocalState => ({ ...NONE, plan: p, workSession, planUpdatedAt: PLANNED_AT })
 // A live plan session started at `startedAt`.
 const planning = (startedAt: string, local: LocalState = NONE): LocalState => ({ ...local, planSession: { startedAt } })
 
 describe('deriveStage', () => {
+  test('refined passes through from local state, in To Do and later stages', () => {
+    expect(deriveStage(issue(), [], NONE, P)).toMatchObject({ stage: 'todo', refined: false })
+    expect(deriveStage(issue(), [], { ...NONE, refined: true }, P)).toMatchObject({ stage: 'todo', refined: true })
+    expect(deriveStage(issue(), [], { ...withPlan(plan(0, 3)), refined: true }, P)).toMatchObject({ stage: 'plan_review', refined: true })
+    expect(deriveStage(issue({ state: 'CLOSED' }), [], { ...NONE, refined: true }, P)).toMatchObject({ stage: 'done', refined: true })
+  })
+
   test('no PRs, sessions, or plan is To Do', () => {
     expect(deriveStage(issue(), [], NONE, P).stage).toBe('todo')
   })
@@ -190,6 +197,12 @@ describe('backlogIssues', () => {
     const closed = issue({ number: 4, state: 'CLOSED' })
     const backlog = backlogIssues([older, taken, newer, closed])
     expect(backlog.map((i) => i.id)).toEqual(['2', '1'])
-    expect(backlog[1]).toEqual({ id: '1', title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3 })
+    expect(backlog[1]).toEqual({ id: '1', title: 'A ticket', url: older.url, labels: bug, createdAt: older.createdAt, updatedAt: '2026-10-01T00:00:00Z', commentCount: 3, refined: false })
+  })
+
+  test('refined comes from the predicate, false without one', () => {
+    const backlog = backlogIssues([issue({ number: 1 }), issue({ number: 2 })], (id) => id === '2')
+    expect(backlog.map((i) => [i.id, i.refined])).toEqual([['1', false], ['2', true]])
+    expect(backlogIssues([issue({ number: 1 })])[0].refined).toBe(false)
   })
 })
