@@ -4,7 +4,7 @@
 
 Produces a plan for a GitHub issue as a local file the board shows. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the issue and the board. It never implements anything, and it pushes nothing: no branch, no commit, no PR, no issue comment. Implementation is `/devboard:work <issue>`, which the user starts by clicking **Work** on the card; that click is the approval.
 
-The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
+The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## 1. Preconditions and worktree
 
@@ -13,7 +13,7 @@ command -v devboard
 devboard auth
 ```
 
-Stop and report if `devboard` is not on `PATH`, or if `devboard auth` exits 1 (report the fix it prints) (point at [repo-setup.md](../../docs/repo-setup.md#2-install-devboard)). A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works, and neither merges or pushes `main`.
+Stop and report if `devboard` is not on `PATH`, or if `devboard auth` exits 1 (report the fix it prints) (point at [install.md](../../docs/install.md#the-cli)). A session started with `_rc` or from devboard runs as the account in the user's profile; a plain `claude` session uses the user's own account. Either works, and neither merges or pushes `main`.
 
 Run `devboard plan path <issue>` on its own and use the printed path, written `<plan>` below. If `<plan>` already exists, this is a **re-plan** (section 5).
 

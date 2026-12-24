@@ -31,12 +31,12 @@ tags: [devboard, doctor]
 - `serve worktree prefix`: `·` when the config still states the old default `.claude/worktrees/serve-`, with the `devboard config set` command that moves it to `.devboard/worktrees/serve-`;
 - `test DB`: the test-DB station's `lockDir`, or `·` with the `devboard config set stations.testDb` command;
 - `OKF docs bundle`: an [OKF](../../plugin/docs/okf.md) bundle at `docs/index.md`, for either config location;
-- `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-setup.md](../../plugin/docs/repo-setup.md#5-github-repo-settings));
+- `main ruleset`: `main` requires an approving review, or `·` naming the template a repo admin applies ([repo-settings.md](../../plugin/docs/repo-settings.md));
 - `bot-branches ruleset`: a branch outside the `branchPrefix` (doctor asks GitHub which rules apply to `devboard-doctor-probe`, which needs only Write) has a `creation` or `update` rule, or `·` naming the template. It does not check that the ruleset lets the prefix through;
 - `delete branch on merge`: the repo setting is on, or `·` with the `gh api --method PATCH` command a repo admin runs (also when the setting can't be read).
 
 ## Notes
 
-- A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([repo-setup.md](../../plugin/docs/repo-setup.md#what-setup-writes-by-config-location)).
+- A script path is relative to the repo root or absolute, so scripts can live outside the checkout ([setup-output.md](../../plugin/docs/setup-output.md)).
 - The code host and tracker supply their own lines. For GitHub they need `gh` authenticated as the profile's account, so outside `_rc` they are skipped, as one Required line with the command to run them (`op run --env-file=<the profile's env file> -- devboard doctor`), and the Optional GitHub lines are left out.
 - doctor checks the account against the repo, never against a name the repo expects.

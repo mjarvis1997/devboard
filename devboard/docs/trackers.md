@@ -49,6 +49,6 @@ Setting up the mapping:
 - devboard finds the board by exact title among the repo owner's projects: the title must equal `issues.project`, case included.
 - The board itself never reads it: stages come from the work PR, assignment, and this machine's sessions and plan file ([pipeline.md](pipeline.md)); only the [tracker](#tracker)'s `move` actions write to it.
 - devboard needs no option names of its own: you set up the board's states by hand, as on any tracker, and the mapping names whichever ones you have, matched exactly.
-- The account the sessions run as needs Write on the board ([repo-setup.md](../../plugin/docs/repo-setup.md#2-install-devboard)).
+- The account the sessions run as needs Write on the board ([repo-config.md](../../plugin/docs/repo-config.md#the-board)).
 - [Doctor](doctor.md) fails when a `move` names a field or option the board doesn't have.
 - `devboard status <n> [<status>]` prints or sets an issue's Status by hand.

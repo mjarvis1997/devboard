@@ -22,7 +22,7 @@ export interface ServersStation {
   serveWorktreePrefix: string
 }
 
-// The repo's ticket-workflow settings for the skills; "" is not set. See plugin/docs/repo-setup.md#3-the-workflow-settings.
+// The repo's ticket-workflow settings for the skills; "" is not set. See plugin/docs/workflow-settings.md.
 export interface Workflow {
   worktreeSetup: string
   verify: string

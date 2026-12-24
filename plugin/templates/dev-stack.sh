@@ -3,7 +3,7 @@
 # (/devboard:serve, through devboard.json's stations.servers). Run from a checkout root (main or a worktree).
 # From the devboard plugin's templates/dev-stack.sh: edit only the settings block. See docs/guides/dev-stack.md.
 #
-# Lives in bin/dev/ with a committed devboard.json, or next to a per-user one (plugin docs/repo-setup.md).
+# Lives in bin/dev/ with a committed devboard.json, or next to a per-user one (plugin docs/setup-output.md).
 #   dev-stack.sh up     stop whatever a previous `up` started, start the app from this checkout
 #   dev-stack.sh down   stop everything `up` started (shared services such as the database stay up)
 set -euo pipefail

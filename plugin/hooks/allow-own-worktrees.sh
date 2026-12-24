@@ -1,5 +1,5 @@
 #!/bin/sh
-# Approves EnterWorktree into a session worktree `devboard worktree add` made; silent for anything else. See ../docs/repo-setup.md.
+# Approves EnterWorktree into a session worktree `devboard worktree add` made; silent for anything else. See ../docs/hooks.md.
 
 payload=$(tr -d '\n\r')
 

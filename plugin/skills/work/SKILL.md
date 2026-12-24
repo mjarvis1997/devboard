@@ -7,7 +7,7 @@ description: Implement a plan from the per-user plan folder (`devboard plan dir`
 
 `/devboard:work <plan file>` or `/devboard:work <issue-number>`
 
-Implements a plan written in the [`plan`](../p/SKILL.md) skill format: one markdown file in the per-user plan folder. Read the whole plan before touching code, and apply the `plan` skill's tracking rules throughout. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([repo-setup.md](../../docs/repo-setup.md#3-the-workflow-settings)).
+Implements a plan written in the [`plan`](../p/SKILL.md) skill format: one markdown file in the per-user plan folder. Read the whole plan before touching code, and apply the `plan` skill's tracking rules throughout. Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## Which mode
 

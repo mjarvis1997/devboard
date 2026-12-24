@@ -18,7 +18,7 @@ The classifier treats skill and settings edits as self-modification, even for fi
 
 ## Worktree sessions refuse untraceable git
 
-In Claude Code, a session inside a worktree it entered with `EnterWorktree` refuses any command that may run git in a form it can't verify stays in that worktree: git inside `$(…)` or backticks, values from shell variables, heredocs, `sh -c` of a computed string, and long multi-line scripts. Run git and helpers like `devboard branch` as plain commands, one value at a time, and use the printed value literally in the next command. Put anything longer in a repo script, as **Worktree setup** does ([Workflow settings](repo-setup.md#3-the-workflow-settings)).
+In Claude Code, a session inside a worktree it entered with `EnterWorktree` refuses any command that may run git in a form it can't verify stays in that worktree: git inside `$(…)` or backticks, values from shell variables, heredocs, `sh -c` of a computed string, and long multi-line scripts. Run git and helpers like `devboard branch` as plain commands, one value at a time, and use the printed value literally in the next command. Put anything longer in a repo script, as **Worktree setup** does ([Workflow settings](workflow-settings.md)).
 
 ## sed -i under a read block
 
@@ -26,7 +26,7 @@ With `permissions.blockReadsOutsideWorkingDirectories` on, Claude Code can't tel
 
 ## Read block covers the plugin
 
-With `permissions.blockReadsOutsideWorkingDirectories` on, Claude Code refuses reads of the plugin's own skill files, docs, and templates in every mode, and the plugin's hook that approves them ([Hooks](repo-setup.md#1-the-plugin-comes-with-devboard)) cannot approve past it.
+With `permissions.blockReadsOutsideWorkingDirectories` on, Claude Code refuses reads of the plugin's own skill files, docs, and templates in every mode, and the plugin's hook that approves them ([Hooks](hooks.md#hooks)) cannot approve past it.
 
 ## Plans live on one machine
 

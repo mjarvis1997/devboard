@@ -18,6 +18,7 @@ Generated from the indexes of `docs/`; regenerate it with `bun plugin/templates/
 docs/
 ├─ guides/                       # Setting devboard up, using it day to day, and what each feature does.
 │  ├─ setup.md                   # Install devboard, give it a profile, set up a repo, and start the board for the first time.
+│  ├─ github.md                  # Give your sessions their own GitHub account and token, and apply the rulesets and repo settings that keep them off main.
 │  ├─ daily-usage.md             # Start and stop the board, start your own session, and take a ticket from Backlog to a merged PR.
 │  └─ features.md                # What each part of devboard does, with a link to its reference page.
 ├─ purpose.md                    # What devboard is for, the principles that define it, and what it deliberately does not do.

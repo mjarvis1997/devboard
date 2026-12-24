@@ -1,5 +1,5 @@
 // Where the bundled plugin is, and how a copy installed under its old name reads from Claude Code's settings files.
-// See plugin/docs/repo-setup.md#1-the-plugin-comes-with-devboard.
+// See plugin/docs/install.md.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
