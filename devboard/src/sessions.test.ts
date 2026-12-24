@@ -44,6 +44,18 @@ describe('Registry', () => {
     expect(r.list()).toHaveLength(2)
   })
 
+  test('restore puts back a finished review whose replacement could not stop it', () => {
+    const r = new Registry()
+    r.starting('review', '56', t0)
+    r.hook('Stop', '56', 'review', {}, t0)
+    const finished = r.live()[0]
+    expect(finished.state).toBe('idle')
+    r.starting('review', '56', t0)
+    expect(r.live()[0].state).toBe('starting')
+    r.restore(finished)
+    expect(r.live()).toEqual([finished])
+  })
+
   test('refine sessions are named by their issue', () => {
     const r = new Registry()
     r.starting('refine', '144', t0)
