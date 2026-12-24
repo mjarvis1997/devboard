@@ -27,6 +27,8 @@ The skills never set a project field by name. At each workflow moment they run `
 | `plan-started`, `plan-ready` | `/p` at its claim, and once the plan file is written (a re-plan fires both) |
 | `work-started`, `work-ready` | `/work` at its claim, and after the PR is marked ready |
 
+`refined` also records the issue as refined on this machine ([traces](traces.md#the-traces)), before the mapping runs: in any repo, with or without a config, and whatever `tracker` maps to it. It prints `#18 refined: recorded on this machine`, or a failure on stderr, still exiting 0.
+
 Each action is an object with one key:
 
 - `move`: `{ "field": "<name>", "option": "<name>" }` sets a single-select field of the `issues.project` board, adding the issue to the board first if it is not on it. `field` defaults to `Status`; field and option names match exactly.
