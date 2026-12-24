@@ -39,7 +39,8 @@ Errors and output:
 
 - Config errors: unknown moments, unknown action keys, empty strings, and an action the configured tracker kind can't run (`tracker.plan-started[0]: move is not supported by the <kind> tracker`).
 - `devboard track` prints one line per action (`#18 plan-started: Status → In Progress`, `… assigned mjarvis1997`, `… commented`), and a failed action as `#18 plan-started: Status → In Progress failed: <reason>` on stderr before going on to the next.
-- Exits 0 whenever the moment is known, so a skill never stops on a tracker error; 1 for an unknown moment.
+- In a session with `DEVBOARD_PORT` (one the board launched, or `rc` in a set-up repo), `track` then tells that board the moment ([server.md](server.md#moments)) and prints the line it answers with, such as `#56 review started (autoReview once)`; no board, an error, or no answer within 10 s prints nothing.
+- Exits 0 whenever the moment is known, so a skill never stops on a tracker error or an unreachable board; 1 for an unknown moment.
 
 Setting up the mapping:
 

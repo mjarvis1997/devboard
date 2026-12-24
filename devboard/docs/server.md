@@ -52,6 +52,17 @@ Other endpoints:
 - `POST /api/session { runner }` starts a [free session](sessions.md#free-sessions) with a runner named in the board's profile (`claude` without a profile): 400 for any other name. It claims nothing and skips every `/api/launch` check, so `GITHUB_USERNAME` is not needed. Two at once can pick the same number; the second then fails as already running.
 - `POST /api/stop { verb, issue }` kills a `plan`, `work`, `refine`, or `review` session's tmux session, and `{ verb: "session", issue: <n> }` a free session's.
 
+## Moments
+
+`POST /api/moment { moment, issue }` is how a skill's `devboard track <moment> <issue>` tells the board, best-effort, from a session with `DEVBOARD_PORT` ([trackers.md](trackers.md#tracker)). 400 for an unknown moment or issue id; every moment but `work-ready` gets `{ ok: true }` and nothing else.
+
+On `work-ready`, the board applies its profile's `autoReview` ([profiles.md](profiles.md)):
+
+- `off` (or no profile): `{ ok: true }`.
+- Otherwise it re-polls GitHub, so the PR's ready state is current, then runs the `review` launch checks above (your own issue, in `work_review`, no review already working). With `once`, a work PR already in `<state folder>/devboard-reviews.json` is skipped.
+- On a start it records `{ issue, pr, at }` there and launches the review in the background, since the launch waits for the harness; a launch that fails takes the record back out, so `once` tries again on the next ready.
+- It answers `{ ok: true, line }`, the line saying what it started or why it didn't (`#56 review started (autoReview once)`, or the refusal), which `track` prints. While GitHub is paused by the rate limit, the stage may still read `working`, so it is skipped with that reason; **Review** on the card still works.
+
 ## Serving
 
 A serve is one thing with one stop.

@@ -138,6 +138,10 @@ export interface Deps {
   files: () => ConfigFiles
   // git in the current directory, for the worktree commands.
   git: Git
+  // The board this session was launched from (DEVBOARD_PORT), if any.
+  boardPort: () => string | undefined
+  // Tells that board a moment; the line it answers with, or null. Never throws.
+  notifyBoard: (port: string, moment: string, issue: IssueId) => Promise<string | null>
 }
 
 export interface ConfigFiles {
@@ -193,6 +197,8 @@ const realDeps: Deps = {
   readFile: (path) => readFileSync(path, 'utf8'),
   configFile,
   git: (args) => run(['git', ...args], process.cwd()),
+  boardPort: () => process.env.DEVBOARD_PORT || undefined,
+  notifyBoard,
   files: () => {
     const root = findRepoRoot()
     return {
@@ -818,6 +824,9 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         username: actions.some((a) => 'assign' in a && a.assign === 'me') ? await deps.me().catch(() => undefined) : undefined,
       })
       for (const r of results) (r.ok ? deps.out : deps.err)(r.line)
+      const port = deps.boardPort()
+      const line = port ? await deps.notifyBoard(port, moment, issue) : null
+      if (line) deps.out(line)
       // Action failures are reported, never fatal, so a skill carries on.
       return 0
     }
@@ -895,6 +904,22 @@ function branchPrefix(deps: Deps): string {
   } catch (e) {
     if (e instanceof NoConfigError) return DEFAULT_BRANCH_PREFIX
     throw e
+  }
+}
+
+// Best-effort: no board, a slow one, or an error answer prints nothing. Long enough for the board to re-poll GitHub.
+export async function notifyBoard(port: string, moment: string, issue: IssueId, timeoutMs = 10_000): Promise<string | null> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/moment`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ moment, issue }),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const body = (await r.json()) as { line?: unknown }
+    return r.ok && typeof body.line === 'string' ? body.line : null
+  } catch {
+    return null
   }
 }
 

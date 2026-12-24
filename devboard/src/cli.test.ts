@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { plain } from './style'
-import { cli, cloneScript, configValue, linkLine, serverCommand, USAGE, type Deps } from './cli'
+import { cli, cloneScript, configValue, linkLine, notifyBoard, serverCommand, USAGE, type Deps } from './cli'
 import { ConfigError, DEFAULT_COMMIT_FORMAT, defaultConfig, NoConfigError, parseConfig, type Config } from './config'
 import pkg from '../package.json'
 import { GitHubClient } from './github/gh'
@@ -72,6 +72,8 @@ function stub(
     readFile: (path) => disk[path] ?? '',
     configFile: () => '/r/devboard.json',
     git: async () => { throw new Error('not in this test') },
+    boardPort: () => undefined,
+    notifyBoard: async () => { throw new Error('not in this test') },
     files: () => ({
       committed: '/r/devboard.json',
       user: '/h/.devboard/repos/o/r/devboard.json',
@@ -202,6 +204,45 @@ describe('cli helpers', () => {
     expect(await cli(['track', 'plan-ready', '252'], s.deps)).toBe(0)
     expect(await cli(['track', 'plan-ready', 'ENG-45'], s.deps)).toBe(0)
     expect([...s.out, ...s.err, ...s.calls]).toEqual([])
+  })
+
+  test('track tells the board the moment only with DEVBOARD_PORT, prints its line, and exits 0 whatever it says', async () => {
+    const s = stub()
+    const told: unknown[][] = []
+    s.deps.notifyBoard = async (...args) => {
+      told.push(args)
+      return '#56 review started (autoReview once)'
+    }
+    expect(await cli(['track', 'work-ready', '56'], s.deps)).toBe(0)
+    expect(told).toEqual([])
+    s.deps.boardPort = () => '20100'
+    expect(await cli(['track', 'work-ready', '56'], s.deps)).toBe(0)
+    expect(told).toEqual([['20100', 'work-ready', '56']])
+    expect(s.out).toEqual(['#56 review started (autoReview once)'])
+    s.deps.notifyBoard = async () => null
+    expect(await cli(['track', 'work-ready', '56'], s.deps)).toBe(0)
+    expect(s.out).toHaveLength(1)
+  })
+
+  test("notifyBoard posts the moment as JSON and returns the board's line; no board or an error answer is null", async () => {
+    const got: unknown[] = []
+    const board = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: async (req) => {
+        got.push([new URL(req.url).pathname, req.headers.get('content-type'), await req.json()])
+        return got.length === 1 ? Response.json({ ok: true, line: 'started' }) : Response.json({ error: 'no' }, { status: 500 })
+      },
+    })
+    try {
+      expect(await notifyBoard(String(board.port), 'work-ready', '56')).toBe('started')
+      expect(got).toEqual([['/api/moment', 'application/json', { moment: 'work-ready', issue: '56' }]])
+      expect(await notifyBoard(String(board.port), 'work-ready', '56')).toBeNull()
+    } finally {
+      board.stop(true)
+    }
+    // A port nothing listens on: refused at once.
+    expect(await notifyBoard('1', 'work-ready', '56', 500)).toBeNull()
   })
 
   test('track with an unknown moment exits 1 listing the moments', async () => {
