@@ -10,14 +10,14 @@ import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, 
 import { openBrowser, openUnlessPage } from './open'
 import { nowPlaying, STATIONS } from './radio'
 import { FREE_VERB, freeSessionName, nextFreeNumber } from './names'
-import { activeProfile, runnerByName, runnerForStage, type AutoReview } from './profiles'
-import { readReviews, shouldAutoReview, writeReviews } from './reviews'
+import { activeProfile, runnerByName, runnerForStage } from './profiles'
+import { onWorkReady, readReviews, writeReviews, type WorkReadyDeps } from './reviews'
 import { isMoment } from './tracker'
 import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readPlan } from './plans'
-import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollLocal, refresh, registry, startPolling, subscribe } from './state'
+import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollGithubFresh, pollLocal, refresh, registry, startPolling, subscribe } from './state'
 
 setupConfig()
 const PORT = dashboardPort()
@@ -148,12 +148,20 @@ async function runSession(v: Verb, n: IssueId): Promise<Started> {
     const serving = snap.stations.servers?.holder
     if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
     // The check let only an idle (finished) review through: the new one replaces it.
-    if (v === 'review' && registry.live().some((s) => s.name === name)) {
-      await stop('review', n).catch(() => undefined)
-      registry.remove(name)
-    }
+    const finished = v === 'review' ? registry.live().find((s) => s.name === name) : undefined
+    // Starting before the stop, so a click meanwhile sees a review running and is refused.
     registry.starting(v, n, new Date(), runnerForStage(activeProfile(), v).type)
     refresh()
+    if (finished) {
+      try {
+        await stop('review', n)
+      } catch (e) {
+        // Still running in tmux: keep it as it was, not adopted later as a review in progress.
+        registry.restore(finished)
+        refresh()
+        return { ok: false, status: 500, error: `could not stop the finished review session: ${message(e)}`, confirm: false }
+      }
+    }
     await launch(v, n)
     registry.launched(name)
   } catch (e) {
@@ -184,32 +192,16 @@ app.post('/api/launch', async (c) => {
 
 const REVIEWS_FILE = join(stateDir(), 'devboard-reviews.json')
 
-// What the board does with a skill's moment: on work-ready, the profile's autoReview. See docs/server.md#moments.
-async function onWorkReady(n: IssueId): Promise<string | null> {
-  let mode: AutoReview
-  try {
-    mode = activeProfile()?.autoReview ?? 'off'
-  } catch {
-    mode = 'off'
-  }
-  if (mode === 'off') return null
-  const ref = issueRef(n)
-  // So the PR's ready state is current; a paused poll keeps the last one.
-  await pollGithub()
-  const pr = getSnapshot().issues.find((i) => i.id === n)?.workPr
-  const record = readReviews(REVIEWS_FILE)
-  if (pr && !shouldAutoReview(mode, record, n, pr.number)) return `${ref} already reviewed once on PR #${pr.number} (autoReview once); no review started`
-  const check = await checkSession('review', n)
-  if (!check.ok || !pr) return `${check.ok ? `${ref} has no work PR` : check.reason}; no review started`
-  writeReviews(REVIEWS_FILE, [...record.filter((r) => !(r.issue === n && r.pr === pr.number)), { issue: n, pr: pr.number, at: new Date().toISOString() }])
-  // Launching waits for the harness, longer than the skill should wait on track.
-  void runSession('review', n).then((r) => {
-    if (r.ok) return
-    console.error(`automatic review of ${ref} failed to start: ${r.error}`)
-    // So once tries again on the next ready.
-    writeReviews(REVIEWS_FILE, readReviews(REVIEWS_FILE).filter((x) => !(x.issue === n && x.pr === pr.number)))
-  })
-  return `${ref} review started (autoReview ${mode})`
+const workReady: WorkReadyDeps = {
+  mode: () => activeProfile()?.autoReview ?? 'off',
+  poll: pollGithubFresh,
+  workPr: (n) => getSnapshot().issues.find((i) => i.id === n)?.workPr ?? null,
+  check: (n) => checkSession('review', n),
+  run: (n) => runSession('review', n),
+  read: () => readReviews(REVIEWS_FILE),
+  write: (record) => writeReviews(REVIEWS_FILE, record),
+  log: (line) => console.error(line),
+  now: () => new Date(),
 }
 
 // A skill's devboard track tells the board its moment.
@@ -219,7 +211,7 @@ app.post('/api/moment', async (c) => {
   if (typeof moment !== 'string' || !isMoment(moment) || n === null) return c.json({ error: 'expected { moment: <a tracker moment>, issue: <id> }' }, 400)
   if (moment !== 'work-ready') return c.json({ ok: true })
   try {
-    const line = await onWorkReady(n)
+    const line = await onWorkReady(n, workReady)
     return c.json(line ? { ok: true, line } : { ok: true })
   } catch (e) {
     return c.json({ error: message(e) }, 500)

@@ -133,7 +133,22 @@ function retrying(e: unknown, until: number): string {
   return `${message} (retrying at ${new Date(until).toLocaleTimeString()})`
 }
 
-export async function pollGithub() {
+let githubPoll: Promise<void> | null = null
+
+export function pollGithub(): Promise<void> {
+  githubPoll ??= fetchGithub().finally(() => {
+    githubPoll = null
+  })
+  return githubPoll
+}
+
+// A poll that starts after this call, not one already in flight that may predate a change just made on GitHub.
+export async function pollGithubFresh() {
+  await githubPoll
+  await pollGithub()
+}
+
+async function fetchGithub() {
   if (Date.now() < githubPausedUntil) return
   try {
     const [issues, prs] = await Promise.all([issueTracker().listIssues(), codeHost().listWorkPulls(config().branchPrefix)])

@@ -34,7 +34,7 @@ Servers stay one per repo, and share only a registry of which are running ([`src
 
 - the tmux session `<prefix>-<verb>-<issue>` already exists (or a launch of it is still starting);
 - `refine`: the issue's stage is not `todo`;
-- `review`: the stage is not `work_review` (no open, ready work PR), the issue is not assigned to `GITHUB_USERNAME` (reviews run only on your own issues), or a `review` session on it is live and not idle ("already reviewing"). An idle review session has posted, so it is stopped and replaced rather than refused;
+- `review`: the stage is not `work_review` (no open, ready work PR), the issue is not assigned to `GITHUB_USERNAME` (reviews run only on your own issues), or a `review` session on it is live and not idle ("already reviewing"). An idle review session has posted, so it is stopped and replaced rather than refused; the new session shows as starting before the stop, so a second click meanwhile is refused, and a stop that fails keeps the old session and answers 500;
 - `plan`/`work`/`refine`: the issue is assigned to someone other than `GITHUB_USERNAME`. Your own claim does not block, so resume and re-plan work. An unassigned open issue is not in the lanes, so it can't be launched from the board: take it with **Assign to me** in Backlog first;
 - `plan` while a `work` session is live on the issue, or `work` while a `plan` session on it is not idle: both edit the plan file, and an idle plan session has written its plan (the card hides the button too). Also `work` while a `review` session on it is not idle, since a Re-work turns the PR the review is reading back to draft;
 - `work` when this machine has no plan file for the issue and it has no open work PR ("plan it here first"). With an open work PR, **Resume** and **Re-work** launch without the plan and go by the PR's review feedback;
@@ -58,8 +58,8 @@ Other endpoints:
 
 On `work-ready`, the board applies its profile's `autoReview` ([profiles.md](profiles.md)):
 
-- `off` (or no profile): `{ ok: true }`.
-- Otherwise it re-polls GitHub, so the PR's ready state is current, then runs the `review` launch checks above (your own issue, in `work_review`, no review already working). With `once`, a work PR already in `<state folder>/devboard-reviews.json` is skipped.
+- `off` (or no profile): `{ ok: true }`. A profiles file it can't read answers with a line saying so and starts nothing.
+- Otherwise it re-polls GitHub with a poll that starts after the moment arrived (waiting out one already in flight, which may predate the ready), so the PR's ready state is current, then runs the `review` launch checks above (your own issue, in `work_review`, no review already working). With `once`, a work PR already in `<state folder>/devboard-reviews.json` is skipped.
 - On a start it records `{ issue, pr, at }` there and launches the review in the background, since the launch waits for the harness; a launch that fails takes the record back out, so `once` tries again on the next ready.
 - It answers `{ ok: true, line }`, the line saying what it started or why it didn't (`#56 review started (autoReview once)`, or the refusal), which `track` prints. While GitHub is paused by the rate limit, the stage may still read `working`, so it is skipped with that reason; **Review** on the card still works.
 

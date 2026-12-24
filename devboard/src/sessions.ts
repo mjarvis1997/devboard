@@ -115,6 +115,12 @@ export class Registry {
     this.save()
   }
 
+  // Puts a session back as it was, when replacing it failed.
+  restore(session: Session) {
+    this.sessions.set(session.name, session)
+    this.save()
+  }
+
   remove(name: string) {
     this.sessions.delete(name)
     this.save()
