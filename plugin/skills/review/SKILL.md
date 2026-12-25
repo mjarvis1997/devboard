@@ -7,11 +7,11 @@ description: Review an issue's ready work PR and post one GitHub comment review 
 
 `/devboard:review <issue-number>`
 
-Reviews the work PR `/devboard:work` opened for an issue and posts one comment review on it: inline comments on lines of the diff, each marked a blocker or a suggestion, and a summary headed by its verdict: approved when there are no blockers, changes requested otherwise. It reads; it never changes the branch. On GitHub the review is always a comment review, never an approval or a change request, and the verdict is only words, since the PR's author is usually the same account and GitHub refuses those on your own PR. A human reads it and follows with **Re-work** or a merge, as with any review ([Review](../../docs/workflow.md#review)).
+Reviews the work PR `/devboard:work` opened for an issue and posts one comment review on it: inline comments on the diff, each a blocker or a suggestion, and a summary headed by its verdict, approved when there are no blockers and changes requested otherwise. It never changes the branch, and on GitHub the verdict is only words ([Review](../../docs/workflow.md#review)).
 
-It often runs unattended, started by the board's **Review** button or by the profile's `autoReview` when the work session marks the PR ready. So it asks nothing: a question that needs a person is a blocker in the review, so the verdict is changes requested until someone answers it.
+It often runs unattended, so it asks nothing: a question that needs a person is a blocker.
 
-Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its **Verify** and **Docs** keys ([workflow-settings.md](../../docs/repo-config.md#workflow-settings)).
+Run `devboard config workflow` once and use its **Verify** and **Docs** keys ([Workflow settings](../../docs/repo-config.md#workflow-settings)); the shared rules are in [Session conventions](../../docs/conventions.md).
 
 ## 1. Preconditions
 
@@ -20,21 +20,19 @@ command -v devboard
 devboard auth
 ```
 
-If `devboard` is not on `PATH`, stop and point at [install.md](../../docs/install.md#the-cli). If `devboard auth` exits 1, stop and report the fix it prints.
+Stop on a failure, as [Preconditions](../../docs/conventions.md#preconditions) says.
 
-Run `devboard pr find <issue> --open` on its own. It prints the issue's open work PR as JSON (`number`, `url`, `draft`, `branch`), or nothing. Stop with one line if it prints nothing ("nothing to review: #<issue> has no open work PR") or if `draft` is true ("nothing to review: the PR is a draft"). `<pr>` and `<branch>` below are its `number` and `branch`.
+Run `devboard pr find <issue> --open` on its own; it prints the issue's open work PR as JSON (`number`, `url`, `draft`, `branch`), or nothing. Stop with one line if it prints nothing ("nothing to review: #<issue> has no open work PR") or if `draft` is true ("nothing to review: the PR is a draft"). `<pr>` and `<branch>` below are its `number` and `branch`.
 
 ## 2. Worktree
 
-Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches, then adds `.devboard/worktrees/review-<issue>` detached at the PR's head, or prints an existing one unchanged. Make the printed path the session's working directory for everything after (in Claude Code, `EnterWorktree` with `path` set to it; in a harness without such a tool, `cd` there and run every later command from it). Then, whether the worktree is new or left from an earlier review (`worktree add` doesn't say, and doesn't fetch for an existing one), refresh both refs the diff reads and move it to the PR's head: `git fetch origin main <branch> && git reset --hard origin/<branch>`.
-
-Run the repo's **Worktree setup** commands only if you will run the **Verify** checks.
+Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches and adds the worktree detached at the PR's head, or prints an existing one unchanged. Enter it as [Worktrees](../../docs/conventions.md#worktrees) describes, running **Worktree setup** only if you will run the **Verify** checks. Then, new or left from an earlier review (`worktree add` doesn't say, and doesn't fetch for an existing one), refresh both refs the diff reads and move to the PR's head: `git fetch origin main <branch> && git reset --hard origin/<branch>`.
 
 ## 3. Read
 
 - The issue: `devboard issue view <issue>`, for what was asked and its Decisions.
 - The plan, when this machine has it: the file `devboard plan path <issue>` prints. Its Scope, Decisions, and steps are what the PR should do. Without it, go by the issue and the PR body.
-- Earlier feedback: `devboard pr feedback <pr>`, so the review doesn't repeat what a reviewer already said or ask for what a later commit already fixed.
+- Earlier feedback: `devboard pr feedback <pr>`, so the review doesn't repeat a reviewer or ask for what a later commit fixed.
 - The change: `git diff origin/main...HEAD` and `git log --oneline origin/main..HEAD`, then the surrounding code of whatever the diff touches.
 - The repo's rules: its agent instructions (such as `CLAUDE.md` or `AGENTS.md`) and the docs the **Docs** key names.
 
@@ -48,7 +46,7 @@ Look for, in this order:
 
 Optionally run the **Verify** checks for the areas the diff touches, and report a failure as a finding with its output.
 
-Only raise what you would defend: a finding names the problem and why it matters, and suggests a fix when one is clear. Leave out style preferences the repo's rules don't state.
+Raise only what you would defend: a finding names the problem and why it matters, and suggests a fix when one is clear. Leave out style preferences the repo's rules don't state.
 
 Give each finding one category:
 
@@ -110,6 +108,6 @@ EOF
 
 Never commit, push, approve, request changes, edit the PR body, or mark the PR draft: the review is the whole output.
 
-Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove review-<issue>`.
+[Leave the worktree](../../docs/conventions.md#worktrees) and run `devboard worktree remove review-<issue>`.
 
 Print one line, `#<issue> reviewed: <PR url> (<approved | changes requested>, <b> blockers, <s> suggestions)`, with the URL bare so it is clickable, and stop.
