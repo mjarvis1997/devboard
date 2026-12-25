@@ -31,7 +31,7 @@ Details: [starting and stopping](../../devboard/docs/starting.md), [settings](..
 5. **Serve** (optional). Click **Serve** to run the branch's dev servers and try it, then **Stop serving**.
 6. **Review.** Review the PR on GitHub. To have Claude change something, leave comments and click **Re-work**. Otherwise merge it: the issue closes and the card moves to Recently completed.
 
-The workflow behind these buttons: [the plugin's lifecycle](../../plugin/docs/lifecycle.md). Every button and what it needs: [the board](../../devboard/docs/board.md).
+The workflow behind these buttons: [the plugin's workflow](../../plugin/docs/workflow.md). Every button and what it needs: [the board](../../devboard/docs/board.md).
 
 ## Waiting on you
 

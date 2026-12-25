@@ -7,7 +7,7 @@ description: Review an issue's ready work PR and post one GitHub comment review 
 
 `/devboard:review <issue-number>`
 
-Reviews the work PR `/devboard:work` opened for an issue and posts one comment review on it: inline comments on lines of the diff, each marked a blocker or a suggestion, and a summary headed by its verdict: approved when there are no blockers, changes requested otherwise. It reads; it never changes the branch. On GitHub the review is always a comment review, never an approval or a change request, and the verdict is only words, since the PR's author is usually the same account and GitHub refuses those on your own PR. A human reads it and follows with **Re-work** or a merge, as with any review ([Review](../../docs/review.md)).
+Reviews the work PR `/devboard:work` opened for an issue and posts one comment review on it: inline comments on lines of the diff, each marked a blocker or a suggestion, and a summary headed by its verdict: approved when there are no blockers, changes requested otherwise. It reads; it never changes the branch. On GitHub the review is always a comment review, never an approval or a change request, and the verdict is only words, since the PR's author is usually the same account and GitHub refuses those on your own PR. A human reads it and follows with **Re-work** or a merge, as with any review ([Review](../../docs/workflow.md#review)).
 
 It often runs unattended, started by the board's **Review** button or by the profile's `autoReview` when the work session marks the PR ready. So it asks nothing: a question that needs a person is a blocker in the review, so the verdict is changes requested until someone answers it.
 

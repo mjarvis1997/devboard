@@ -69,10 +69,10 @@ test('every relative link and anchor in the docs and skills resolves', () => {
 
 test('the check catches a dead file and a dead anchor', () => {
   const file = join(REPO, 'plugin/skills/work/SKILL.md')
-  const text = '[ok](../../docs/limits.md#sed--i-under-a-read-block) [file](../../docs/nope.md) [anchor](../../docs/limits.md#nope) [self](#nope) [log](/limits.md) [abs](https://x/y.md#z) `[code](gone.md)`'
+  const text = '[ok](../../docs/conventions.md#editing-files) [file](../../docs/nope.md) [anchor](../../docs/conventions.md#nope) [self](#nope) [log](/conventions.md) [abs](https://x/y.md#z) `[code](gone.md)`'
   expect(brokenLinks(file, text, join(REPO, 'plugin/docs'), read)).toEqual([
     'plugin/skills/work/SKILL.md: ../../docs/nope.md (no such file)',
-    'plugin/skills/work/SKILL.md: ../../docs/limits.md#nope (no such heading)',
+    'plugin/skills/work/SKILL.md: ../../docs/conventions.md#nope (no such heading)',
     'plugin/skills/work/SKILL.md: #nope (no such heading)',
   ])
 })

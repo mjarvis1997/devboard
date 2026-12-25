@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-25
+* **Plugin workflow pages merged**: [Claude ticket workflow](/dev/claude-ticket-workflow.md), [daily usage](/guides/daily-usage.md) and [purpose](/purpose.md) link the plugin's new workflow and session conventions pages.
+
 ## 2026-12-24
 * **Review skill**: [Claude ticket workflow](/dev/claude-ticket-workflow.md) lists the plugin's new review skill.
 * **Refined cards**: [daily usage](/guides/daily-usage.md) says the **Refine** button goes away once the issue is refined.

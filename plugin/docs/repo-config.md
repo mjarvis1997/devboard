@@ -19,13 +19,13 @@ The skills work in a repo with no `devboard.json` when its `origin` is on GitHub
 | Key | What |
 | --- | --- |
 | `issues`, `code` | Required. The tracker and code host: `"issues": { "kind": "github", "project": "<board title>" }` and `"code": { "kind": "github" }`; `project` is the GitHub project the tracker's `move` actions write to |
-| `tracker` | Maps [moments](tracker-moments.md) to actions on the board and issue; without it the skills write nothing to the board. `/devboard:setup` builds it from the board's states ([Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)) |
+| `tracker` | Maps [moments](conventions.md#moments) to actions on the board and issue; without it the skills write nothing to the board. `/devboard:setup` builds it from the board's states ([Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)) |
 | `sessionPrefix` | Unique among the machine's repos (for example `app` and `shop`), so tmux sessions don't collide |
 | `branchPrefix` | Default `claude/`: the prefix of every branch the skills push. The board finds work PRs by it, so a team sharing a board commits it or agrees on one value; differing per-user configs can't see each other's work PRs |
 | `stations.servers` | `up`, `down`, `appPort`, for `/devboard:serve`; without it serve replies the repo has nothing to serve. `up` and `down` usually run `dev-stack.sh` ([Setup output](setup-output.md)) |
 
 - No port: the board's port is a per-user [setting](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/settings.md) in `~/.devboard/settings.json` (default 20000), the same for every repo, so one board runs at a time.
-- Nothing about tokens or accounts ([Launching](launching.md#account)).
+- Nothing about tokens or accounts ([Launching](conventions.md#account-and-main)).
 - The app's own ports, compose project, and lock dir must be unique per repo too.
 - The frontend dev server must listen on all interfaces and accept `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`), so a served branch opens from a phone. Setup doesn't edit the frontend's config; its report states this when the repo has servers.
 

@@ -8,7 +8,7 @@ tags: [devboard, board, ui]
 
 # The board
 
-The board is a dashboard on your machine for the [ticket workflow](../../plugin/docs/lifecycle.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills (`/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`). GitHub stays the record; the board is the control plane and the monitor.
+The board is a dashboard on your machine for the [ticket workflow](../../plugin/docs/workflow.md): it shows each open issue's stage, which sessions are live and what they are blocked on, and launches sessions running the plugin's skills (`/devboard:refine`, `/devboard:p`, `/devboard:work`, `/devboard:serve`). GitHub stays the record; the board is the control plane and the monitor.
 
 ## The page
 
