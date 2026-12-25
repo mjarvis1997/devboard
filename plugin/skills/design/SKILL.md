@@ -7,7 +7,7 @@ description: Draw two to four distinct directions for a UI element on a design c
 
 `/devboard:design <element and goal>`
 
-The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, or GitHub write, and no code edit. That makes it the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it. Where it sits in the flow is in [design-step.md](../../docs/workflow.md#design-step); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/repo-config.md#workflow-settings)).
+The input is a UI element plus the feedback or goal ("the issue card; the claim and stage are hard to tell apart"). The output is a pick and a canvas link, nothing else: no worktree, branch, commit, GitHub write, or code edit, so it is the same step whether a user types it or [`work`](../work/ticket.md), [`p`](../p/SKILL.md), or [`refine`](../refine/SKILL.md) runs it ([Design step](../../docs/workflow.md#design-step)). Run `devboard config workflow` once and use its keys ([Workflow settings](../../docs/repo-config.md#workflow-settings)).
 
 ## When a caller runs it
 
@@ -16,7 +16,7 @@ A skill runs this step when both hold:
 - The question is about look and feel: layout, colour, type, spacing, visual hierarchy, a component's shape or states.
 - The answer is open: "the design is not great", "this feels cramped", "what should the empty state look like".
 
-Do not run it when the feedback names the fix ("make the button blue", "use the smaller heading"): that is just done. Do not run it when nothing visual is being decided. When it applies, run it without asking "shall I draw options?" first.
+Not when the feedback names the fix ("make the button blue"), which is just done, or when nothing visual is being decided. When it applies, run it without asking "shall I draw options?" first.
 
 ## 1. Can this session publish?
 
@@ -24,11 +24,11 @@ Before anything else, check that the session has a tool that publishes a design 
 
 ## 2. Ground it
 
-Find the element in the code, using the repo's docs map (**Docs**) when the place is not obvious. Read the tokens it uses from the repo: colours, type (families, sizes, weights), spacing, radii, shadows, in whatever holds them (CSS variables, a theme file, a Tailwind config, component styles). Note the states that matter for the goal: closed and open, empty, hover, selected, error, narrow width. Use the real values; never invent a palette.
+Find the element in the code, through the repo's docs map (**Docs**) when the place is not obvious. Read the tokens it uses: colours, type (families, sizes, weights), spacing, radii, shadows, wherever they live (CSS variables, a theme file, a Tailwind config, component styles). Note the states that matter for the goal: closed and open, empty, hover, selected, error, narrow width. Use the real values; never invent a palette.
 
 ## 3. Draw
 
-Follow what `guide` returned to create the canvas. The canvas type and its file layout belong to the connector and vary by account, so do not hard-code a type slug or the steps after it.
+Create the canvas as `guide` says. The canvas type and file layout belong to the connector and vary by account, so do not hard-code a type slug or the steps after it.
 
 Put two to four directions on the canvas:
 
@@ -40,7 +40,7 @@ A frame of the current design is welcome when it helps the comparison; it is not
 
 ## 4. Ask
 
-Ask the user once (in Claude Code, `AskUserQuestion`). The question text carries the canvas URL as a bare link, since earlier text may not be on screen while the question is open. The options are the directions by name, the recommended one first, each description its trade-off. A free-text answer (Claude Code's built-in "Other") covers "none of these" and mixes. In a harness with no question tool, ask in one message with the link and the directions as numbered options, recommended first, and wait for the answer.
+Ask the user once (in Claude Code, `AskUserQuestion`), with the canvas URL as a bare link in the question text, since earlier text may be off screen while it is open. The options are the directions by name, the recommended one first, each description its trade-off. A free-text answer (Claude Code's built-in "Other") covers "none of these" and mixes. In a harness with no question tool, ask in one message with the link and the directions as numbered options, recommended first, and wait for the answer.
 
 ## 5. Stop with the pick
 

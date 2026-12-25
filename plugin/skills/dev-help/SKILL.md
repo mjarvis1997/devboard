@@ -21,5 +21,5 @@ devboard rc  (_rc)                    Claude Code as your profile with Remote Co
 devboard doctor                       check this machine and repo are set up, with fixes
 
 flow: issue → refine N → plan N → read plan, click Work → work N → review N → serve N → merge work PR
-docs: the devboard plugin's docs/lifecycle.md, and this repo's settings (devboard config workflow)
+docs: the devboard plugin's docs/workflow.md, and this repo's settings (devboard config workflow)
 ```
