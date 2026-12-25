@@ -49,7 +49,7 @@ Each step section must stand on its own: a fresh session given only the plan's t
 
 ## Tracking progress
 
-- When you finish the work for a step (its tasks are done and its **Verification** checks pass), tick it in the Steps checklist: `- [✅] [3. ...](#step-3)`. Use the Edit tool, not `sed -i` ([Limits](../../docs/limits.md#sed--i-under-a-read-block)). Do this as you go: the board reads progress from these ticks.
+- When you finish the work for a step (its tasks are done and its **Verification** checks pass), tick it in the Steps checklist: `- [✅] [3. ...](#step-3)`. Use the Edit tool, not `sed -i` ([Limits](../../docs/conventions.md#editing-files)). Do this as you go: the board reads progress from these ticks.
 - A step you could not finish stays unticked; say what is missing in its **Notes** so the next session can pick it up.
 - When a plan changes mid-flight (a step is split, dropped, or reordered), update the step sections and the checklist together so they never disagree.
 - A finished plan stays where it is, as history; the board still links it from the done card.

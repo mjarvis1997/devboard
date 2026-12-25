@@ -7,7 +7,7 @@ description: Question the user about an under-specified GitHub issue until its p
 
 `/devboard:refine <issue-number>`
 
-Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [lifecycle.md](../../docs/lifecycle.md); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
+Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [lifecycle.md](../../docs/workflow.md); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 Needs no worktree, branch, or checkout changes: it reads code and edits the issue only.
 
@@ -65,4 +65,4 @@ A `devboard issue` or `devboard pr` write that exits 3 means the repo's tracker 
 
 ## 6. Report and stop
 
-One or two lines: the outcome and the links. Then hand off to devboard as [handing-off.md](../../docs/handing-off.md) describes: when ready, link the issue's card and name **Plan**; when split, link each child's card. Never plan or implement.
+One or two lines: the outcome and the links. Then hand off to devboard as [handing-off.md](../../docs/conventions.md#handing-off) describes: when ready, link the issue's card and name **Plan**; when split, link each child's card. Never plan or implement.

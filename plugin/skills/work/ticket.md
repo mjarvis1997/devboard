@@ -4,7 +4,7 @@
 
 Implements the plan `/p <issue>` wrote to this machine's plan folder. Starting work is the approval: the user clicks **Work** on the card, and nothing records it. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the worktree, branch, and PR around it. It ends with an open PR against `main` whose merge is the approval of the work and closes the issue. It never merges and never pushes `main`.
 
-The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
+The full lifecycle and guardrails are in [lifecycle.md](../../docs/workflow.md) and [guardrails.md](../../docs/workflow.md#guardrails). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## 1. Preconditions
 
@@ -60,7 +60,7 @@ If the branch already exists on `origin`, this is a resume: `git fetch origin <p
 
 Work the steps as [SKILL.md](./SKILL.md) describes, with these additions per step:
 
-- Commit the step, one commit per step, with the subject the repo's **Commit format** gives for the step title. Without one, that is `#<issue>: (<area>) <step title>`, with `<area>` from the repo's **Commit areas** (drop `(<area>) ` when it has none; see [Commit messages](../../docs/commit-messages.md)). Tick the step ✅ in `<plan>` once its commit is made; devboard reads progress from the ticks.
+- Commit the step, one commit per step, with the subject the repo's **Commit format** gives for the step title. Without one, that is `#<issue>: (<area>) <step title>`, with `<area>` from the repo's **Commit areas** (drop `(<area>) ` when it has none; see [Commit messages](../../docs/conventions.md#commit-messages)). Tick the step ✅ in `<plan>` once its commit is made; devboard reads progress from the ticks.
 - A step that cannot be finished as planned stays unticked; say what is missing and why in its **Notes** in the plan, and in the final PR comment (section 6).
 - Rebase onto the latest `main`, then push (section 5).
 - Anything **Verify** says the reviewer must know (such as a schema change pushed on their next start) goes in the PR body.
@@ -108,7 +108,7 @@ When every step is ✅ (or blocked and noted):
 1. Run the final checks as [SKILL.md](./SKILL.md) describes. The plan file stays where it is.
 2. Rebase and push as in section 5, then mark the PR ready: `devboard pr ready <pr>`. Leave the PR draft if any step is blocked.
 3. Post a final PR comment (`devboard pr comment <pr> --body-file <file>`) listing the steps, any blocked step and why, and how to try the branch. End it with a **Try it** section: **Serve** on the issue's devboard card (localhost or remote URL), then the repo's **Try it** commands for running it on your machine, each with its own comment line, in a `bash` block. Include an optional **Try it** command (such as reinstalling dependencies) only when this branch needs it. Without a **Try it** key, name only **Serve**. Then fire `devboard track work-ready <issue>`, after the comment so an automatic review reads it; leave it unfired if any step is blocked.
-4. Tell the user in one line, #<issue> ready for review: <PR url>, with the URL bare so it is clickable, plus any blocked step. Then hand off to devboard as [handing-off.md](../../docs/handing-off.md) describes: link the issue's card and name **Serve**.
+4. Tell the user in one line, #<issue> ready for review: <PR url>, with the URL bare so it is clickable, plus any blocked step. Then hand off to devboard as [handing-off.md](../../docs/conventions.md#handing-off) describes: link the issue's card and name **Serve**.
    Before that, if the dev stack is already serving this issue, refresh it to the pushed commit as the `serve` skill's [Refresh a running stack](../serve/SKILL.md#refresh-a-running-stack) describes, and add a link to the page the change is on ([Linking the page](../serve/SKILL.md#linking-the-page)), remote and localhost, instead of naming **Serve**.
 5. Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove work-<issue>`. The branch is on GitHub, so the local copy is disposable.
 

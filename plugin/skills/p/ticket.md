@@ -4,7 +4,7 @@
 
 Produces a plan for a GitHub issue as a local file the board shows. Everything in [SKILL.md](./SKILL.md) still applies; this file adds the issue and the board. It never implements anything, and it pushes nothing: no branch, no commit, no PR, no issue comment. Implementation is `/devboard:work <issue>`, which the user starts by clicking **Work** on the card; that click is the approval.
 
-The full lifecycle and guardrails are in [lifecycle.md](../../docs/lifecycle.md) and [guardrails.md](../../docs/guardrails.md). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
+The full lifecycle and guardrails are in [lifecycle.md](../../docs/workflow.md) and [guardrails.md](../../docs/workflow.md#guardrails). Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
 
 ## 1. Preconditions and worktree
 
@@ -72,6 +72,6 @@ Tell the user in one paragraph what the plan does, how many steps it has, and wh
 
 Leave the worktree: return to the repo root (in Claude Code, `ExitWorktree` with `action: "keep"`, since it doesn't remove a worktree entered by path), then run `devboard worktree remove plan-<issue>`. It holds no changes.
 
-End the report by handing off to devboard as [handing-off.md](../../docs/handing-off.md) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `remote=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
+End the report by handing off to devboard as [handing-off.md](../../docs/conventions.md#handing-off) describes, with the plan page: run `devboard link --plan <issue>` and give the URLs it prints (`local=` and `remote=`, bare and labelled), and say it's **Work** to approve the plan and start the work, or **Re-plan** to change it.
 
 Then stop. Do not start implementing, do not merge, do not touch `main`.

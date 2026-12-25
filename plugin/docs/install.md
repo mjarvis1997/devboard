@@ -14,7 +14,7 @@ The devboard package carries the plugin, so installing devboard is the whole ins
 
 - The ticket flows write their GitHub traces (tracker moments, branch names) through the `devboard` CLI, so it must be on `PATH`; the skills stop if it is not. Install: devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/install.md).
 - The dashboard is optional: the skills only need the CLI, and the hooks do nothing when no devboard is listening.
-- Each dev, once per machine (once per account on a shared one), adds `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc`, and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md) ([Launching](launching.md#account)). That gives `_rc` (a session as the profile, with the repo's board started first), `_devboard`, `_check`, and `_reset` in every repo, so a repo needs no launcher script or aliases. Then `devboard doctor` in the repo shows what is left.
+- Each dev, once per machine (once per account on a shared one), adds `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc`, and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md) ([Launching](conventions.md#account-and-main)). That gives `_rc` (a session as the profile, with the repo's board started first), `_devboard`, `_check`, and `_reset` in every repo, so a repo needs no launcher script or aliases. Then `devboard doctor` in the repo shows what is left.
 
 ## The plugin
 

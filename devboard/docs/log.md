@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-25
+* **Plugin workflow pages merged**: [board](/board.md) and [cli](/cli.md) link the plugin's new workflow and session conventions pages.
+
 ## 2026-12-24
 * **Idle review replace**: replacing an idle review that already exited in tmux launches the new one instead of answering 500, and a failure before the old session is gone (such as an unreadable profile) keeps it as it was, in [Launching](/server.md#launching-claims-and-release).
 * **Review rework**: on `work-ready` the board waits out a GitHub poll already in flight and polls again, and says when it can't read the profiles file; replacing an idle review shows the new session as starting before the stop, and a failed stop keeps the old one; a multi-line inline comment on removed lines sends `start_side`, and a 422 with no inline comments keeps GitHub's message, in [Server](/server.md#moments) and [Launching](/server.md#launching-claims-and-release).

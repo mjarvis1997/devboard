@@ -18,7 +18,7 @@ command -v devboard
 devboard config --raw stations.servers.up
 ```
 
-If `devboard` is not on `PATH`, stop and point at [install.md](../../docs/install.md#the-cli). If the config lookup exits 1, the repo has no servers station: reply in one line that this repo has nothing to serve, and stop. Otherwise it prints the `up` command; run it as written below, not through `sh -c "$(…)"`, which a worktree session refuses ([limits.md](../../docs/limits.md#worktree-sessions-refuse-untraceable-git)).
+If `devboard` is not on `PATH`, stop and point at [install.md](../../docs/install.md#the-cli). If the config lookup exits 1, the repo has no servers station: reply in one line that this repo has nothing to serve, and stop. Otherwise it prints the `up` command; run it as written below, not through `sh -c "$(…)"`, which a worktree session refuses ([limits.md](../../docs/conventions.md#shell-commands-in-a-worktree)).
 
 ## Start
 
