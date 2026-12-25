@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-25
+* **Plugin setup pages merged**: [setup](/guides/setup.md) and [GitHub account and settings](/guides/github.md) link the plugin's new setup page.
 * **Plugin workflow pages merged**: [Claude ticket workflow](/dev/claude-ticket-workflow.md), [daily usage](/guides/daily-usage.md) and [purpose](/purpose.md) link the plugin's new workflow and session conventions pages.
 
 ## 2026-12-24

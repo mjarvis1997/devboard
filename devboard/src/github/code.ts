@@ -166,15 +166,15 @@ export class GitHubCodeHost implements CodeHost {
     const review = rules.find((r) => r.type === 'pull_request')
     optional.push((review?.parameters?.required_approving_review_count ?? 0) >= 1
       ? ok('main ruleset', 'PR with an approving review required')
-      : info('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (plugin/docs/repo-settings.md)'))
+      : info('main ruleset', 'main does not require an approving review', 'a repo admin applies templates/ruleset-main.json (plugin/docs/setup.md#repo-settings)'))
     // A branch name outside the prefix: the bot-branches ruleset blocks creating or updating it.
     const probe = json<{ type: string }[]>((await gh(['api', `repos/${nwo}/rules/branches/devboard-doctor-probe`])).stdout) ?? []
     optional.push(probe.some((r) => r.type === 'creation' || r.type === 'update')
       ? ok('bot-branches ruleset', `only ${ctx.branchPrefix}* branches writable`)
-      : info('bot-branches ruleset', `branches outside ${ctx.branchPrefix}* are writable`, 'a repo admin applies templates/ruleset-bot-branches.json with the branch prefix (plugin/docs/repo-settings.md)'))
+      : info('bot-branches ruleset', `branches outside ${ctx.branchPrefix}* are writable`, 'a repo admin applies templates/ruleset-bot-branches.json with the branch prefix (plugin/docs/setup.md#repo-settings)'))
     optional.push(repo.deleteBranchOnMerge
       ? ok('delete branch on merge')
-      : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', 'a repo admin turns on Automatically delete head branches (plugin/docs/repo-settings.md)'))
+      : info('delete branch on merge', repo.deleteBranchOnMerge === false ? 'off' : 'could not read the setting', 'a repo admin turns on Automatically delete head branches (plugin/docs/setup.md#repo-settings)'))
     return { required, optional, account: { login, repo: nwo } }
   }
 

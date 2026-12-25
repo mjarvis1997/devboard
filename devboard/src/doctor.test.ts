@@ -104,7 +104,7 @@ describe('doctor', () => {
     expect(await line('bot-branches ruleset', { 'api repos/o/r/rules/branches/devboard-doctor-probe': null })).toMatchObject({ status: 'info', group: 'optional' })
     expect(await line('delete branch on merge', {})).toMatchObject({ status: 'ok', group: 'optional' })
     const repo = (extra: object) => ({ 'repo view': JSON.stringify({ owner: { login: 'o' }, name: 'r', viewerPermission: 'WRITE', ...extra }) })
-    expect(await line('delete branch on merge', repo({ deleteBranchOnMerge: false }))).toMatchObject({ status: 'info', detail: 'off', hint: 'a repo admin turns on Automatically delete head branches (plugin/docs/repo-settings.md)' })
+    expect(await line('delete branch on merge', repo({ deleteBranchOnMerge: false }))).toMatchObject({ status: 'info', detail: 'off', hint: 'a repo admin turns on Automatically delete head branches (plugin/docs/setup.md#repo-settings)' })
     expect(await line('delete branch on merge', repo({}))).toMatchObject({ status: 'info', detail: 'could not read the setting' })
   })
 

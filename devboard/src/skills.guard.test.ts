@@ -34,7 +34,7 @@ test('the check catches a gh command', () => {
   expect(ghLines('x.md', 'run `gh pr list --state open`\ngh auth status\nghost text\n$GITHUB_USERNAME')).toHaveLength(3)
 })
 
-// Repo settings live only in devboard.json's workflow (plugin/docs/workflow-settings.md), never a CLAUDE.md section.
+// Repo settings live only in devboard.json's workflow (plugin/docs/repo-config.md#workflow-settings), never a CLAUDE.md section.
 const NO_TICKET_WORKFLOW = ['skills', 'docs', 'templates']
 
 function ticketWorkflowLines(file: string, text: string): string[] {

@@ -52,7 +52,7 @@ At the root of the repo the workflow should run in, start a session with `_rc` a
 /devboard:setup
 ```
 
-It maps the workflow's moments onto the project board's states, writes the devboard config (per-user by default, so nothing is committed, or a committed `devboard.json`), suggests the repo's GitHub settings, shows the diff before committing, and lists the manual steps left. [Setup output](../../plugin/docs/setup-output.md) describes what it writes, and [GitHub account and settings](github.md) the settings it suggests. A new project can skip this by starting from the [web-db-factory](https://github.com/aambrioso01/web-db-factory) template.
+It maps the workflow's moments onto the project board's states, writes the devboard config (per-user by default, so nothing is committed, or a committed `devboard.json`), suggests the repo's GitHub settings, shows the diff before committing, and lists the manual steps left. [Setting up a repo](../../plugin/docs/setup.md) describes what it writes, and [GitHub account and settings](github.md) the settings it suggests. A new project can skip this by starting from the [web-db-factory](https://github.com/aambrioso01/web-db-factory) template.
 
 ## 5. Check and start
 

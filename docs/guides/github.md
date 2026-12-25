@@ -25,7 +25,7 @@ Check it by running `devboard doctor` inside `_rc`.
 
 ## 2. Repo settings
 
-A repo admin does these; `/devboard:setup` only suggests them. What each one enforces: [repo settings](../../plugin/docs/repo-settings.md).
+A repo admin does these; `/devboard:setup` only suggests them. What each one enforces: [repo settings](../../plugin/docs/setup.md#repo-settings).
 
 1. **Protect `main`.** In the repo's **Settings → Rules → Rulesets → New ruleset → Import a ruleset**, choose [`ruleset-main.json`](../../plugin/templates/ruleset-main.json). To make CI a required check, first append [`ruleset-required-check.json`](../../plugin/templates/ruleset-required-check.json) to its `rules`, with your CI job's name.
 2. **Keep the bot on its branches** (optional, only when everyone who merges is an admin). Edit the `exclude` pattern in [`ruleset-bot-branches.json`](../../plugin/templates/ruleset-bot-branches.json) if your branch prefix isn't `claude/`, then import it the same way.
