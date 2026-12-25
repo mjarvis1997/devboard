@@ -2,7 +2,7 @@
 # Prepare a fresh worktree for a Claude session: the `workflow.worktreeSetup` step. Run from the worktree root.
 # A script, because worktree-isolated sessions refuse `$(git …)` in a command line.
 # From the devboard plugin's templates/worktree-setup.sh: edit only the settings block.
-# Lives in bin/dev/ with a committed devboard.json, or next to a per-user one (plugin docs/setup-output.md).
+# Lives in bin/dev/ with a committed devboard.json, or next to a per-user one (plugin docs/setup.md).
 set -euo pipefail
 
 # --- settings ---------------------------------------------------------------

@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-25
+* **Plugin setup pages merged**: [configuration](/configuration.md) and [doctor](/doctor.md) link the plugin's merged repo config and setup pages, and doctor's repo-settings hints name `plugin/docs/setup.md#repo-settings`.
 * **Plugin workflow pages merged**: [board](/board.md) and [cli](/cli.md) link the plugin's new workflow and session conventions pages.
 
 ## 2026-12-24

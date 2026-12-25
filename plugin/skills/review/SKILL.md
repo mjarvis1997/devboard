@@ -11,7 +11,7 @@ Reviews the work PR `/devboard:work` opened for an issue and posts one comment r
 
 It often runs unattended, started by the board's **Review** button or by the profile's `autoReview` when the work session marks the PR ready. So it asks nothing: a question that needs a person is a blocker in the review, so the verdict is changes requested until someone answers it.
 
-Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its **Verify** and **Docs** keys ([workflow-settings.md](../../docs/workflow-settings.md)).
+Repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its **Verify** and **Docs** keys ([workflow-settings.md](../../docs/repo-config.md#workflow-settings)).
 
 ## 1. Preconditions
 

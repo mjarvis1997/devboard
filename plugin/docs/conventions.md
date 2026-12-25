@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Session conventions
-description: The rules every workflow skill shares - preconditions, account and main, worktrees, shell commands, claims, tracker moments, traces, commit messages, editing files, and handing off.
+description: The rules every skill shares - preconditions, account, worktrees, claims, moments, commits, editing files, and hand-off.
 resource: ../skills
 tags: [workflow]
 ---
@@ -19,11 +19,11 @@ command -v devboard
 devboard auth
 ```
 
-If `devboard` is not on `PATH`, stop and point at [Install](install.md#the-cli). If `devboard auth` exits 1, stop and report the fix it prints. Issues and PRs are reached only through `devboard issue …` and `devboard pr …` ([devboard's Issue and PR commands](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands)). When a writing command exits 3, the code host can't do it: say so in one line, give the user the text and what to do by hand, and carry on.
+If `devboard` is not on `PATH`, stop and point at [Install](install.md#the-cli). If `devboard auth` exits 1, stop and report the fix it prints. Issues and PRs are reached only through [`devboard issue …` and `devboard pr …`](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/cli.md#issue-and-pr-commands). When a writing command exits 3, the code host can't do it: say so in one line, give the user the text to post by hand, and carry on.
 
 ## Account and main
 
-A session started with `_rc` or from devboard acts as the account in the user's devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md), which may be a machine account; a plain `claude` session acts as the account the user's own `gh` and `git` use. No repo key names one. Either way the rules are the same: push only `<prefix>*` branches, never merge, never push `main`, even when the account could. `<prefix>` is what `devboard branch prefix` prints (the config's `branchPrefix`, `claude/` by default).
+A session started with `_rc` or from devboard acts as the account in the user's devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md), which may be a machine account; a plain `claude` session acts as the user's own. Either way: push only `<prefix>*` branches, never merge, never push `main`, even when the account could. `<prefix>` is what `devboard branch prefix` prints (the config's `branchPrefix`, `claude/` by default).
 
 ## Worktrees
 
@@ -33,7 +33,7 @@ To leave, return to the repo root (in Claude Code, `ExitWorktree` with `action: 
 
 ## Shell commands in a worktree
 
-In Claude Code, a session inside a worktree it entered with `EnterWorktree` refuses any command that may run git in a form it can't verify stays in that worktree: git inside `$(…)` or backticks, values from shell variables, heredocs, `sh -c` of a computed string, and long multi-line scripts. Run git and helpers like `devboard branch` as plain commands, one value at a time, and use the printed value literally in the next command. Put anything longer in a repo script, as **Worktree setup** does.
+In Claude Code, a session inside a worktree it entered with `EnterWorktree` refuses any command that may run git in a form it can't verify stays there: git inside `$(…)` or backticks, shell variables, heredocs, `sh -c` of a computed string, and long multi-line scripts. Run git and helpers like `devboard branch` as plain commands, one value at a time, using the printed value literally in the next. Put anything longer in a repo script.
 
 ## Claims
 
@@ -45,7 +45,7 @@ The claim is the issue's assignee, not a column. Before starting, read `assignee
 
 ## Moments
 
-The skills never set a board column by name. At named moments they run `devboard track <moment> <issue>`, and the repo's `tracker` mapping in `devboard.json` says what each does (move the project's Status, comment, assign); with no mapping nothing is written ([devboard's Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)).
+The skills never set a board column by name: they run `devboard track <moment> <issue>`, and the repo's `tracker` mapping says what each moment does (move Status, comment, assign), or nothing without one ([devboard's Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)).
 
 | Moment | Fired by |
 | --- | --- |
@@ -62,7 +62,7 @@ devboard reads each issue's stage from the assignee, the `<prefix><issue>-<slug>
 
 ## Commit messages
 
-By default each commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`, so `git log` shows what part of the repo it touched; a rework commit's blurb starts `address review: `. The areas, and how to pick them from the staged paths, are the repo's **Commit areas**; without that key the subject is `#<issue>: <blurb>`. `/devboard:no-plan` uses `(<area>) <blurb>`, with no issue. A repo whose **Commit format** states another rule uses it instead; the default `devboard init` writes is this one.
+By default each commit the `work` ticket flow writes has the subject `#<issue>: (<area>) <blurb>`; a rework commit's blurb starts `address review: `. The areas, and how to pick them from the staged paths, are the repo's **Commit areas**; without that key the subject is `#<issue>: <blurb>`. `/devboard:no-plan` drops `#<issue>: `. A repo's **Commit format** can state another rule; `devboard init` writes this one.
 
 - `#144: (backend) Record ui_click events`
 - `#149: (backend) address review: use the query builder`

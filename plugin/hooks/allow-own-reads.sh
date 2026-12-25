@@ -1,5 +1,5 @@
 #!/bin/sh
-# Approves Read of the plugin's own files; silent for anything else. See ../docs/hooks.md.
+# Approves Read of the plugin's own files; silent for anything else. See ../docs/install.md#hooks.
 
 payload=$(tr -d '\n\r')
 root=${CLAUDE_PLUGIN_ROOT%/}

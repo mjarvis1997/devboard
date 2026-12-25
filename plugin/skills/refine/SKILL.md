@@ -7,7 +7,7 @@ description: Question the user about an under-specified GitHub issue until its p
 
 `/devboard:refine <issue-number>`
 
-Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [lifecycle.md](../../docs/workflow.md); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/workflow-settings.md)).
+Takes a vague issue (often a title and an empty body in Backlog) and settles *what* and *whether*: what the change is, for whom, how big, and what's out. *How* is `/p`'s job, in its Decisions. The lifecycle is in [lifecycle.md](../../docs/workflow.md); repo specifics come from the repo's workflow settings: run `devboard config workflow` once and use its keys ([workflow-settings.md](../../docs/repo-config.md#workflow-settings)).
 
 Needs no worktree, branch, or checkout changes: it reads code and edits the issue only.
 
