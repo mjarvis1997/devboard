@@ -8,7 +8,8 @@ const QUERY_FILE = new URL('./pipeline.graphql', import.meta.url).pathname
 
 export type Gh = (args: string[]) => Promise<string>
 
-export const gh: Gh = (args) => runOk(['gh', ...args])
+// gh finds the repo from its cwd, so each checkout gets its own.
+export const ghIn = (root: string): Gh => (args) => runOk(['gh', ...args], root)
 
 interface RawIssue {
   number: number
@@ -50,7 +51,7 @@ export class GitHubClient {
   private inFlight: Promise<Pipeline> | null = null
   lastRateLimit: RateLimit | null = null
 
-  constructor(readonly run: Gh = gh) {}
+  constructor(readonly run: Gh) {}
 
   // Every gh failure as a HostError, so callers never see gh's own wording.
   async call(args: string[]): Promise<string> {

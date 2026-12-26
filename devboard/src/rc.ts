@@ -109,7 +109,7 @@ const realStopDeps: StopDeps = {
   kill: async (session) => {
     try {
       // = makes tmux match the name exactly.
-      return (await run(['tmux', 'kill-session', '-t', `=${session}`])).code === 0
+      return (await run(['tmux', 'kill-session', '-t', `=${session}`], process.cwd())).code === 0
     } catch {
       return false
     }
@@ -160,7 +160,7 @@ const realLaunchDeps: LaunchDeps = {
   owner,
   tmux: async (args) => {
     try {
-      return await run(['tmux', ...args])
+      return await run(['tmux', ...args], process.cwd())
     } catch {
       return { code: 127, stderr: 'tmux not found' }
     }
@@ -232,7 +232,7 @@ export async function rc(c: Config, root: string, p: Profile, argv: string[]): P
   const err = paintFor(process.stderr)
   console.log(headline([runner.label, `profile "${p.name}"`, root], out))
   console.log()
-  await reportAccess(p, root, hostsFor(c).code, runner)
+  await reportAccess(p, root, hostsFor(c, root).code, runner)
   const port = dashboardPort()
   if (!noBoard) {
     const r = await launchBoard(c, root, port, p, async () => process.env)
@@ -264,7 +264,7 @@ export async function rcProfile(p: Profile, argv: string[], cwd: string = proces
   console.log(headline([runner.label, `profile "${p.name}"`, 'no devboard', root], paintFor(process.stdout)))
   console.log()
   // No config to declare a code host outside a set-up repo, so GitHub's check, as before.
-  await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }).code, runner)
+  await reportAccess(p, root, hostsFor({ issues: { kind: 'github', project: '' }, code: { kind: 'github' } }, root).code, runner)
   // No set-up repo, so nothing to prepare in it: agy runs without the plugin here.
   runner.prepare({ plugin: pluginDir(), root: null })
   const { cmd, env } = profileCommand(p, argv.filter((a) => a !== '--no-devb'), (x) => Bun.which(x) !== null)

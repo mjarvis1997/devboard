@@ -9,7 +9,7 @@ import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
 import { codeHost, HostError, hostsFor, issueTracker, type CodeHost, type IssueTracker, type ReviewComment } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
-import { readStations } from './locks'
+import { pidAlive, readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
@@ -757,7 +757,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         deps.err('devboard.json has no stations.servers')
         return 1
       }
-      const holder = readStations({ testDb: null, servers }, undefined, c.branchPrefix).servers?.holder
+      const holder = readStations({ testDb: null, servers }, pidAlive, c.branchPrefix).servers?.holder
       if (holder) deps.out(servingLine(holder, servers.appPort, await deps.remote()))
       return 0
     }

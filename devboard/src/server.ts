@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { basename, join } from 'node:path'
 import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
-import { config, repoRoot, setupConfig, stateDir } from './config'
+import { forbidSingletons, repoRoot } from './config'
 import { dashboardPort, listenFailure, loadSettings } from './settings'
 import { streamSSE } from 'hono/streaming'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Check, type Verb } from './launch'
@@ -17,9 +17,11 @@ import { sessionName } from './sessions'
 import type { PlanStep } from './stage'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { readPlan } from './plans'
-import { getSnapshot, LOGIN, PLANS_DIR, pollGithub, pollGithubFresh, pollLocal, refresh, registry, startPolling, subscribe } from './state'
+import { openRepo, type Repo } from './repo'
+import { getSnapshot, initState, LOGIN, pollGithub, pollGithubFresh, pollLocal, refresh, registry, startPolling, subscribe } from './state'
 
-setupConfig()
+// Opened at startup; tests import this module only for its pure helpers.
+let repo: Repo
 const PORT = dashboardPort()
 // So the sessions it launches and everything else in this process use the port it serves on.
 process.env.DEVBOARD_PORT = String(PORT)
@@ -127,6 +129,7 @@ type Started = { ok: true; session: string } | { ok: false; status: 409 | 500; e
 async function checkSession(v: Verb, n: IssueId, confirmed = false): Promise<Check> {
   const snap = getSnapshot()
   return checkLaunch(v, n, {
+    prefix: repo.config.sessionPrefix,
     login: LOGIN,
     issue: snap.issues.find((i) => i.id === n),
     // Registry names cover a launch still starting, before tmux lists it.
@@ -141,27 +144,27 @@ async function checkSession(v: Verb, n: IssueId, confirmed = false): Promise<Che
 async function runSession(v: Verb, n: IssueId): Promise<Started> {
   const snap = getSnapshot()
   const issue = snap.issues.find((i) => i.id === n)
-  const name = sessionName(v, n)
+  const name = sessionName(repo.config.sessionPrefix, v, n)
   // The check let only an idle (finished) review through: the new one replaces it.
   const finished = v === 'review' ? registry.live().find((s) => s.name === name) : undefined
   // Until it is gone from tmux, a failure keeps it as it was, not adopted later as a review in progress.
   let replaced = !finished
   try {
-    if (CLAIMING.includes(v) && issue && LOGIN) await claim(issue, LOGIN)
+    if (CLAIMING.includes(v) && issue && LOGIN) await claim(repo, issue, LOGIN)
     // Replacing another issue's stack (confirmed above): stop it whole, session and worktree too.
     const serving = snap.stations.servers?.holder
-    if (v === 'serve' && serving && serving.issue !== n) await stopServing(serving.root)
+    if (v === 'serve' && serving && serving.issue !== n) await stopServing(repo, serving.root)
     // Starting before the stop, so a click meanwhile sees a review running and is refused.
     registry.starting(v, n, new Date(), runnerForStage(activeProfile(), v).type)
     refresh()
     // One that already exited in tmux, before the next reconcile, needs no stop.
     if (finished && (await tmuxSessions()).includes(name)) {
-      await stop('review', n).catch((e) => {
+      await stop(repo, 'review', n).catch((e) => {
         throw new Error(`could not stop the finished review session: ${message(e)}`)
       })
     }
     replaced = true
-    await launch(v, n)
+    await launch(repo, v, n)
     registry.launched(name)
   } catch (e) {
     if (replaced) registry.remove(name)
@@ -190,7 +193,8 @@ app.post('/api/launch', async (c) => {
   return c.json({ ok: true, session: r.session })
 })
 
-const REVIEWS_FILE = join(stateDir(), 'devboard-reviews.json')
+
+const reviewsFile = () => join(repo.stateDir, 'devboard-reviews.json')
 
 const workReady: WorkReadyDeps = {
   mode: () => activeProfile()?.autoReview ?? 'off',
@@ -198,8 +202,8 @@ const workReady: WorkReadyDeps = {
   workPr: (n) => getSnapshot().issues.find((i) => i.id === n)?.workPr ?? null,
   check: (n) => checkSession('review', n),
   run: (n) => runSession('review', n),
-  read: () => readReviews(REVIEWS_FILE),
-  write: (record) => writeReviews(REVIEWS_FILE, record),
+  read: () => readReviews(reviewsFile()),
+  write: (record) => writeReviews(reviewsFile(), record),
   log: (line) => console.error(line),
   now: () => new Date(),
 }
@@ -224,12 +228,12 @@ app.post('/api/session', async (c) => {
   const runner = typeof runnerName === 'string' ? runnerByName(activeProfile(), runnerName) : null
   if (!runner) return c.json({ error: `expected { runner: <a runner name in the board's profile> }` }, 400)
   // Registry names cover a launch still starting, before tmux lists it.
-  const n = nextFreeNumber(config().sessionPrefix, [...(await tmuxSessions()), ...registry.live().map((s) => s.name)])
-  const name = freeSessionName(config().sessionPrefix, n)
+  const n = nextFreeNumber(repo.config.sessionPrefix, [...(await tmuxSessions()), ...registry.live().map((s) => s.name)])
+  const name = freeSessionName(repo.config.sessionPrefix, n)
   try {
     registry.startingNamed(name, new Date(), runner.type)
     refresh()
-    await launchFree(n, runner)
+    await launchFree(repo, n, runner)
     registry.launched(name)
   } catch (e) {
     registry.remove(name)
@@ -245,7 +249,7 @@ app.post('/api/assign', async (c) => {
   const check = checkAssign(n, { login: LOGIN, backlog: getSnapshot().backlog })
   if (!check.ok) return c.json({ error: check.reason }, 409)
   try {
-    await assign(n, LOGIN!)
+    await assign(repo, n, LOGIN!)
   } catch (e) {
     return c.json({ error: message(e) }, 500)
   }
@@ -260,10 +264,10 @@ app.post('/api/stop', async (c) => {
   const t = target(verb, issue)
   if (!t && free === null) return c.json({ error: STOP_USAGE }, 400)
   try {
-    if (free !== null) await stopFree(free)
+    if (free !== null) await stopFree(repo, free)
     // A serve session has no stop of its own: stopping it stops serving.
-    else if (t?.verb === 'serve') await stopServing(getSnapshot().stations.servers?.holder?.root ?? null)
-    else if (t) await stop(t.verb, t.issue)
+    else if (t?.verb === 'serve') await stopServing(repo, getSnapshot().stations.servers?.holder?.root ?? null)
+    else if (t) await stop(repo, t.verb, t.issue)
     await pollLocal()
   } catch (e) {
     return c.json({ error: message(e) }, 500)
@@ -274,7 +278,7 @@ app.post('/api/stop', async (c) => {
 app.post('/api/serve-stop', async (c) => {
   if (!getSnapshot().stations.servers) return c.json({ error: 'no dev-servers station in devboard.json' }, 409)
   try {
-    await stopServing(getSnapshot().stations.servers?.holder?.root ?? null)
+    await stopServing(repo, getSnapshot().stations.servers?.holder?.root ?? null)
     await pollLocal()
   } catch (e) {
     return c.json({ error: message(e) }, 500)
@@ -298,7 +302,7 @@ export function planResponse(dir: string, param: string): { status: 200; body: {
 }
 
 app.get('/api/plan/:issue', (c) => {
-  const r = planResponse(PLANS_DIR, c.req.param('issue'))
+  const r = planResponse(repo.plansDir, c.req.param('issue'))
   return c.json(r.body, r.status)
 })
 
@@ -313,6 +317,10 @@ app.get('*', async (c) => {
 })
 
 if (import.meta.main) {
+  repo = openRepo(repoRoot())
+  // From here a missed singleton read throws instead of reading the wrong repo.
+  forbidSingletons()
+  initState(repo)
   startPolling()
   // 0.0.0.0 by default so the tailnet can reach it; the middleware above limits who may.
   const host = loadSettings().host
@@ -325,7 +333,7 @@ if (import.meta.main) {
   }
   console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}`)
   if (!PREVIEW) {
-    registerBoard(boardsDir(), { name: basename(repoRoot()), port: PORT, pid: process.pid, boot: bootTime(), root: repoRoot() })
+    registerBoard(boardsDir(), { name: repo.name, port: PORT, pid: process.pid, boot: bootTime(), root: repo.root })
     process.on('exit', () => unregisterBoard(boardsDir(), PORT, process.pid))
     // A signal handler replaces the default exit, so each one exits itself.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit())
