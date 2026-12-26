@@ -65,7 +65,7 @@ devboard reads workflow state from what the skills leave on GitHub and on the ma
 | approach marker in a plan's Decisions | `Choose an approach when work starts` | `devboard approach-marker` |
 | work worktree | `.devboard/worktrees/work-<id>` in the checkout; `.claude/worktrees/work-<id>` is still read ([Before 0.33](#before-033)) | `devboard worktree add work-<id>` ([Worktrees](#worktrees)) |
 | refined marker | an empty file `~/.devboard/refined/<repoKey>/issue-<id>`, keyed like [plans](#plans); per machine and never cleared, read by the board's `refined` field ([Issue fields](board.md#issue-fields)) and `devboard issue view` | `devboard track refined <id>`, in any repo, whatever the tracker maps |
-| plan file | `issue-<id>.md` in the plan folder ([Plans](#plans)) | `devboard plan path <id>` |
+| plan file | `issue-<id>.md` in the plan folder ([Plans](#plans)) | `devboard plan path <id>` prints its path; the skill writes the file |
 | tracker actions (written, not read by the board) | whatever the repo's [`tracker`](#tracker) maps to the moment: project fields, comments, assignees | `devboard track <moment> <id>` |
 
 ### Issue ids
