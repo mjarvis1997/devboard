@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseConfig } from './config'
-import { boardEnv, boardSession, launchBoard, parseEnvFile, portHolder, profileCommand, rcCommand, setupAdvice, setupCommand, stopBoard } from './rc'
+import { boardEnv, boardSession, launchBoard, parseEnvFile, profileCommand, rcCommand, serverRefusal, setupAdvice, setupCommand, stopBoard, type ServerOn, type ServerRepo } from './rc'
 
 const PLUGIN = '/pkg/plugin'
 
@@ -12,7 +12,8 @@ describe('rcCommand', () => {
       cmd: ['caffeinate', '-is', 'op', 'run', '--env-file=/h/work.env', '--no-masking', '--', 'claude', '--permission-mode', 'auto', '--remote-control', '--plugin-dir', '/pkg/plugin', '--model', 'm', '--effort', 'low', '--effort', 'high'],
       env: { DEVBOARD_PORT: '4301', DEVBOARD_PROFILE: 'work' },
     })
-    expect(boardSession(c)).toBe('devboard-sf')
+    expect(boardSession(20000, 20000)).toBe('devboard')
+    expect(boardSession(4301, 20000)).toBe('devboard-4301')
   })
 
   test('no secrets manager: the env file is loaded into the env, no caffeinate without it', () => {
@@ -27,18 +28,19 @@ describe('rcCommand', () => {
 
 describe('stopBoard', () => {
   const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
-  // `answers` is what the port check returns, in order; the last one repeats.
-  function deps(killed: boolean, answers: boolean[], owner: string | null = null) {
+  const SERVER: ServerOn = { state: 'server', profile: 'work', preview: false }
+  // `answers` is what the port check returns, in order; the last one repeats. `killable` are the sessions that exist.
+  function deps(killable: string[], answers: boolean[], server: ServerOn = SERVER) {
     const seen = { kills: [] as string[], ports: [] as number[], sleeps: [] as number[] }
     let i = 0
     return {
       seen,
       port: () => 4301,
-      root: () => '/code/here',
-      owner: () => (owner ? { name: 'x', port: 4301, pid: 1, root: owner } : null),
+      server: async () => server,
+      session: () => 'devboard',
       kill: async (session: string) => {
         seen.kills.push(session)
-        return killed
+        return killable.includes(session)
       },
       serving: async (port: number) => {
         seen.ports.push(port)
@@ -50,78 +52,64 @@ describe('stopBoard', () => {
     }
   }
 
-  test('killed and the port goes quiet: stopped, exit 0', async () => {
-    const d = deps(true, [true, true, false])
-    expect(await stopBoard(c, d)).toEqual({ line: 'Stopped devboard on port 4301 (tmux session devboard-sf)', code: 0 })
-    expect(d.seen.kills).toEqual(['devboard-sf'])
+  test('killed and the port goes quiet: stopped, sessions kept, exit 0', async () => {
+    const d = deps(['devboard'], [true, true, false])
+    expect(await stopBoard(c, d)).toEqual({ line: 'Stopped devboard on port 4301 (tmux session devboard); sessions and dev servers keep running', code: 0 })
+    expect(d.seen.kills).toEqual(['devboard'])
     expect(d.seen.ports).toEqual([4301, 4301, 4301])
     expect(d.seen.sleeps).toEqual([250, 250])
   })
 
   test('killed but still answering after the wait: warning, exit 1', async () => {
-    const d = deps(true, [true])
-    expect(await stopBoard(c, d)).toEqual({ line: 'warning: killed tmux session devboard-sf, but something is still serving on port 4301', code: 1 })
+    const d = deps(['devboard'], [true])
+    expect(await stopBoard(c, d)).toEqual({ line: 'warning: killed tmux session devboard, but something is still serving on port 4301', code: 1 })
     // 5 seconds of 250 ms polls.
     expect(d.seen.sleeps.length).toBe(20)
   })
 
   test('no session and a quiet port: nothing running, exit 0', async () => {
-    const d = deps(false, [false])
-    expect(await stopBoard(c, d)).toEqual({ line: 'No devboard is running for this repo (no tmux session devboard-sf, nothing on port 4301)', code: 0 })
-    expect(d.seen.ports).toEqual([4301])
+    const d = deps([], [false], { state: 'none' })
+    expect(await stopBoard(c, d)).toEqual({ line: 'No devboard is running (no tmux session devboard, nothing on port 4301)', code: 0 })
     expect(d.seen.sleeps).toEqual([])
   })
 
-  test('no session but the port answers: rc did not start it, exit 1', async () => {
-    const d = deps(false, [true])
-    expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard-sf, so rc or devboard start did not start it; stop it with Ctrl-C where devboard start --foreground runs', code: 1 })
-    expect(d.seen.ports).toEqual([4301])
-    expect(d.seen.sleeps).toEqual([])
+  test('no session but the server answers: rc did not start it, exit 1', async () => {
+    const d = deps([], [true])
+    expect(await stopBoard(c, d)).toEqual({ line: 'devboard is serving on port 4301, but not in tmux session devboard, so rc or devboard start did not start it; stop it with Ctrl-C where devboard start --foreground runs', code: 1 })
+  })
+
+  test("an older devboard on the port: this checkout's old session is stopped", async () => {
+    const d = deps(['devboard-sf'], [true, false], { state: 'foreign' })
+    expect(await stopBoard(c, d)).toEqual({ line: 'Stopped devboard on port 4301 (tmux session devboard-sf); sessions and dev servers keep running', code: 0 })
+    expect(d.seen.kills).toEqual(['devboard', 'devboard-sf'])
+  })
+
+  test('something else on the port, with no session to kill: says so, exit 1', async () => {
+    const d = deps([], [true], { state: 'foreign' })
+    expect((await stopBoard(null, d)).line).toContain('not by a devboard server')
+    expect(d.seen.kills).toEqual(['devboard'])
   })
 })
 
-describe('stopBoard with another checkout on the port', () => {
-  test('says whose board it is and kills nothing', async () => {
-    const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
-    const kills: string[] = []
-    const d = { port: () => 4301, root: () => '/code/here', owner: () => ({ name: 'x', port: 4301, pid: 1, root: '/code/other' }), kill: async (s: string) => (kills.push(s), true), serving: async () => true, sleep: async () => {} }
-    expect(await stopBoard(c, d)).toEqual({ line: 'No devboard is running for this repo; port 4301 is serving the board for /code/other (devboard stop there)', code: 0 })
-    expect(kills).toEqual([])
-  })
-})
-
-describe('portHolder', () => {
-  const serving = (on: boolean) => async () => on
-  const board = (root?: string) => () => ({ name: 'x', port: 20000, pid: 1, ...(root ? { root } : {}) })
-
-  test('free when nothing answers, whatever the registry says', async () => {
-    expect(await portHolder(20000, '/code/here', serving(false), board('/code/other'))).toEqual({ state: 'free' })
-  })
-
-  test("ours when this checkout's board is on it", async () => {
-    expect(await portHolder(20000, '/code/here', serving(true), board('/code/here'))).toEqual({ state: 'ours' })
-  })
-
-  test("taken by another checkout's board, naming it", async () => {
-    expect(await portHolder(20000, '/code/here', serving(true), board('/code/other'))).toEqual({ state: 'taken', why: 'port 20000 is in use by the board for /code/other (devboard stop there, or set "port" in ~/.devboard/settings.json)' })
-  })
-
-  test('taken with no entry, or an older one without a root, naming the port only', async () => {
-    const why = 'port 20000 is in use, and not by a board for this checkout (stop what is on it, or set "port" in ~/.devboard/settings.json)'
-    expect(await portHolder(20000, '/code/here', serving(true), () => null)).toEqual({ state: 'taken', why })
-    expect(await portHolder(20000, '/code/here', serving(true), board())).toEqual({ state: 'taken', why })
+describe('serverRefusal', () => {
+  test('none for no server or the same profile; the profile, preview and foreign cases each say what to do', () => {
+    expect(serverRefusal({ state: 'none' }, 20000, 'work')).toBeNull()
+    expect(serverRefusal({ state: 'server', profile: 'work', preview: false }, 20000, 'work')).toBeNull()
+    expect(serverRefusal({ state: 'server', profile: 'bot', preview: false }, 20000, 'work')).toBe('the board on port 20000 runs as profile bot; start this repo with --profile bot or DEVBOARD_PROFILE=bot, or run a separate board with DEVBOARD_PORT=<another port>')
+    expect(serverRefusal({ state: 'server', profile: 'work', preview: true }, 20000, 'work')).toContain('a devboard preview')
+    expect(serverRefusal({ state: 'foreign' }, 20000, 'work')).toContain('run devboard stop once')
   })
 })
 
 describe('boardEnv', () => {
   const p = { name: 'work', envFile: null, secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
 
-  test('passes the set variables, the profile, and DEVBOARD_OPEN=1 from a plain shell', () => {
-    expect(boardEnv(p, { PATH: '/bin', HOME: '/h', DEVBOARD_HOME: '/d', EDITOR: 'vi' })).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_HOME=/d', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1'])
+  test('passes the set variables, the profile, DEVBOARD_OPEN=1 from a plain shell, and the checkout to join', () => {
+    expect(boardEnv(p, { PATH: '/bin', HOME: '/h', DEVBOARD_HOME: '/d', DEVBOARD_PORT: '4301', EDITOR: 'vi' }, '/code/here')).toEqual(['-e', 'PATH=/bin', '-e', 'HOME=/h', '-e', 'DEVBOARD_HOME=/d', '-e', 'DEVBOARD_PORT=4301', '-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=1', '-e', 'DEVBOARD_JOIN=/code/here'])
   })
 
   test('DEVBOARD_OPEN=0 over SSH', () => {
-    expect(boardEnv(p, { SSH_CONNECTION: '10.0.0.2 50000 10.0.0.1 22' })).toEqual(['-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=0'])
+    expect(boardEnv(p, { SSH_CONNECTION: '10.0.0.2 50000 10.0.0.1 22' }, '/r')).toEqual(['-e', 'DEVBOARD_PROFILE=work', '-e', 'DEVBOARD_OPEN=0', '-e', 'DEVBOARD_JOIN=/r'])
   })
 })
 
@@ -173,11 +161,10 @@ describe('setupCommand', () => {
 })
 
 describe('launchBoard', () => {
-  const c = parseConfig({ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, sessionPrefix: 'sf' })
   const profile = { name: 'work', envFile: '/h/work.env', secrets: 'none' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
-  // `answers` is what the port check returns, in order (the first is portHolder's); the last one repeats.
-  function deps(answers: boolean[], o: { owner?: string; tmuxCode?: number; session?: boolean } = {}) {
-    const seen = { tmux: [] as string[][], sleeps: 0, envAsked: false }
+  // `rows` is what /_devboard/repos answers, in order (null: nothing serving yet); the last one repeats.
+  function deps(server: ServerOn, rows: (ServerRepo[] | null)[] = [null], o: { tmuxCode?: number; session?: boolean; join?: { ok: true; key: string; already: boolean } | { ok: false; error: string } } = {}) {
+    const seen = { tmux: [] as string[][], sleeps: 0, envAsked: false, joins: [] as string[] }
     let i = 0
     return {
       seen,
@@ -186,8 +173,13 @@ describe('launchBoard', () => {
         return { PATH: '/bin' }
       },
       d: {
-        serving: async () => answers[Math.min(i++, answers.length - 1)],
-        owner: () => (o.owner ? { name: 'x', port: 4301, pid: 1, root: o.owner } : null),
+        server: async () => server,
+        repos: async () => rows[Math.min(i++, rows.length - 1)],
+        join: async (_port: number, root: string) => {
+          seen.joins.push(root)
+          return o.join ?? { ok: true as const, key: 'o/here', already: false }
+        },
+        session: () => 'devboard',
         tmux: async (args: string[]) => {
           seen.tmux.push(args)
           return { code: o.tmuxCode ?? 0, stderr: o.tmuxCode ? 'no server\n' : '' }
@@ -199,48 +191,62 @@ describe('launchBoard', () => {
       },
     }
   }
+  const NONE: ServerOn = { state: 'none' }
+  const SAME: ServerOn = { state: 'server', profile: 'work', preview: false }
 
-  test('a free port: starts start --foreground in the session at the root, then waits until it serves', async () => {
-    const { d, seen, env } = deps([false, false, false, true])
-    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'started' })
+  test('nothing on the port: starts start --foreground joining this checkout, then waits until the repo is up', async () => {
+    const { d, seen, env } = deps(NONE, [null, [], [{ key: 'o/here', root: '/code/here', state: 'up' }]])
+    expect(await launchBoard('/code/here', 4301, profile, env, d)).toEqual({ state: 'started', key: 'o/here' })
     expect(seen.tmux).toHaveLength(1)
     const args = seen.tmux[0]
-    expect(args.slice(0, 6)).toEqual(['new-session', '-d', '-s', 'devboard-sf', '-c', '/code/here'])
+    expect(args.slice(0, 6)).toEqual(['new-session', '-d', '-s', 'devboard', '-c', '/code/here'])
     expect(args).toContain('PATH=/bin')
     expect(args).toContain('DEVBOARD_PROFILE=work')
+    expect(args).toContain('DEVBOARD_JOIN=/code/here')
     expect(args.at(-1)).toEndWith('cli.ts start --foreground')
     expect(seen.sleeps).toBe(2)
   })
 
-  test("this checkout's board already serves: no tmux, env never asked for", async () => {
-    const { d, seen, env } = deps([true], { owner: '/code/here' })
-    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'already' })
-    expect(seen.tmux).toEqual([])
-    expect(seen.envAsked).toBe(false)
+  test("the new server can't open the repo: failed, with its error", async () => {
+    const { d, env } = deps(NONE, [[{ key: 'o/here', root: '/code/here', state: 'failed', error: 'devboard.json: bad' }]])
+    expect(await launchBoard('/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'devboard.json: bad' })
   })
 
-  test("another checkout's board: taken, with portHolder's message", async () => {
-    const { d, seen, env } = deps([true], { owner: '/code/other' })
-    const r = await launchBoard(c, '/code/here', 4301, profile, env, d)
-    expect(r).toEqual({ state: 'taken', why: 'port 4301 is in use by the board for /code/other (devboard stop there, or set "port" in ~/.devboard/settings.json)' })
+  test('a server as the same profile: joins, no tmux, env never asked for', async () => {
+    const { d, seen, env } = deps(SAME)
+    expect(await launchBoard('/code/here', 4301, profile, env, d)).toEqual({ state: 'joined', key: 'o/here' })
+    expect(seen.joins).toEqual(['/code/here'])
     expect(seen.tmux).toEqual([])
+    expect(seen.envAsked).toBe(false)
+    const again = deps(SAME, [null], { join: { ok: true, key: 'o/here', already: true } })
+    expect(await launchBoard('/code/here', 4301, profile, again.env, again.d)).toEqual({ state: 'already', key: 'o/here' })
+    const refused = deps(SAME, [null], { join: { ok: false, error: 'sessionPrefix "dev" is already used' } })
+    expect(await launchBoard('/code/here', 4301, profile, refused.env, refused.d)).toEqual({ state: 'failed', why: 'sessionPrefix "dev" is already used' })
+  })
+
+  test('a server as another profile, or something else on the port: taken, nothing joined or started', async () => {
+    for (const server of [{ state: 'server', profile: 'bot', preview: false }, { state: 'foreign' }] as ServerOn[]) {
+      const { d, seen, env } = deps(server)
+      expect((await launchBoard('/code/here', 4301, profile, env, d)).state).toBe('taken')
+      expect([seen.joins, seen.tmux]).toEqual([[], []])
+    }
   })
 
   test("tmux fails: failed, with tmux's stderr", async () => {
-    const { d, env } = deps([false], { tmuxCode: 1 })
-    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'could not start devboard in tmux: no server' })
+    const { d, env } = deps(NONE, [null], { tmuxCode: 1 })
+    expect(await launchBoard('/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'could not start devboard in tmux: no server' })
   })
 
-  test('the session ends before the port answers: failed at once, not after the timeout', async () => {
-    const { d, seen, env } = deps([false], { session: false })
-    expect(await launchBoard(c, '/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'the board exited before serving; run devboard start --foreground to see why' })
+  test('the session ends before the repo is up: failed at once, not after the timeout', async () => {
+    const { d, seen, env } = deps(NONE, [null], { session: false })
+    expect(await launchBoard('/code/here', 4301, profile, env, d)).toEqual({ state: 'failed', why: 'the board exited before serving; run devboard start --foreground to see why' })
     expect(seen.sleeps).toBe(0)
   })
 
-  test('never serves: failed after the wait', async () => {
-    const { d, seen, env } = deps([false])
-    const r = await launchBoard(c, '/code/here', 4301, profile, env, d)
-    expect(r).toEqual({ state: 'failed', why: 'devboard did not come up on port 4301 within 120s; see tmux attach -t devboard-sf' })
+  test('never comes up: failed after the wait', async () => {
+    const { d, seen, env } = deps(NONE)
+    const r = await launchBoard('/code/here', 4301, profile, env, d)
+    expect(r).toEqual({ state: 'failed', why: 'devboard did not come up on port 4301 within 120s; see tmux attach -t devboard' })
     expect(seen.sleeps).toBe(120)
   })
 })

@@ -17,9 +17,10 @@ export function paintFor(stream: { isTTY?: boolean }, env: Record<string, string
 // The shared layout of start, rc, stop and preview: a bold headline, labelled URLs, dim hints.
 export const headline = (parts: string[], p: Paint) => p.bold(parts.join(' · '))
 
-export function urlLines(port: number, remote: string | null, p: Paint): string[] {
+// path: the repo's board below the server, /<key>/.
+export function urlLines(port: number, remote: string | null, p: Paint, path = ''): string[] {
   const row = (label: string, url: string) => `  ${p.dim(label.padEnd(8))}${p.cyan(url)}`
-  return [row('local', `http://localhost:${port}`), ...(remote ? [row('remote', `${remote}:${port}`)] : [])]
+  return [row('local', `http://localhost:${port}${path}`), ...(remote ? [row('remote', `${remote}:${port}${path}`)] : [])]
 }
 
 export const hint = (text: string, p: Paint) => `  ${p.dim(text)}`

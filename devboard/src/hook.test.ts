@@ -56,6 +56,14 @@ describe('devboard-hook', () => {
     expect(await hook(r)).toEqual({ code: 0, stdout: '' })
   })
 
+  test('with DEVBOARD_REPO it posts at the repo\'s prefix; without, unprefixed', async () => {
+    const r = repo({ port: board.port })
+    seen.length = 0
+    await hook(r, { DEVBOARD_REPO: 'o/r' })
+    await hook(r)
+    expect(seen).toEqual(['/o/r/hooks/Stop', '/hooks/Stop'])
+  })
+
   test("sends the session's DEVBOARD_RUNNER as X-Devboard-Runner", async () => {
     const r = repo({ port: board.port })
     runners.length = 0

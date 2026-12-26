@@ -17,7 +17,7 @@ function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
   return { prefix: 'af', login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, ...over }
 }
 
-const REPO = { root: REPO_ROOT, config: config() }
+const REPO = { key: 'o/r', root: REPO_ROOT, config: config() }
 const me = { login: 'me', avatarUrl: '' }
 const them = { login: 'them', avatarUrl: '' }
 
@@ -146,7 +146,7 @@ describe('serveWorktree', () => {
 describe('launcherEnv', () => {
   test("the board's profile gives the env file; no launch, no runner command", () => {
     const env = launcherEnv(REPO, null, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
-    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env' })
+    expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env', DEVBOARD_REPO: 'o/r' })
     expect(env.DEVBOARD_CMD).toBeUndefined()
     expect(launcherEnv(REPO, null, null, null)).toMatchObject({ DEVBOARD_ENV_FILE: '' })
   })
