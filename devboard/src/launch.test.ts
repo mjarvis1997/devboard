@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Session } from './sessions'
 import { checkAssign, checkLaunch, launcherEnv, serveWorktree, type LaunchContext } from './launch'
 import { TEST_ROOT as REPO_ROOT } from '../test/setup'
-import { DEFAULT_BRANCH_PREFIX as P } from './config'
+import { config, DEFAULT_BRANCH_PREFIX as P } from './config'
 import { deriveStage, type Issue, type Pull, type LocalState } from './stage'
 
 // `hasPlan`: this machine has the issue's plan file.
@@ -14,9 +14,10 @@ function issue(over: Partial<Issue> = {}, hasPlan = false) {
 }
 
 function ctx(over: Partial<LaunchContext> = {}): LaunchContext {
-  return { login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, ...over }
+  return { prefix: 'af', login: 'me', issue: issue(), tmuxNames: [], sessions: [], canServe: true, servingIssue: null, ...over }
 }
 
+const REPO = { root: REPO_ROOT, config: config() }
 const me = { login: 'me', avatarUrl: '' }
 const them = { login: 'them', avatarUrl: '' }
 
@@ -132,37 +133,37 @@ describe('serveWorktree', () => {
   test('only serve-* worktrees under this repo, in the new folder or the old one', () => {
     for (const dir of ['.devboard/worktrees', '.claude/worktrees']) {
       const wt = `${REPO_ROOT}/${dir}/serve-104`
-      expect(serveWorktree(wt)).toBe(wt)
-      expect(serveWorktree(`${REPO_ROOT}/${dir}/plan-13`)).toBeNull()
-      expect(serveWorktree(`${REPO_ROOT}/${dir}/serve-1/../../..`)).toBeNull()
+      expect(serveWorktree(REPO, wt)).toBe(wt)
+      expect(serveWorktree(REPO, `${REPO_ROOT}/${dir}/plan-13`)).toBeNull()
+      expect(serveWorktree(REPO, `${REPO_ROOT}/${dir}/serve-1/../../..`)).toBeNull()
     }
-    expect(serveWorktree(REPO_ROOT)).toBeNull()
-    expect(serveWorktree(`${REPO_ROOT}/elsewhere/serve-1`)).toBeNull()
-    expect(serveWorktree(null)).toBeNull()
+    expect(serveWorktree(REPO, REPO_ROOT)).toBeNull()
+    expect(serveWorktree(REPO, `${REPO_ROOT}/elsewhere/serve-1`)).toBeNull()
+    expect(serveWorktree(REPO, null)).toBeNull()
   })
 })
 
 describe('launcherEnv', () => {
   test("the board's profile gives the env file; no launch, no runner command", () => {
-    const env = launcherEnv(null, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
+    const env = launcherEnv(REPO, null, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
     expect(env).toMatchObject({ DEVBOARD_ROOT: REPO_ROOT, DEVBOARD_PREFIX: 'af', DEVBOARD_ENV_FILE: '/h/work.env' })
     expect(env.DEVBOARD_CMD).toBeUndefined()
-    expect(launcherEnv(null, null, null)).toMatchObject({ DEVBOARD_ENV_FILE: '' })
+    expect(launcherEnv(REPO, null, null, null)).toMatchObject({ DEVBOARD_ENV_FILE: '' })
   })
 
   test("a launch: the runner's command with the plugin then the profile's args, the skill's prompt, the ready pattern, and the runner type", () => {
-    const env = launcherEnv({ verb: 'plan', issue: '42' }, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
+    const env = launcherEnv(REPO, { verb: 'plan', issue: '42' }, { name: 'work', envFile: '/h/work.env', secrets: 'op', runners: { claude: { type: 'claude', args: ['--effort', 'low'] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }, '/pkg/plugin')
     expect(env).toMatchObject({
       DEVBOARD_CMD: JSON.stringify(['claude', '--permission-mode', 'auto', '--remote-control', 'af-plan-42', '--plugin-dir', '/pkg/plugin', '--effort', 'low']),
       DEVBOARD_PROMPT: '/devboard:p 42',
       DEVBOARD_READY: '^❯',
       DEVBOARD_RUNNER: 'claude',
     })
-    expect(launcherEnv({ verb: 'work', issue: '7' }, null, null).DEVBOARD_PROMPT).toBe('/devboard:work 7')
+    expect(launcherEnv(REPO, { verb: 'work', issue: '7' }, null, null).DEVBOARD_PROMPT).toBe('/devboard:work 7')
   })
 
   test('a free launch: the named runner, the session name, and no prompt', () => {
-    const env = launcherEnv({ free: '3', runner: { name: 'quick', type: 'claude', args: ['--effort', 'low'] } }, null, '/pkg/plugin')
+    const env = launcherEnv(REPO, { free: '3', runner: { name: 'quick', type: 'claude', args: ['--effort', 'low'] } }, null, '/pkg/plugin')
     expect(env).toMatchObject({
       DEVBOARD_CMD: JSON.stringify(['claude', '--permission-mode', 'auto', '--remote-control', 'af-session-3', '--plugin-dir', '/pkg/plugin', '--effort', 'low']),
       DEVBOARD_PROMPT: '',
@@ -180,7 +181,7 @@ describe('launcherEnv', () => {
       stages: { plan: 'quick' },
       autoReview: 'off' as const,
     }
-    const args = (verb: 'plan' | 'work') => (JSON.parse(launcherEnv({ verb, issue: '1' }, p, null).DEVBOARD_CMD) as string[]).slice(5)
+    const args = (verb: 'plan' | 'work') => (JSON.parse(launcherEnv(REPO, { verb, issue: '1' }, p, null).DEVBOARD_CMD) as string[]).slice(5)
     expect(args('plan')).toEqual(['--effort', 'low'])
     expect(args('work')).toEqual(['--model', 'm'])
   })

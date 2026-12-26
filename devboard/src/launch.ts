@@ -1,16 +1,17 @@
 // Launch/stop: the pre-checks (pure, tested) and the side effects around
 // bin/devboard-launch.sh. The claim rules are in docs/server.md#launching-claims-and-release.
 import { join } from 'node:path'
-import { config, LEGACY_SERVE_PREFIX, repoRoot } from './config'
+import { LEGACY_SERVE_PREFIX } from './config'
 import { dashboardPort } from './settings'
 import { run, runOk } from './exec'
 import { planClash } from './finished'
-import { HostError, issueTracker } from './hosts'
+import { HostError } from './hosts'
 import { ISSUE_ID_SOURCE, issueRef, type IssueId } from './issueId'
 import type { Stage } from './kinds'
 import { FREE_VERB, freeSessionName } from './names'
 import { pluginDir } from './plugin'
 import { activeProfile, runnerForStage, type NamedRunner, type Profile } from './profiles'
+import type { Repo } from './repo'
 import { runnerFor } from './runners'
 import { sessionName, type Session } from './sessions'
 import type { BacklogIssue, PipelineIssue } from './stage'
@@ -22,6 +23,8 @@ export const CLAIMING: Verb[] = ['plan', 'work', 'refine']
 const LAUNCHER = new URL('../bin/devboard-launch.sh', import.meta.url).pathname
 
 export interface LaunchContext {
+  // The repo's sessionPrefix.
+  prefix: string
   login: string | null
   issue: PipelineIssue | undefined
   tmuxNames: string[]
@@ -44,7 +47,7 @@ function activeReview(issueId: IssueId, live: Session[]): Session | undefined {
 
 // Not claiming: only your own ready work PR. An idle review session is let through, for the launch to replace.
 function checkReview(issueId: IssueId, ctx: LaunchContext): Check {
-  const name = sessionName('review', issueId)
+  const name = sessionName(ctx.prefix, 'review', issueId)
   const ref = issueRef(issueId)
   if (activeReview(issueId, ctx.sessions)) return { ok: false, reason: `already reviewing ${ref}` }
   const idle = ctx.sessions.some((s) => s.name === name && s.state === 'idle')
@@ -59,7 +62,7 @@ function checkReview(issueId: IssueId, ctx: LaunchContext): Check {
 
 export function checkLaunch(verb: Verb, issueId: IssueId, ctx: LaunchContext, confirmed = false): Check {
   if (verb === 'review') return checkReview(issueId, ctx)
-  const name = sessionName(verb, issueId)
+  const name = sessionName(ctx.prefix, verb, issueId)
   const ref = issueRef(issueId)
   if (ctx.tmuxNames.includes(name)) return { ok: false, reason: `${name} is already running` }
   const issue = ctx.issue
@@ -92,12 +95,12 @@ export function checkLaunch(verb: Verb, issueId: IssueId, ctx: LaunchContext, co
 
 export async function tmuxSessions(): Promise<string[]> {
   // Exits non-zero with "no server running" when there are no sessions at all.
-  const { code, stdout } = await run(['tmux', 'list-sessions', '-F', '#{session_name}'])
+  const { code, stdout } = await run(['tmux', 'list-sessions', '-F', '#{session_name}'], process.cwd())
   return code === 0 ? stdout.split('\n').filter(Boolean) : []
 }
 
-export async function claim(issue: PipelineIssue, login: string) {
-  if (!issue.claimedBy.includes(login)) await assign(issue.id, login)
+export async function claim(repo: Repo, issue: PipelineIssue, login: string) {
+  if (!issue.claimedBy.includes(login)) await assign(repo, issue.id, login)
 }
 
 // Assigning from Backlog: only an issue the board currently lists as unassigned and open, so a stale page can't take a claim.
@@ -107,31 +110,31 @@ export function checkAssign(issueId: IssueId, ctx: { login: string | null; backl
   return { ok: true }
 }
 
-export async function assign(issue: IssueId, login: string) {
-  const t = issueTracker()
+export async function assign(repo: Repo, issue: IssueId, login: string) {
+  const t = repo.hosts.issues
   if (!t.assign) throw new HostError('unsupported', `the ${t.kind} tracker can't assign issues`)
   await t.assign(issue, login)
 }
 
-export async function launch(verb: Verb, issue: IssueId) {
-  runnerFor(runnerForStage(activeProfile(), verb).type).prepare({ plugin: pluginDir(), root: repoRoot() })
-  const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], undefined, launcherEnv({ verb, issue }))
+export async function launch(repo: Repo, verb: Verb, issue: IssueId) {
+  runnerFor(runnerForStage(activeProfile(), verb).type).prepare({ plugin: pluginDir(), root: repo.root })
+  const { code, stdout, stderr } = await run([LAUNCHER, verb, issue], repo.root, launcherEnv(repo, { verb, issue }))
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
 
-export async function stop(verb: Verb, issue: IssueId) {
-  await runOk([LAUNCHER, 'stop', verb, issue], launcherEnv(null))
+export async function stop(repo: Repo, verb: Verb, issue: IssueId) {
+  await runOk([LAUNCHER, 'stop', verb, issue], repo.root, launcherEnv(repo, null))
 }
 
 // A free session: no issue and no prompt, at the repo root, with a runner picked by name.
-export async function launchFree(n: string, runner: NamedRunner) {
-  runnerFor(runner.type).prepare({ plugin: pluginDir(), root: repoRoot() })
-  const { code, stdout, stderr } = await run([LAUNCHER, FREE_VERB, n], undefined, launcherEnv({ free: n, runner }))
+export async function launchFree(repo: Repo, n: string, runner: NamedRunner) {
+  runnerFor(runner.type).prepare({ plugin: pluginDir(), root: repo.root })
+  const { code, stdout, stderr } = await run([LAUNCHER, FREE_VERB, n], repo.root, launcherEnv(repo, { free: n, runner }))
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `devboard-launch.sh exit ${code}`)
 }
 
-export async function stopFree(n: string) {
-  await runOk([LAUNCHER, 'stop', FREE_VERB, n], launcherEnv(null))
+export async function stopFree(repo: Repo, n: string) {
+  await runOk([LAUNCHER, 'stop', FREE_VERB, n], repo.root, launcherEnv(repo, null))
 }
 
 // The planning skill is named p, since the built-in /plan would shadow a bare plan.
@@ -140,10 +143,10 @@ const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
 // also the stage's runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
 // A free launch names its runner and has no prompt.
-export function launcherEnv(launch: { verb: Verb; issue: IssueId } | { free: string; runner: NamedRunner } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
-  const c = config()
+export function launcherEnv(repo: Pick<Repo, 'root' | 'config'>, launch: { verb: Verb; issue: IssueId } | { free: string; runner: NamedRunner } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
+  const c = repo.config
   const env: Record<string, string> = {
-    DEVBOARD_ROOT: repoRoot(),
+    DEVBOARD_ROOT: repo.root,
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
     // The sessions' hooks post here, so they reach this board and not another repo's.
@@ -155,29 +158,29 @@ export function launcherEnv(launch: { verb: Verb; issue: IssueId } | { free: str
   const runner = runnerFor(chosen.type)
   const prompt = free ? '' : runner.prompt(SKILLS[launch.verb], launch.issue)
   const args = [...(c.runnerArgs[chosen.type] ?? []), ...chosen.args]
-  const name = free ? freeSessionName(c.sessionPrefix, launch.free) : sessionName(launch.verb, launch.issue)
-  const { cmd, ready } = runner.session({ name, prompt, args, plugin, root: repoRoot() })
+  const name = free ? freeSessionName(c.sessionPrefix, launch.free) : sessionName(c.sessionPrefix, launch.verb, launch.issue)
+  const { cmd, ready } = runner.session({ name, prompt, args, plugin, root: repo.root })
   return { ...env, DEVBOARD_CMD: JSON.stringify(cmd), DEVBOARD_PROMPT: prompt, DEVBOARD_READY: ready ?? '', DEVBOARD_RUNNER: runner.type }
 }
 
 // The served checkout, if it is a /serve worktree devboard may remove; never anything else.
-export function serveWorktree(root: string | null): string | null {
-  const prefix = config().stations.servers?.serveWorktreePrefix
+export function serveWorktree(repo: Pick<Repo, 'root' | 'config'>, root: string | null): string | null {
+  const prefix = repo.config.stations.servers?.serveWorktreePrefix
   if (!prefix || !root || root.includes('..')) return null
-  return [prefix, LEGACY_SERVE_PREFIX].some((p) => root.startsWith(join(repoRoot(), p))) ? root : null
+  return [prefix, LEGACY_SERVE_PREFIX].some((p) => root.startsWith(join(repo.root, p))) ? root : null
 }
 
 // Stop serving: end every <prefix>-serve-* session, take the dev servers down, and remove the
 // serve worktree they ran from. A serve session and its stack live and die together.
-export async function stopServing(root: string | null) {
-  const servers = config().stations.servers
+export async function stopServing(repo: Repo, root: string | null) {
+  const servers = repo.config.stations.servers
   if (!servers) throw new Error('no dev-servers station in devboard.json')
-  const serveSession = new RegExp(`^${config().sessionPrefix}-serve-(?:${ISSUE_ID_SOURCE})$`)
+  const serveSession = new RegExp(`^${repo.config.sessionPrefix}-serve-(?:${ISSUE_ID_SOURCE})$`)
   for (const name of (await tmuxSessions()).filter((n) => serveSession.test(n))) {
-    await run(['tmux', 'kill-session', '-t', `=${name}`])
+    await run(['tmux', 'kill-session', '-t', `=${name}`], repo.root)
   }
-  await runOk(['sh', '-c', servers.down])
-  const worktree = serveWorktree(root)
+  await runOk(['sh', '-c', servers.down], repo.root)
+  const worktree = serveWorktree(repo, root)
   // Twice --force: a worktree may be locked (Claude Code's EnterWorktree locks the ones it creates).
-  if (worktree) await runOk(['git', 'worktree', 'remove', '--force', '--force', worktree])
+  if (worktree) await runOk(['git', 'worktree', 'remove', '--force', '--force', worktree], repo.root)
 }

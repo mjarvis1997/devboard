@@ -1,7 +1,7 @@
 // The seams devboard reaches issues and code through, and the configured implementations. See docs/trackers.md.
 import type { MergedPr } from './activity'
-import { config, type Config } from './config'
-import { GitHubClient } from './github/gh'
+import { config, repoRoot, type Config } from './config'
+import { GitHubClient, ghIn } from './github/gh'
 import { GitHubCodeHost } from './github/code'
 import { GitHubIssueTracker } from './github/issues'
 import type { IssueId } from './issueId'
@@ -147,13 +147,14 @@ export interface CodeHost {
 let hosts: { issues: IssueTracker; code: CodeHost } | null = null
 
 // Both are GitHub for now, and share one client so a poll stays one request.
-export function hostsFor(c: Pick<Config, 'issues' | 'code'>): { issues: IssueTracker; code: CodeHost } {
-  const client = new GitHubClient()
+export function hostsFor(c: Pick<Config, 'issues' | 'code'>, root: string): { issues: IssueTracker; code: CodeHost } {
+  const client = new GitHubClient(ghIn(root))
   return { issues: new GitHubIssueTracker(c.issues, client), code: new GitHubCodeHost(client) }
 }
 
-export const issueTracker = (): IssueTracker => (hosts ??= hostsFor(config())).issues
-export const codeHost = (): CodeHost => (hosts ??= hostsFor(config())).code
+// The CLI's, for the checkout it runs in.
+export const issueTracker = (): IssueTracker => (hosts ??= hostsFor(config(), repoRoot())).issues
+export const codeHost = (): CodeHost => (hosts ??= hostsFor(config(), repoRoot())).code
 
 // Tests only: use these instead of the configured ones; null rebuilds from the config.
 export function setHosts(h: { issues: IssueTracker; code: CodeHost } | null) {

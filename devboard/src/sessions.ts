@@ -3,7 +3,6 @@
 // last hook state. States are described in docs/sessions.md.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { config } from './config'
 import type { IssueId } from './issueId'
 import { FREE_VERB, freeSessionName, parseSessionName, sessionName as nameWith } from './names'
 import { hasRunner, runnerFor } from './runners'
@@ -35,17 +34,17 @@ export interface HookPayload {
 // How long an ended session stays listed.
 const ENDED_TTL_MS = 10 * 60 * 1000
 
-export function sessionName(verb: string, issue: IssueId): string {
-  return nameWith(config().sessionPrefix, verb, issue)
+export function sessionName(prefix: string, verb: string, issue: IssueId): string {
+  return nameWith(prefix, verb, issue)
 }
 
-const parseName = (name: string) => parseSessionName(config().sessionPrefix, name)
+export const parseName = (prefix: string, name: string) => parseSessionName(prefix, name)
 
 // Sessions from before runners existed, and ones adopted from tmux, are Claude Code's.
 const DEFAULT_RUNNER = 'claude'
 
-function blank(name: string, state: SessionState, now: Date, runner = DEFAULT_RUNNER): Session {
-  return { name, ...parseName(name), runner, state, waitingOn: null, sessionId: null, joinUrl: null, lastEvent: null, lastEventAt: now.toISOString(), startedAt: now.toISOString() }
+function blank(prefix: string, name: string, state: SessionState, now: Date, runner = DEFAULT_RUNNER): Session {
+  return { name, ...parseName(prefix, name), runner, state, waitingOn: null, sessionId: null, joinUrl: null, lastEvent: null, lastEventAt: now.toISOString(), startedAt: now.toISOString() }
 }
 
 // A saved session as an older version wrote it: no startedAt or runner, remoteUrl for joinUrl, the issue as a number.
@@ -64,9 +63,13 @@ function fromSaved({ remoteUrl, ...s }: SavedSession): Session {
 export class Registry {
   private sessions = new Map<string, Session>()
   private saved = ''
+  private file?: string
+  readonly prefix: string
 
-  // Without a file the registry is in-memory only (tests).
-  constructor(private file?: string) {
+  // Without a file the registry is in-memory only (tests). prefix is the repo's sessionPrefix.
+  constructor({ file, prefix }: { file?: string; prefix: string }) {
+    this.file = file
+    this.prefix = prefix
     if (!file) return
     try {
       for (const s of JSON.parse(readFileSync(file, 'utf8')) as SavedSession[]) this.sessions.set(s.name, fromSaved(s))
@@ -98,12 +101,12 @@ export class Registry {
   }
 
   starting(verb: string, issue: IssueId, now = new Date(), runner = DEFAULT_RUNNER) {
-    this.startingNamed(sessionName(verb, issue), now, runner)
+    this.startingNamed(sessionName(this.prefix, verb, issue), now, runner)
   }
 
   // A launch by name, for a free session.
   startingNamed(name: string, now = new Date(), runner = DEFAULT_RUNNER) {
-    this.sessions.set(name, blank(name, 'starting', now, runner))
+    this.sessions.set(name, blank(this.prefix, name, 'starting', now, runner))
     this.save()
   }
 
@@ -132,8 +135,8 @@ export class Registry {
   hook(event: string, issue: IssueId | null, verb: string, raw: unknown, now = new Date(), runner: string | null = null): boolean {
     if (!verb || issue === null) return false
     if (verb === FREE_VERB && !/^[1-9][0-9]*$/.test(issue)) return false
-    const name = verb === FREE_VERB ? freeSessionName(config().sessionPrefix, issue) : sessionName(verb, issue)
-    const session = this.sessions.get(name) ?? blank(name, 'running', now)
+    const name = verb === FREE_VERB ? freeSessionName(this.prefix, issue) : sessionName(this.prefix, verb, issue)
+    const session = this.sessions.get(name) ?? blank(this.prefix, name, 'running', now)
     const type = runner && hasRunner(runner) ? runner : hasRunner(session.runner) ? session.runner : DEFAULT_RUNNER
     const r = runnerFor(type)
     const payload = r.payload(raw)
@@ -153,7 +156,7 @@ export class Registry {
   // A known session whose tmux session is gone has ended; a <prefix>-* tmux session we do not know
   // (launched by hand, or this server restarted) is adopted as running.
   reconcile(tmuxNames: string[], now = new Date()) {
-    const alive = new Set(tmuxNames.filter((n) => n.startsWith(`${config().sessionPrefix}-`)))
+    const alive = new Set(tmuxNames.filter((n) => n.startsWith(`${this.prefix}-`)))
     for (const [name, s] of this.sessions) {
       if (!alive.has(name) && s.state !== 'ended' && s.state !== 'starting') {
         this.sessions.set(name, { ...s, state: 'ended', waitingOn: null, lastEventAt: now.toISOString() })
@@ -161,7 +164,7 @@ export class Registry {
     }
     for (const name of alive) {
       const known = this.sessions.get(name)
-      if (!known || known.state === 'ended') this.sessions.set(name, blank(name, 'running', now))
+      if (!known || known.state === 'ended') this.sessions.set(name, blank(this.prefix, name, 'running', now))
     }
     for (const [name, s] of this.sessions) {
       if (s.state === 'ended' && now.getTime() - Date.parse(s.lastEventAt) > ENDED_TTL_MS) this.sessions.delete(name)

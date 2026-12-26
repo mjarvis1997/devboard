@@ -5,13 +5,13 @@ import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { pauseUntil } from './backoff'
 import { boardsDir, readBoards } from './boards'
-import { config, repoRoot, stateDir } from './config'
 import { dashboardPort } from './settings'
-import { codeHost, HostError, issueTracker } from './hosts'
+import { HostError } from './hosts'
 import { tmuxSessions } from './launch'
-import { readStations } from './locks'
-import { plansDir, readPlan } from './plans'
-import { isRefined, refinedDir } from './refined'
+import { pidAlive, readStations } from './locks'
+import { readPlan } from './plans'
+import { isRefined } from './refined'
+import type { Repo } from './repo'
 import { activeProfile, profileRunners } from './profiles'
 import { runnerSupports } from './runners'
 import { Registry, type Session } from './sessions'
@@ -30,24 +30,31 @@ const RECENT_DONE = 10
 
 export const LOGIN = process.env.GITHUB_USERNAME || null
 
-export const registry = new Registry(join(stateDir(), 'devboard-sessions.json'))
-// This repo's per-user plan folder (docs/trackers.md#plans).
-export const PLANS_DIR = plansDir(repoRoot())
-// This repo's refined markers on this machine (docs/trackers.md#traces).
-export const REFINED_DIR = refinedDir(repoRoot())
+// Set by initState before anything else here runs.
+let repo!: Repo
+export let registry!: Registry
 // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
 let pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
-let stations: Stations = readStations()
+let stations: Stations = { testdb: null, servers: null }
 let activity: { prs: MergedPr[]; error?: string } = { prs: [] }
 let boards: BoardRef[] = []
 // No GitHub calls before this time (ms), set after a failure.
 let githubPausedUntil = 0
 // No heatmap polls before this time (ms), set after a heatmap failure that is not a spent budget.
 let activityPausedUntil = 0
-let snapshot: Snapshot = build()
+let snapshot!: Snapshot
 // Change detection ignores fetchedAt, which moves on every poll.
 let lastKey = ''
 const listeners = new Set<(s: Snapshot) => void>()
+
+export function initState(r: Repo) {
+  repo = r
+  registry = new Registry({ file: join(r.stateDir, 'devboard-sessions.json'), prefix: r.config.sessionPrefix })
+  stations = readStations(r.config.stations, pidAlive, r.config.branchPrefix)
+  snapshot = build()
+}
+
+export const getRepo = (): Repo => repo
 
 // An open issue none of whose assignees is this dashboard's dev; with the login unknown, every assigned issue is ours.
 export function isTeammate(issue: PipelineIssue, login: string | null): boolean {
@@ -57,7 +64,7 @@ export function isTeammate(issue: PipelineIssue, login: string | null): boolean 
 // Each on-board issue's stage, from the last poll plus this machine's plan files and live sessions.
 function pipelineIssues(live: Session[]): PipelineIssue[] {
   const issues = pipeline.issues.filter(onBoard).map((i) => {
-    const plan = readPlan(PLANS_DIR, String(i.number))
+    const plan = readPlan(repo.plansDir, String(i.number))
     const planSession = live.find((s) => s.verb === 'plan' && s.issue === String(i.number))
     const reviewSession = live.find((s) => s.verb === 'review' && s.issue === String(i.number))
     return deriveStage(i, pipeline.prs, {
@@ -66,9 +73,9 @@ function pipelineIssues(live: Session[]): PipelineIssue[] {
       planSession: planSession ? { startedAt: planSession.startedAt } : null,
       workSession: live.some((s) => s.verb === 'work' && s.issue === String(i.number)),
       reviewSession: reviewSession ? { idle: reviewSession.state === 'idle' } : null,
-      workTree: workWorktrees(String(i.number)).some((w) => existsSync(join(repoRoot(), w))),
-      refined: isRefined(REFINED_DIR, String(i.number)),
-    }, config().branchPrefix)
+      workTree: workWorktrees(String(i.number)).some((w) => existsSync(join(repo.root, w))),
+      refined: isRefined(repo.refinedDir, String(i.number)),
+    }, repo.config.branchPrefix)
   })
   return keepRecentDone(issues, RECENT_DONE)
 }
@@ -85,20 +92,20 @@ function boardRunners(): Snapshot['profileRunners'] {
 function build(): Snapshot {
   const live = registry.live()
   return {
-    repo: basename(repoRoot()),
+    repo: basename(repo.root),
     boards,
     fetchedAt: pipeline.fetchedAt,
     rateLimit: pipeline.rateLimit,
     login: LOGIN,
     issues: pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, LOGIN) })),
-    backlog: backlogIssues(pipeline.issues, (id) => isRefined(REFINED_DIR, id)),
+    backlog: backlogIssues(pipeline.issues, (id) => isRefined(repo.refinedDir, id)),
     sessions: registry.list(),
     runners: runnerSupports(),
     profileRunners: boardRunners(),
-    sessionPrefix: config().sessionPrefix,
-    branchPrefix: config().branchPrefix,
+    sessionPrefix: repo.config.sessionPrefix,
+    branchPrefix: repo.config.branchPrefix,
     stations,
-    appPort: config().stations.servers?.appPort ?? null,
+    appPort: repo.config.stations.servers?.appPort ?? null,
     activity,
     ...(pipeline.error ? { error: pipeline.error } : {}),
   }
@@ -151,8 +158,8 @@ export async function pollGithubFresh() {
 async function fetchGithub() {
   if (Date.now() < githubPausedUntil) return
   try {
-    const [issues, prs] = await Promise.all([issueTracker().listIssues(), codeHost().listWorkPulls(config().branchPrefix)])
-    const rateLimit = codeHost().budget?.() ?? null
+    const [issues, prs] = await Promise.all([repo.hosts.issues.listIssues(), repo.hosts.code.listWorkPulls(repo.config.branchPrefix)])
+    const rateLimit = repo.hosts.code.budget?.() ?? null
     if (rateLimit) console.log(`GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
     pipeline = { fetchedAt: new Date().toISOString(), rateLimit, issues, prs }
   } catch (e) {
@@ -167,7 +174,7 @@ export async function pollActivity() {
   // A day of slack, since the page buckets by local day and the search date is UTC.
   const since = new Date(Date.now() - (ACTIVITY_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)
   try {
-    activity = { prs: await codeHost().listMerged(since) }
+    activity = { prs: await repo.hosts.code.listMerged(since) }
   } catch (e) {
     // Only a spent budget pauses the issue poll too; any other heatmap failure backs off the heatmap alone.
     if (e instanceof HostError && e.reason === 'rate-limited') {
@@ -182,7 +189,7 @@ export async function pollActivity() {
 
 export async function pollLocal() {
   registry.reconcile(await tmuxSessions())
-  stations = readStations()
+  stations = readStations(repo.config.stations, pidAlive, repo.config.branchPrefix)
   // A preview lists no other boards.
   boards = process.env.DEVBOARD_PREVIEW === '1' ? [] : readBoards(boardsDir(), dashboardPort())
   refresh()

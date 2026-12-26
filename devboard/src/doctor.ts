@@ -42,7 +42,7 @@ export interface DoctorDeps {
   // The config file devboard read, its JSON as written, and whether it is the committed one; null on the GitHub defaults.
   configFile: { path: string; raw: Record<string, unknown>; committed: boolean } | null
   // The config's tracker and code host, whose own checks doctor prints.
-  hosts: (c: Config) => { issues: IssueTracker; code: CodeHost }
+  hosts: (c: Config, root: string) => { issues: IssueTracker; code: CodeHost }
 }
 
 const ok = (name: string, detail?: string): Line => ({ name, status: 'ok', detail })
@@ -237,7 +237,7 @@ async function hostLines(c: Config, d: DoctorDeps): Promise<{ required: Line[]; 
     notAuthenticated: p?.envFile && p.secrets === 'op' ? `run inside _rc, or: op run --env-file=${p.envFile} -- devboard doctor` : 'run inside _rc',
     moves: Object.entries(c.tracker).flatMap(([moment, actions]) => (actions ?? []).flatMap((a) => ('move' in a ? [{ moment, ...a.move }] : []))),
   }
-  const hosts = d.hosts(c)
+  const hosts = d.hosts(c, d.root)
   const code = await hosts.code.doctor(ctx)
   const tracker = code.account && hosts.issues.doctor ? await hosts.issues.doctor(ctx, code.account) : []
   return { required: [...code.required, ...tracker], optional: code.optional }
