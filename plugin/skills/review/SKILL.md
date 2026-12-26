@@ -26,7 +26,9 @@ Run `devboard pr find <issue> --open` on its own; it prints the issue's open wor
 
 ## 2. Worktree
 
-Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches and adds the worktree detached at the PR's head, or prints an existing one unchanged. Enter it as [Worktrees](../../docs/conventions.md#worktrees) describes, running **Worktree setup** only if you will run the **Verify** checks. Then, new or left from an earlier review (`worktree add` doesn't say, and doesn't fetch for an existing one), refresh both refs the diff reads and move to the PR's head: `git fetch origin main <branch> && git reset --hard origin/<branch>`.
+Run `devboard worktree add review-<issue> origin/<branch>` on its own. It fetches and adds the worktree detached at the PR's head, or prints an existing one unchanged. Enter it as [Worktrees](../../docs/conventions.md#worktrees) describes. Then, new or left from an earlier review (`worktree add` doesn't say, and doesn't fetch for an existing one), refresh both refs the diff reads and move to the PR's head: `git fetch origin main <branch> && git reset --hard origin/<branch>`.
+
+Run the repo's **Worktree setup** commands only if you will run the **Verify** checks.
 
 ## 3. Read
 
