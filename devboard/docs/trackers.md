@@ -99,7 +99,7 @@ Skill sessions each work in a worktree under `.devboard/worktrees/` in the main 
 
 ### Commands
 
-- `devboard worktree add <name> [<ref>]` fetches `origin`, adds the worktree detached at `<ref>` (default: origin's default branch), and prints its absolute path; an existing one is reused as is. Detached, so the session's `git switch -c` names the branch and no stray branch is left.
+- `devboard worktree add <name> [<ref>]` fetches `origin`, adds the worktree detached at `<ref>` (default: origin's default branch), and prints its absolute path; an existing one is reused as it is and its path printed. Detached, so the session's `git switch -c` names the branch and no stray branch is left.
 - `devboard worktree remove <name>` removes it, even with changes or locked, then runs `git worktree prune`; a no-op when it is gone.
 - Both work from the checkout or inside any of its worktrees.
 
