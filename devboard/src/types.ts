@@ -37,16 +37,9 @@ export interface BoardIssue extends PipelineIssue {
   teammate: boolean
 }
 
-export interface BoardRef {
-  name: string
-  port: number
-}
-
 export interface Snapshot {
   // This board's repo: the served checkout's directory name.
   repo: string
-  // The other devboards running on this machine; always empty on a preview.
-  boards: BoardRef[]
   fetchedAt: string | null
   rateLimit: RateLimit | null
   login: string | null

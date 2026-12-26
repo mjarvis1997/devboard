@@ -20,7 +20,7 @@ These pages are written for agents: terse, grouped by task, read when a link sen
 
 * [The board and its pipeline](board.md) - Read when working on or explaining the board's page and plan page, a ticket's path through the board's buttons, how several devs share issues, how the server polls GitHub and derives an issue's stage, the /api/state snapshot, or the GraphQL rate-limit budget.
 * [Sessions and runners](sessions.md) - Read when working on the sessions registry and session states, the hooks sessions post to the board, the Join link, how the board launches a session in tmux, the runner seam, or running sessions in Claude Code or Antigravity.
-* [Server](server.md) - Read when working on the server's stations, its registry of running boards, its launch, claim, assign and stop endpoints, serving a branch, or who may reach it.
+* [Server](server.md) - Read when working on the server's stations, how one server serves several repos (routing, the joined list, /_devboard), its launch, claim, assign and stop endpoints, serving a branch, or who may reach it.
 * [Cat room](cat-room.md) - Read when working on the /pets cat room, its zones, needs, alerts, or sounds.
 
 # History

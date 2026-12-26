@@ -1,7 +1,7 @@
 // `devboard doctor`: read-only checks that this machine and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new machine. See docs/cli.md#doctor.
 import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
-import type { RegisteredBoard } from './boards'
+import type { RegisteredBoard } from './rc'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'

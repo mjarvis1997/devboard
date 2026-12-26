@@ -315,7 +315,7 @@ export function App() {
     <div className="mx-auto max-w-screen-2xl space-y-4 p-4">
       <header className="flex flex-wrap items-baseline gap-x-3">
         <h1 className="text-xl font-bold">devboard</h1>
-        {board && <Switcher repo={board.repo} boards={board.boards} />}
+        {board && <Switcher repo={board.repo} />}
         {board?.login && <span className="text-sm text-zinc-400">as {board.login}</span>}
         <span className="text-xs text-zinc-500">
           {connected ? 'live' : 'reconnecting…'}
