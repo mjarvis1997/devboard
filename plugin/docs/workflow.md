@@ -41,6 +41,17 @@ First a ticket, filed by hand or by `/devboard:issue`; a vague one waits in Back
 5. **Try it**: `/devboard:serve <issue>` runs the repo's `up` command in a `serve-<issue>` worktree and replies with the URLs; `/devboard:serve stop` tears it down, and a work push refreshes it. Or use the repo's **Try it** commands.
 6. **Review and merge on GitHub**, optionally after `/devboard:review <issue>`. For changes, comment and run `/devboard:work <issue>` again: it turns the PR back to draft, addresses the feedback in new commits, replies on the threads, and marks it ready. Merging is the approval and closes the issue; the plan stays as history. A blocked step leaves the PR draft.
 
+## Where to read what
+
+| Thing | Where |
+| --- | --- |
+| The plan | devboard's plan page (the card's `plan` link, or the URL `/p` replies with), on the machine that planned it |
+| Progress on the work | the step bar on the card and the ✅ checklist on the plan page |
+| The branch, running | the URL `/devboard:serve` replies with |
+| A design question's directions | the canvas link in the session's question, then wherever the pick was recorded (the rework PR comment, the plan's Decisions, the issue's Decisions) |
+| A question or permission prompt | the session, in the terminal or in the Claude app (Remote Control, under Code) |
+| Every issue's stage, what waits on you, live sessions, who holds the test DB or dev servers | devboard ([the board](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/board.md)) |
+
 ## Launching
 
 Start `claude` at the repo root, or click a stage's button on devboard, which runs the skill in a tmux session. Answer its questions in the terminal or, from another device, the Claude app's Remote Control; Tailscale is optional. The account it acts as is in [Account and main](conventions.md#account-and-main).
