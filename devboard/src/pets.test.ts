@@ -56,7 +56,6 @@ function pr(number: number, state: PrRef['state'] = 'OPEN'): PrRef {
 function snapshot(over: Partial<Snapshot> = {}): Snapshot {
   return {
     repo: 'devboard',
-    boards: [],
     fetchedAt: null,
     rateLimit: null,
     login: null,

@@ -1,7 +1,6 @@
 // `devboard doctor`: read-only checks that this machine and repo are set up for the ticket workflow, each
 // with the fix. Run by /devboard:setup at the end and by a dev on a new machine. See docs/cli.md#doctor.
 import { configKeys, DEFAULT_SERVE_PREFIX, LEGACY_SERVE_PREFIX, type Config } from './config'
-import type { RegisteredBoard } from './boards'
 import type { CodeHost, DoctorContext, IssueTracker } from './hosts'
 import { enabledIn, OLD_PLUGIN, repoEntries } from './plugin'
 import { moveCommand, type LeftBehind } from './home'
@@ -30,11 +29,10 @@ export interface DoctorDeps {
   readUser: (path: string) => string | null
   // The profile sessions here run as, with its env file's text (null when it has none or it is missing).
   profile: { profile: Profile; text: string | null } | { error: string }
-  listening: (port: number) => Promise<boolean>
   // The board port, and where it came from: DEVBOARD_PORT or the settings file; and the address it listens on.
   port: { port: number; from: string; host: string }
-  // The running board registered on a port, or null.
-  owner: (port: number) => RegisteredBoard | null
+  // What answers on the port: nothing, a devboard server with its profile and how many repos it has, or something else.
+  server: (port: number) => Promise<{ state: 'none' } | { state: 'server'; profile: string | null; joined: number } | { state: 'foreign' }>
   // The per-user devboard folder, and the pre-0.16 folders still on disk.
   home: { dir: string; old: LeftBehind }
   // The bundled plugin's folder, or null when the package has none.
@@ -42,7 +40,7 @@ export interface DoctorDeps {
   // The config file devboard read, its JSON as written, and whether it is the committed one; null on the GitHub defaults.
   configFile: { path: string; raw: Record<string, unknown>; committed: boolean } | null
   // The config's tracker and code host, whose own checks doctor prints.
-  hosts: (c: Config) => { issues: IssueTracker; code: CodeHost }
+  hosts: (c: Config, root: string) => { issues: IssueTracker; code: CodeHost }
 }
 
 const ok = (name: string, detail?: string): Line => ({ name, status: 'ok', detail })
@@ -82,11 +80,11 @@ async function machine(d: DoctorDeps): Promise<Line[]> {
 
 async function board(d: DoctorDeps): Promise<Line[]> {
   const { port, from, host } = d.port
-  const listening = await d.listening(port)
-  const line = ok('devboard port', `${port} from ${from}, previews on ${port + 1}, on ${host} (${listening ? 'a devboard is serving' : 'free'})`)
-  const other = listening ? d.owner(port) : null
-  if (!other?.root || other.root === d.root) return [line]
-  return [line, info('devboard port in use', `by the board for ${other.root}`, 'one board runs at a time: devboard stop there before starting this one, or set "port" in ~/.devboard/settings.json')]
+  const s = await d.server(port)
+  const what = s.state === 'server' ? `the board server, as profile ${s.profile ?? '(none)'}, with ${s.joined} repo${s.joined === 1 ? '' : 's'}` : s.state === 'foreign' ? 'in use' : 'free'
+  const line = ok('devboard port', `${port} from ${from}, previews on ${port + 1}, on ${host} (${what})`)
+  if (s.state !== 'foreign') return [line]
+  return [line, info('devboard port in use', 'by something that is not a devboard server', 'a devboard older than 0.51: run devboard stop once; otherwise stop what is on it, or set "port" in ~/.devboard/settings.json')]
 }
 
 function home(d: DoctorDeps): Line {
@@ -237,7 +235,7 @@ async function hostLines(c: Config, d: DoctorDeps): Promise<{ required: Line[]; 
     notAuthenticated: p?.envFile && p.secrets === 'op' ? `run inside _rc, or: op run --env-file=${p.envFile} -- devboard doctor` : 'run inside _rc',
     moves: Object.entries(c.tracker).flatMap(([moment, actions]) => (actions ?? []).flatMap((a) => ('move' in a ? [{ moment, ...a.move }] : []))),
   }
-  const hosts = d.hosts(c)
+  const hosts = d.hosts(c, d.root)
   const code = await hosts.code.doctor(ctx)
   const tracker = code.account && hosts.issues.doctor ? await hosts.issues.doctor(ctx, code.account) : []
   return { required: [...code.required, ...tracker], optional: code.optional }

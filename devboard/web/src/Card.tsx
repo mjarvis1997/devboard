@@ -5,6 +5,7 @@ import type { BoardIssue, Session } from '../../src/types'
 import { planPath } from '../../src/traces'
 import { Actions, JoinButton, cardActions, sessionLabel, sessionTone } from './actions'
 import { joinable, Runners } from './runners'
+import { api } from './base'
 
 export function ago(iso: string | null): string {
   if (!iso) return ''
@@ -116,7 +117,7 @@ export function Card({
       {bar && <StepBar done={issue.stepsDone ?? 0} total={issue.stepsTotal ?? 0} active={live.some((s) => s.state === 'running')} />}
       {(issue.hasPlan || issue.workPr || issue.completedAt) && (
         <div className="mt-1 flex gap-3 text-xs">
-          {issue.hasPlan && <Link href={planPath(issue.id)}>plan</Link>}
+          {issue.hasPlan && <Link href={api(planPath(issue.id))}>plan</Link>}
           {issue.workPr && <Link href={issue.workPr.url}>work #{issue.workPr.number}</Link>}
           {issue.completedAt && <span className="ml-auto text-zinc-500">completed {ago(issue.completedAt)}</span>}
         </div>

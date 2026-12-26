@@ -2,7 +2,7 @@
 // Fields and liveness rules: docs/server.md#stations.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { config, type Config } from './config'
+import type { Config } from './config'
 import { isIssueId } from './issueId'
 import { parseWorkBranch } from './traces'
 import type { LockEntry, Stations } from './types'
@@ -61,8 +61,8 @@ function readTestDb(dir: string, alive: (pid: number) => boolean, prefix: string
   return { holder: holder && alive(holder.pid) ? holder : null, waiters }
 }
 
-// An unconfigured station is null.
-export function readStations(stations: Config['stations'] = config().stations, alive = pidAlive, prefix = config().branchPrefix): Stations {
+// An unconfigured station is null. prefix is the repo's branchPrefix.
+export function readStations(stations: Config['stations'], alive: (pid: number) => boolean, prefix: string): Stations {
   return {
     testdb: stations.testDb ? readTestDb(stations.testDb.lockDir, alive, prefix) : null,
     // servers.lock's pid is the short-lived command that brought the stack up, so it is not a liveness signal.

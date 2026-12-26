@@ -315,12 +315,26 @@ export function defaultConfig(project: string): Obj {
 
 let root: string | null = null
 let loaded: Loaded | null = null
+let forbidden = false
+
+// The server serves several repos, so after this the singletons below throw: server code reads its Repo (repo.ts).
+export function forbidSingletons(on = true) {
+  forbidden = on
+}
+
+function guard() {
+  if (forbidden) throw new Error('server code must use its Repo')
+}
 
 // The checkout devboard was started in; found apart from the config, so plan and state commands work without one.
-export const repoRoot = (): string => (root ??= findRepoRoot())
+export const repoRoot = (): string => {
+  guard()
+  return (root ??= findRepoRoot())
+}
 
 // Read once, on first use.
 function current(): Loaded {
+  guard()
   return (loaded ??= readConfig(repoRoot()))
 }
 

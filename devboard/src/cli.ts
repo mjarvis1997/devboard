@@ -3,23 +3,22 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, defaultConfig, findRepoRoot, isConfigured, NoConfigError, parseConfig, portMoved, rawConfig, repoRoot, setupConfig, userConfigFile, type Config } from './config'
+import { CONFIG_FILE, config, ConfigError, DEFAULT_BRANCH_PREFIX, configCommitted, configFile, configKeys, defaultConfig, findRepoRoot, isConfigured, NoConfigError, originUrl, parseConfig, portMoved, rawConfig, repoKey, repoRoot, setupConfig, userConfigFile, type Config } from './config'
 import { doctor, formatResults, type DoctorDeps } from './doctor'
 import { run } from './exec'
 import { devboardHome, leftBehind } from './home'
 import { codeHost, HostError, hostsFor, issueTracker, type CodeHost, type IssueTracker, type ReviewComment } from './hosts'
 import { isIssueId, issueRef, type IssueId } from './issueId'
-import { readStations } from './locks'
+import { pidAlive, readStations } from './locks'
 import { openFlag } from './open'
 import { activeProfile, loadProfiles, movedProfiles, pickProfile, profilesFile, requireProfile, takeProfileFlag, type Profile } from './profiles'
 import { ensurePlansDir, planFile } from './plans'
 import { isRefined, markRefined, refinedDir } from './refined'
 import { pluginDir } from './plugin'
-import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, rc, rcProfile, serving, stopBoard } from './rc'
+import { boardSession, isSetUp, launchBoard, offerSetup, printUrls, rc, rcProfile, serverOn, serverRefusal, serverRepos, stopBoard } from './rc'
 import { SHELL_INIT } from './shell'
 import { error, headline, hint, paintFor, plain, urlLines, type Paint } from './style'
 import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
-import { boardOnPort, boardsDir } from './boards'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
@@ -34,9 +33,9 @@ const HELP_GROUPS: { title: string; lines: [string, string][] }[] = [
   {
     title: 'Everyday',
     lines: [
-      ['start [--foreground]', 'start the dashboard for the checkout you are in, in tmux session devboard-<prefix> (in this terminal with --foreground); the port from ~/.devboard/settings.json, default 20000'],
-      ['stop', 'stop the devboard that rc or start started for the checkout you are in'],
-      ['rc [--no-devb] [claude args…]', 'start this repo\'s devboard (unless --no-devb), then Claude Code with Remote Control, both as your profile'],
+      ['start [--foreground]', 'add the checkout you are in to your board, starting the board server in tmux session devboard if it is not running (in this terminal with --foreground); the port from ~/.devboard/settings.json, default 20000'],
+      ['stop', 'stop the board server, every repo on it; sessions and dev servers keep running'],
+      ['rc [--no-devb] [claude args…]', 'add this repo to your board (unless --no-devb), then start Claude Code with Remote Control, both as your profile'],
       ['rc [--profile <name>] […]', 'as that ~/.devboard profile, not the default; without a devboard.json, a session with no board'],
       ['doctor', 'check this machine and repo are set up for the workflow, with the fix for each problem'],
       ['link [--plan] <issue>', 'print this repo\'s devboard URLs with the issue\'s card highlighted, or its plan page with --plan'],
@@ -122,7 +121,8 @@ export interface Deps {
   // Piped stdin, or null at a terminal.
   stdin: () => Promise<string | null>
   doctor: () => DoctorDeps
-  stop: (c: Config) => Promise<{ line: string; code: number }>
+  // c: the checkout's config when it has one, to find a pre-0.51 board's session.
+  stop: (c: Config | null) => Promise<{ line: string; code: number }>
   pluginDir: () => string | null
   // This repo's plan folder, created.
   plansDir: () => string
@@ -140,8 +140,10 @@ export interface Deps {
   git: Git
   // The board this session was launched from (DEVBOARD_PORT), if any.
   boardPort: () => string | undefined
-  // Tells that board a moment; the line it answers with, or null. Never throws.
-  notifyBoard: (port: string, moment: string, issue: IssueId) => Promise<string | null>
+  // Tells that board a moment for the repo with this key; the line it answers with, or null. Never throws.
+  notifyBoard: (port: string, key: string, moment: string, issue: IssueId) => Promise<string | null>
+  // This repo's key on the board: the session's DEVBOARD_REPO, else the checkout's.
+  repoKey: () => string
 }
 
 export interface ConfigFiles {
@@ -180,9 +182,11 @@ const realDeps: Deps = {
         const file = join(homedir(), '.claude', path)
         return existsSync(file) ? readFileSync(file, 'utf8') : null
       },
-      listening: serving,
       port: { port: dashboardPort(), from: process.env.DEVBOARD_PORT ? 'DEVBOARD_PORT' : settingsFile(), host: loadSettings().host },
-      owner: (port) => boardOnPort(boardsDir(), port),
+      server: async (port) => {
+        const s = await serverOn(port)
+        return s.state === 'server' ? { ...s, joined: (await serverRepos(port))?.length ?? 0 } : s
+      },
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
       configFile: isConfigured() ? { path: configFile()!, raw: rawConfig(), committed: configCommitted() } : null,
@@ -199,6 +203,7 @@ const realDeps: Deps = {
   git: (args) => run(['git', ...args], process.cwd()),
   boardPort: () => process.env.DEVBOARD_PORT || undefined,
   notifyBoard,
+  repoKey: () => process.env.DEVBOARD_REPO || repoKey(originUrl(repoRoot()), repoRoot()),
   files: () => {
     const root = findRepoRoot()
     return {
@@ -543,8 +548,9 @@ export function servingLine(holder: LockEntry, appPort: number, remote: string |
 }
 
 // The page highlights the card named by the hash, or with `plan` the issue's plan page; remote= only with a remote base URL.
-export function linkLine(issue: IssueId, port: number, remote: string | null, plan = false): string {
-  const path = plan ? planPath(issue) : `/#${encodeURIComponent(issue)}`
+// key is the repo's prefix on the board server.
+export function linkLine(issue: IssueId, port: number, remote: string | null, key: string, plan = false): string {
+  const path = `/${key}${plan ? planPath(issue) : `/#${encodeURIComponent(issue)}`}`
   return [`local=http://localhost:${port}${path}`, ...(remote ? [`remote=${remote}:${port}${path}`] : [])].join(' ')
 }
 
@@ -586,12 +592,12 @@ const boardHeadline = (root: string, me: string, profile: Profile, p: Paint) => 
 
 // See docs/cli.md#start.
 async function start(foreground: boolean): Promise<number> {
-  const c = setupConfig()
+  setupConfig()
   const root = repoRoot()
   const profile = requireProfile(loadProfiles(), process.env.DEVBOARD_PROFILE || undefined)
   const port = dashboardPort()
   if (foreground) return startForeground(root, profile, port)
-  const session = boardSession(c)
+  const session = boardSession(port)
   const out = paintFor(process.stdout)
   const err = paintFor(process.stderr)
   if (!Bun.which('tmux')) {
@@ -599,18 +605,19 @@ async function start(foreground: boolean): Promise<number> {
     return 1
   }
   // Checked here rather than in the tmux session, so errors show where you typed.
-  const r = await launchBoard(c, root, port, profile, async () => {
+  const r = await launchBoard(root, port, profile, async () => {
     const me = await githubUsername()
     await buildPageIfStale()
     console.log(boardHeadline(root, me, profile, out))
     return { ...process.env, GITHUB_USERNAME: me }
   })
-  if (r.state === 'taken' || r.state === 'failed') {
+  if ('why' in r) {
     console.error(error(r.why, err))
     return 1
   }
+  if (r.state === 'joined') console.log(out.dim(`joined the board on port ${port}`))
   if (r.state === 'already') console.log(out.dim(`devboard is already serving ${root} on port ${port}`))
-  await printUrls(port, out)
+  await printUrls(port, r.key, out)
   console.log(hint(`stop it with devboard stop · watch it with tmux attach -t ${session}`, out))
   return 0
 }
@@ -618,20 +625,21 @@ async function start(foreground: boolean): Promise<number> {
 async function startForeground(root: string, profile: Profile, portNumber: number): Promise<number> {
   const port = String(portNumber)
   // Before the server binds, so a taken port is explained rather than EADDRINUSE.
-  const holder = await portHolder(portNumber, root)
-  if (holder.state !== 'free') {
-    console.error(error(holder.state === 'ours' ? `devboard is already serving ${root} on port ${port}` : holder.why, paintFor(process.stderr)))
+  const s = await serverOn(portNumber)
+  if (s.state !== 'none') {
+    const why = serverRefusal(s, portNumber, profile.name) ?? `a devboard server is already on port ${port}: devboard start, without --foreground, adds this repo to it`
+    console.error(error(why, paintFor(process.stderr)))
     return 1
   }
   const me = await githubUsername()
   await buildPageIfStale()
   const out = paintFor(process.stdout)
   console.log(boardHeadline(root, me, profile, out))
-  await printUrls(portNumber, out)
+  await printUrls(portNumber, repoKey(originUrl(root), root), out)
   const proc = Bun.spawn(serverCommand(profile, (cmd) => Bun.which(cmd) !== null), {
     cwd: root,
     // DEVBOARD_PROFILE, so the sessions the server launches use this profile's env file and Claude args.
-    env: { ...process.env, GITHUB_USERNAME: me, DEVBOARD_PORT: port, DEVBOARD_PROFILE: profile.name, DEVBOARD_OPEN: openFlag(process.env) },
+    env: { ...process.env, GITHUB_USERNAME: me, DEVBOARD_PORT: port, DEVBOARD_PROFILE: profile.name, DEVBOARD_OPEN: openFlag(process.env), DEVBOARD_JOIN: root },
     stdio: ['inherit', 'inherit', 'inherit'],
   })
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => proc.kill(sig))
@@ -649,12 +657,14 @@ async function preview(root: string): Promise<number> {
   await buildPage()
   const remote = await remoteBase(loadSettings())
   const out = paintFor(process.stdout)
-  console.log(headline([`devboard preview of ${PKG}`, `for ${repoRoot()}`], out))
-  for (const line of urlLines(Number(port), remote, out)) console.log(line)
+  const top = repoRoot()
+  console.log(headline([`devboard preview of ${PKG}`, `for ${top}`], out))
+  for (const line of urlLines(Number(port), remote, out, `/${repoKey(originUrl(top), top)}/`)) console.log(line)
   const envFile = profile?.envFile && profile.secrets === 'none' ? [`--env-file=${profile.envFile}`] : []
+  // The same server with this one repo, remembering nothing.
   const proc = Bun.spawn(['bun', ...envFile, 'run', SERVER], {
-    cwd: repoRoot(),
-    env: { ...process.env, DEVBOARD_PORT: port, DEVBOARD_PREVIEW: '1', DEVBOARD_OPEN: '0' },
+    cwd: top,
+    env: { ...process.env, DEVBOARD_PORT: port, DEVBOARD_PREVIEW: '1', DEVBOARD_OPEN: '0', DEVBOARD_JOIN: top },
     stdio: ['inherit', 'inherit', 'inherit'],
   })
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => proc.kill(sig))
@@ -692,7 +702,12 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
     }
     case 'stop': {
       if (rest.length) break
-      const { line, code } = await deps.stop(deps.setupConfig())
+      // Its config, only to find a pre-0.51 board's session; the server itself is every repo's.
+      let c: Config | null = null
+      try {
+        c = deps.config()
+      } catch {}
+      const { line, code } = await deps.stop(c)
       if (code !== 0) deps.err(error(line, deps.paint('err')))
       else deps.out(line.startsWith('Stopped') ? deps.paint().bold(line) : deps.paint().dim(line))
       return code
@@ -757,7 +772,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
         deps.err('devboard.json has no stations.servers')
         return 1
       }
-      const holder = readStations({ testDb: null, servers }, undefined, c.branchPrefix).servers?.holder
+      const holder = readStations({ testDb: null, servers }, pidAlive, c.branchPrefix).servers?.holder
       if (holder) deps.out(servingLine(holder, servers.appPort, await deps.remote()))
       return 0
     }
@@ -766,7 +781,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       const args = plan ? rest.slice(1) : rest
       if (args.length !== 1) break
       deps.setupConfig()
-      deps.out(linkLine(issueArg(args[0]), dashboardPort(), await deps.remote(), plan))
+      deps.out(linkLine(issueArg(args[0]), dashboardPort(), await deps.remote(), deps.repoKey(), plan))
       return 0
     }
     case 'status': {
@@ -827,7 +842,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       })
       for (const r of results) (r.ok ? deps.out : deps.err)(r.line)
       const port = deps.boardPort()
-      const line = port ? await deps.notifyBoard(port, moment, issue) : null
+      const line = port ? await deps.notifyBoard(port, deps.repoKey(), moment, issue) : null
       if (line) deps.out(line)
       // Action failures are reported, never fatal, so a skill carries on.
       return 0
@@ -910,9 +925,9 @@ function branchPrefix(deps: Deps): string {
 }
 
 // Best-effort: no board, a slow one, or an error answer prints nothing. Long enough for the board to re-poll GitHub.
-export async function notifyBoard(port: string, moment: string, issue: IssueId, timeoutMs = 10_000): Promise<string | null> {
+export async function notifyBoard(port: string, key: string, moment: string, issue: IssueId, timeoutMs = 10_000): Promise<string | null> {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/api/moment`, {
+    const r = await fetch(`http://127.0.0.1:${port}/${key}/api/moment`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ moment, issue }),

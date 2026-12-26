@@ -55,7 +55,8 @@ Every Claude Code session started from a configured repo runs `devboard-hook` ([
 - The plugin comes with devboard and is loaded per session with `--plugin-dir` ([install.md](../../plugin/docs/install.md#the-plugin)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set.
 - That file also holds three hooks that aren't devboard's: one approves reads of the plugin's own files, one approves entering a session worktree under `.devboard/worktrees/` ([Worktrees](trackers.md#worktrees)), and a `SessionStart` hook prints the plugin's session rules (`rules/AGENTS.md`) into the session's context.
 - Each `devboard-hook` entry runs only when `devboard-hook` is on `PATH`.
-- The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`. `<port>` is `DEVBOARD_PORT` (set by the launcher and `rc`), else the `port` in [`~/.devboard/settings.json`](configuration.md#settings) (read with `sed`, so no Bun start on every tool call), else 20000.
+- The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/<DEVBOARD_REPO>/hooks/<Event>`, so it reaches the repo's board on the shared server. `<port>` is `DEVBOARD_PORT` (set by the launcher and `rc`), else the `port` in [`~/.devboard/settings.json`](configuration.md#settings) (read with `sed`, so no Bun start on every tool call), else 20000.
+- Without `DEVBOARD_REPO` (a session launched before 0.51, or a runner without it) it posts to `/hooks/<Event>`, and the server picks the joined repo whose checkout holds the payload's `cwd`, worktrees included; a hook no repo holds is dropped ([Several repos](server.md#several-repos)).
 - Headers, from the session's environment:
   - `X-Devboard-Issue: $DEVBOARD_ISSUE`: the [issue id](trackers.md#issue-ids) the session was launched for; empty for a session you started yourself;
   - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, `refine`, or `review`, or `session` for a [free session](#free-sessions), whose `X-Devboard-Issue` is its number; empty for your own sessions;
@@ -107,6 +108,7 @@ bin/dev/devboard-launch.sh stop plan 42
   | --- | --- |
   | `DEVBOARD_ROOT`, `DEVBOARD_PREFIX`, `DEVBOARD_ENV_FILE` | the root, prefix, and env file |
   | `DEVBOARD_PORT` | the server's own port, which the session's hooks post to |
+  | `DEVBOARD_REPO` | the repo's `<owner>/<repo>` (its prefix on the server), which the hooks and `devboard track` post under |
   | `DEVBOARD_CMD` | the session's argv, a JSON array |
   | `DEVBOARD_PROMPT` | the skill command, `/devboard:p 42` for Claude Code |
   | `DEVBOARD_READY` | the regex of the pane line that means the harness is ready for it: `^❯` for Claude Code, `on another device to take over` for Antigravity; empty when the prompt is part of the command |
