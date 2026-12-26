@@ -86,7 +86,7 @@ The server derives each issue's stage from GitHub and this machine's sessions, w
 - Polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/github/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only `branchPrefix` branches count.
 - Stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds.
 - **Backlog**: open issues with no assignee are dropped from the stages first ([`onBoard`](../src/stage.ts)) and listed as `backlog` ([`backlogIssues`](../src/stage.ts): `{ id, title, url, labels, createdAt, updatedAt, commentCount, refined }`, `id` the [issue id](trackers.md#issue-ids) as on pipeline issues, most recently updated first). Assigning puts an issue in the lanes; closed issues stay whoever is assigned.
-- **Activity**: separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/github/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, and the extra day covers timezones.
+- **Activity**: separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/github/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones.
 
 ### Stages
 
