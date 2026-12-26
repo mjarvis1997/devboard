@@ -20,7 +20,7 @@ Areas:
 * `devboard`: `devboard/`.
 * `dev`: anything else (`docs/`, `.claude/`, `.claude-plugin/`, `.github/`, root config).
 
-Derive the area from `git diff --cached --name-only`. `plugin/` gives `plugin`, `devboard/` gives `devboard`, and other paths give `dev`. Join several areas with `/` in the order listed.
+Derive the area from `git diff --cached --name-only`; join several with `/` in the order listed.
 
 Examples:
 

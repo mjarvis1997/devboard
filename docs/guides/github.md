@@ -8,11 +8,11 @@ tags: [guide, github]
 
 # GitHub account and settings
 
-These are the steps you do by hand in GitHub. Neither part is required: sessions can act as your own account, and a solo repo works without the rulesets. `devboard doctor` tells you which are missing.
+The steps you do by hand in GitHub. Neither part is required: sessions can act as your own account, and a solo repo works without the rulesets. `devboard doctor` shows which are missing.
 
 ## 1. Give your sessions an account
 
-Which GitHub account your sessions run as is your choice, kept in your devboard [profile](../../devboard/docs/configuration.md#profiles) and nowhere in the repo. A machine account keeps Claude's GitHub access apart from yours and lets the `main` ruleset apply to it. You do this once per developer, not per repo; `/devboard:setup` checks the access.
+Which GitHub account your sessions run as is your choice, kept in your devboard [profile](../../devboard/docs/configuration.md#profiles), not the repo. A machine account keeps Claude's GitHub access apart from yours and lets the `main` ruleset apply to it. Once per developer, not per repo; `/devboard:setup` checks the access.
 
 1. Create a GitHub account for your sessions. Its email can be a `+` alias of yours.
 2. Invite it to the repo as a collaborator with **Write**. `_rc` accepts the invite the next time it starts there.
