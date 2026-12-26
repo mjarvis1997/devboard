@@ -12,6 +12,7 @@ import { Switcher } from './Switcher'
 import { joinable, Runners } from './runners'
 import { useBoard } from './useBoard'
 import { WaitingGroups } from './Waiting'
+import { api } from './base'
 
 // Each lane lists your issues in its stages; teammates' issues are in Teammates.
 const LANES: { label: string; stages: Stage[] }[] = [
@@ -324,7 +325,7 @@ export function App() {
         </span>
         {board && (
           <span className="ml-auto flex items-center gap-2 self-center">
-            <a href="/pets" title="Cat room" aria-label="Cat room" className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300">
+            <a href={api('/pets')} title="Cat room" aria-label="Cat room" className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
                 <path d="M4 3 L9 8 h6 l5 -5 v9 a8 8 0 0 1 -16 0 Z" />
                 <circle cx="9" cy="13" r="1.3" fill="#18181b" />

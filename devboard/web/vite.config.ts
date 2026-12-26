@@ -2,8 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// Dev only: the page on 4301 with the API from `bun run dev:server` on DEVBOARD_PORT, else the default 20000.
-// In normal use the server serves web/dist itself.
+// Dev only: the page on 4301, open at /<owner>/<repo>/, with each repo's API and hooks and /_devboard from the server on
+// DEVBOARD_PORT, else the default 20000. In normal use the server serves web/dist itself.
 const BOARD = `http://localhost:${process.env.DEVBOARD_PORT ?? 20000}`
 
 export default defineConfig({
@@ -14,8 +14,8 @@ export default defineConfig({
   server: {
     port: 4301,
     proxy: {
-      '/api': { target: BOARD },
-      '/hooks': { target: BOARD },
+      '^/[^/]+/[^/]+/(api|hooks)/': { target: BOARD },
+      '/_devboard': { target: BOARD },
     },
   },
 })

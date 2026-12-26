@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Snapshot } from '../../src/types'
+import { api } from './base'
 
 // The live snapshot: /api/state once, then every push from /api/events.
 export function useBoard(): { board: Snapshot | null; connected: boolean } {
@@ -7,8 +8,8 @@ export function useBoard(): { board: Snapshot | null; connected: boolean } {
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    fetch('/api/state').then((r) => r.json()).then(setBoard).catch(() => {})
-    const events = new EventSource('/api/events')
+    fetch(api('/api/state')).then((r) => r.json()).then(setBoard).catch(() => {})
+    const events = new EventSource(api('/api/events'))
     events.addEventListener('state', (e) => setBoard(JSON.parse((e as MessageEvent).data)))
     events.onopen = () => setConnected(true)
     // EventSource reconnects by itself; just show that it is down meanwhile.
@@ -21,9 +22,10 @@ export function useBoard(): { board: Snapshot | null; connected: boolean } {
 
 export type ActionResult = { ok: true } | { ok: false; error: string; confirm: boolean }
 
+// path is below the repo prefix, such as /api/launch.
 export async function post(path: string, body: object): Promise<ActionResult> {
   try {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const r = await fetch(api(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const json = await r.json().catch(() => ({}))
     return r.ok ? { ok: true } : { ok: false, error: json.error ?? `HTTP ${r.status}`, confirm: json.confirm === true }
   } catch (e) {

@@ -5,6 +5,7 @@ import type { PlanStep, Stage } from '../../src/types'
 import { ago, Link } from './Card'
 import { renderPlan } from './planMarkdown'
 import { useBoard } from './useBoard'
+import { api } from './base'
 
 const STAGE_LABEL: Record<Stage, string> = {
   todo: 'To Do',
@@ -42,7 +43,7 @@ export function Plan({ issue: n }: { issue: IssueId }) {
   const changed = `${issue?.stepsDone}/${issue?.stepsTotal}/${issue?.hasPlan}/${issue?.stage}`
   useEffect(() => {
     let live = true
-    fetch(`/api/plan/${encodeURIComponent(n)}`)
+    fetch(api(`/api/plan/${encodeURIComponent(n)}`))
       .then(async (r) => {
         if (!live) return
         if (r.status === 404) return setPlan({ kind: 'missing' })
@@ -72,7 +73,7 @@ export function Plan({ issue: n }: { issue: IssueId }) {
     <div className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
       <header className="mb-4 border-b border-zinc-800 pb-3 text-sm">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <a href={`/#${n}`} className="text-sky-400 hover:underline">
+          <a href={api(`/#${n}`)} className="text-sky-400 hover:underline">
             ← board
           </a>
           {issue ? <Link href={issue.url}>{issueRef(n)}</Link> : <span className="text-zinc-400">{issueRef(n)}</span>}

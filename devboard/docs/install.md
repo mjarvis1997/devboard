@@ -78,7 +78,7 @@ bun run --cwd <devboard clone>/devboard preview --root <target checkout>
 
 ### UI development
 
-In `devboard/`, both from the target checkout so the config is found: `bun run dev:server` (the API on your board port) and `bun run dev` (Vite on 4301, proxying `/api` and `/hooks` to `DEVBOARD_PORT`, else 20000); with another [`port`](configuration.md#port), set `DEVBOARD_PORT` for both. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
+In `devboard/`, both from the target checkout so the config is found: `DEVBOARD_JOIN=$PWD bun run dev:server` (the board server on your board port, with this checkout joined) and `bun run dev` (Vite on 4301, proxying each repo's `/<owner>/<repo>/api` and `/hooks` and `/_devboard` to `DEVBOARD_PORT`, else 20000; open it at `/<owner>/<repo>/`); with another [`port`](configuration.md#port), set `DEVBOARD_PORT` for both. After changing the page, `bun run build` so `bun run start` serves the new `web/dist`.
 
 ## Releasing
 
