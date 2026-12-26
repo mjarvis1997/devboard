@@ -88,7 +88,7 @@ Each repo devboard serves has one `devboard.json`, read from the root `git rev-p
 }
 ```
 
-- `branchPrefix` is how the board tells work PRs from other PRs, so everyone sharing a board uses the same one: commit it, or agree on one value in each per-user file.
+- `branchPrefix` is how the board tells work PRs from other PRs, so everyone sharing a board must use the same one, since a teammate's board can't find work PRs made under a different prefix: commit it, or agree on one value in each per-user file.
 - `${VAR}` in a `lockDir` expands from the environment (`TMPDIR` defaults to `/tmp`).
 - The page shows only configured stations, without the Stations panel when there are none; the cat room keeps the scratching post and cat tree as empty furniture.
 - `tracker`: [trackers.md](trackers.md#tracker). `stations`: [server.md](server.md#stations). `workflow`: [Workflow settings](../../plugin/docs/repo-config.md#workflow-settings).
