@@ -177,13 +177,13 @@ export function planResponse(dir: string, param: string): { status: 200; body: {
 type BoardEnv = { Variables: { board: Board } }
 
 // The routes of one repo's board; each handler reads its Board from the context.
-export function boardRoutes(): Hono<BoardEnv> {
+export function boardRoutes(remote: ServerDeps['remote']): Hono<BoardEnv> {
   const r = new Hono<BoardEnv>()
 
   r.get('/api/state', (c) => c.json(c.get('board').getSnapshot()))
 
   r.get('/api/events', (c) => {
-    if (isLoopback(getConnInfo(c).remote.address)) localPageSeen = true
+    if (isLoopback(remote(c))) localPageSeen = true
     const b = c.get('board')
     return streamSSE(c, async (stream) => {
       const send = (s: unknown) => stream.writeSSE({ event: 'state', data: JSON.stringify(s) })
@@ -503,7 +503,7 @@ export function createServer(deps: ServerDeps) {
   }
   app.use('/:owner/:repo/api/*', withBoard)
   app.use('/:owner/:repo/hooks/*', withBoard)
-  app.route('/:owner/:repo', boardRoutes())
+  app.route('/:owner/:repo', boardRoutes(deps.remote))
 
   // The built page (web/dist): its files, index.html for a joined repo's pages, and / to a repo.
   app.get('*', async (c) => {

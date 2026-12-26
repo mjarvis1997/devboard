@@ -243,6 +243,20 @@ describe('the board server', () => {
     expect((await server.app.request('/o/z/')).headers.get('location')).toBe('/')
   })
 
+  test('an open /api/events stream counts as a viewer of its board only, until it closes', async () => {
+    const { add, server } = machine()
+    server.join(add('a', 'o/a', 'pa'))
+    server.join(add('b', 'o/b', 'pb'))
+    const viewers = (key: string) => server.entries.get(key)!.board!.getViewers()
+    const page = (await server.app.request('/o/a/api/events')).body!.getReader()
+    expect(new TextDecoder().decode((await page.read()).value)).toContain('event: state')
+    await Bun.sleep(0)
+    expect([viewers('o/a'), viewers('o/b')]).toEqual([1, 0])
+    await page.cancel()
+    await Bun.sleep(0)
+    expect(viewers('o/a')).toBe(0)
+  })
+
   test('/_devboard/repos: each repo with its attention, and /_devboard/info the profile', async () => {
     const { add, server } = machine()
     server.join(add('a', 'o/a', 'pa'))
