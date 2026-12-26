@@ -14,7 +14,7 @@ Once a repo is [set up](setup.md), a day with devboard is: start the board, move
 
 - `devboard start` (or `_devboard`) in the repo starts the board in the background and prints a local URL and, with Tailscale or a `remoteUrl` setting, one for your phone. It keeps running after you close the terminal.
 - `devboard stop` stops it; ticket sessions and dev servers keep running.
-- One board runs at a time on your port, a per-user setting in `~/.devboard/settings.json`.
+- One board server serves every repo you run `devboard start` in, on your port (a per-user setting in `~/.devboard/settings.json`). Switch repos from the repo name in the header. `devboard stop` stops it for all of them, and the next `devboard start` brings them all back.
 
 Details: [start and stop](../../devboard/docs/cli.md#start), [settings](../../devboard/docs/configuration.md#settings).
 
