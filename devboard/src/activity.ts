@@ -1,5 +1,5 @@
 // The activity heatmap: merged PRs bucketed into local days over the last 30. Shared with the
-// page (web/), so no Bun/Node imports. See docs/pipeline.md.
+// page (web/), so no Bun/Node imports. See docs/board.md#pipeline.
 import { parseWorkBranch } from './traces'
 
 export const ACTIVITY_DAYS = 30

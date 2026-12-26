@@ -1,5 +1,5 @@
 // The Antigravity CLI (agy) runner: auto mode, remote control for the Join link, the plugin from a copy under the
-// repo's .devboard/agy/. See docs/runners.md#antigravity.
+// repo's .devboard/agy/. See docs/sessions.md#antigravity.
 import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { devboardHome } from '../home'

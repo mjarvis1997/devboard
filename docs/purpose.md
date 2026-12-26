@@ -15,7 +15,7 @@ Use this page to decide whether a proposed feature belongs here. A change that s
 
 Tools for working with coding agents fall into three layers:
 
-1. **Harness**: turns a model into an agent, with tools and an execution loop. Claude Code and the Antigravity CLI, reached through devboard's [runner seam](../devboard/docs/runners.md).
+1. **Harness**: turns a model into an agent, with tools and an execution loop. Claude Code and the Antigravity CLI, reached through devboard's [runner seam](../devboard/docs/sessions.md#runners).
 2. **Client**: where a person starts, steers, and reviews agent sessions. The Claude app, a terminal, or an app such as T3 Code.
 3. **Process**: which work an agent picks up, in what stages, and where a person approves.
 
@@ -38,5 +38,5 @@ devboard will not become:
 
 These describe devboard today and are not bounds:
 
-- Claude Code and the Antigravity CLI are its runners today; another harness is a new runner behind the [runner seam](../devboard/docs/runners.md).
+- Claude Code and the Antigravity CLI are its runners today; another harness is a new runner behind the [runner seam](../devboard/docs/sessions.md#runners).
 - It reads and moves issues only as far as its stages need; browsing and triage happen in the tracker.

@@ -12,7 +12,7 @@ devboard is a Claude Code plugin (the ticket-workflow skills) plus a board that 
 
 ## The board
 
-A dashboard on your machine for one repo. Its panels are **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this machine, never from a field anyone sets by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/pipeline.md).
+A dashboard on your machine for one repo. Its panels are **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this machine, never from a field anyone sets by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/board.md#pipeline).
 
 ## Plan page
 
@@ -36,7 +36,7 @@ Every button starts a skill in its own tmux session. The board follows each one 
 
 ## Profiles and runners
 
-A profile picks the GitHub account sessions act as, per developer, and its runners pick the agent harness: Claude Code by default, or the Antigravity CLI, per stage if you like. Reference: [profiles](../../devboard/docs/configuration.md#profiles), [runners](../../devboard/docs/runners.md).
+A profile picks the GitHub account sessions act as, per developer, and its runners pick the agent harness: Claude Code by default, or the Antigravity CLI, per stage if you like. Reference: [profiles](../../devboard/docs/configuration.md#profiles), [runners](../../devboard/docs/sessions.md#runners).
 
 ## Previews
 

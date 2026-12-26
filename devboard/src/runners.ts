@@ -1,4 +1,4 @@
-// The seam devboard drives an agent harness through, and the implementations by type. See docs/runners.md.
+// The seam devboard drives an agent harness through, and the implementations by type. See docs/sessions.md#runners.
 import { AntigravityRunner } from './runners/antigravity'
 import { ClaudeRunner } from './runners/claude'
 import type { HookPayload, Session } from './sessions'
