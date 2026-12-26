@@ -132,7 +132,10 @@ export function serverRefusal(s: ServerOn, port: number, profile: string): strin
   if (s.state !== 'server') return null
   if (s.preview) return `port ${port} is serving a devboard preview; stop it, or set "port" in ~/.devboard/settings.json`
   if (s.profile !== profile) {
-    return `the board on port ${port} runs as profile ${s.profile ?? '(none)'}; start this repo with --profile ${s.profile} or DEVBOARD_PROFILE=${s.profile}, or run a separate board with DEVBOARD_PORT=<another port>`
+    const separate = 'run a separate board with DEVBOARD_PORT=<another port>'
+    if (!s.profile) return `the board on port ${port} runs with no profile; run devboard stop and start it again, or ${separate}`
+    // The variable works for both start and rc; only rc takes --profile.
+    return `the board on port ${port} runs as profile ${s.profile}; start this repo with DEVBOARD_PROFILE=${s.profile} (or devboard rc --profile ${s.profile}), or ${separate}`
   }
   return null
 }
