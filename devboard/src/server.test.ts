@@ -204,6 +204,11 @@ describe('the board server', () => {
       { key: 'o/a', state: 'failed', error: 'devboard.json: not valid JSON' },
       { key: 'o/b', state: 'gone', error: undefined },
     ])
+    // Neither has a page: / names them instead of looping, and the last-viewed repo stays as it was.
+    for (const key of ['o/a', 'o/b']) expect((await again.server.app.request(`/${key}/`)).headers.get('location')).toBe('/')
+    const text = await (await again.server.app.request('/')).text()
+    expect(text).toContain('devboard.json: not valid JSON')
+    expect(text).toContain(`o/b (${b}): gone`)
   })
 
   test('/ goes to the last-viewed repo, else the first one up; with none, a line saying how to join', async () => {

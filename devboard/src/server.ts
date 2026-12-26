@@ -521,13 +521,16 @@ export function createServer(deps: ServerDeps) {
     if (path === '/') {
       const to = home()
       if (to) return c.redirect(`/${to}/`)
+      const down = rows().map((r) => `${r.key} (${r.root}): ${r.error ?? r.state}`)
+      if (down.length) return c.text(`No repo on this board is up: fix it, then run devboard start in its checkout.\n\n${down.join('\n')}`)
       return c.text('No repos on this board yet: run devboard start in a checkout.')
     }
     const file = Bun.file(join(WEB_DIST, path))
     if (!path.includes('..') && (await file.exists())) return new Response(file)
     const [owner, repo] = path.split('/').filter(Boolean)
     const key = `${owner}/${repo}`
-    if (!repo || !entries.has(key)) return c.redirect('/')
+    // A gone or failed repo has no board for the page to show.
+    if (!repo || !entries.get(key)?.board) return c.redirect('/')
     if (last !== key) {
       last = key
       save()

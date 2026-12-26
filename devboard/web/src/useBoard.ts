@@ -8,7 +8,7 @@ export function useBoard(): { board: Snapshot | null; connected: boolean } {
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    fetch(api('/api/state')).then((r) => r.json()).then(setBoard).catch(() => {})
+    fetch(api('/api/state')).then(async (r) => r.ok && setBoard(await r.json())).catch(() => {})
     const events = new EventSource(api('/api/events'))
     events.addEventListener('state', (e) => setBoard(JSON.parse((e as MessageEvent).data)))
     events.onopen = () => setConnected(true)
