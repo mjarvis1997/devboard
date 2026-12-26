@@ -30,7 +30,7 @@ The server's own endpoints are under `/_devboard/`, which no GitHub owner can cl
 
 - `GET /_devboard/info`: `{ profile, port, pid, preview }`.
 - `GET /_devboard/repos`: `[{ key, name, root, state: up|failed|gone, error?, attention }]`, `attention` being the board's waiting sessions plus idle plan sessions whose plan is done ([`src/attention.ts`](../src/attention.ts)).
-- `POST /_devboard/join { root }`, from loopback only, since it names a path on the machine. It answers `{ ok, key, already }`, or a 409 when the folder is missing or not a git checkout, its config fails to load, its key is already joined from another checkout (remove that first), or another joined repo uses its `sessionPrefix` (two repos sharing one would adopt each other's tmux sessions).
+- `POST /_devboard/join { root }`, from loopback only, since it names a path on the machine. It answers `{ ok, key, already }`, or a 409 when the folder is missing or not a git checkout, its config fails to load, its key is already up from another checkout (remove that first; a `gone` or `failed` one is replaced), or another joined repo uses its `sessionPrefix` (two repos sharing one would adopt each other's tmux sessions).
 - `POST /_devboard/remove { key }`, from the page too: stops that board's polls and drops it from the list; its sessions keep running.
 
 ## Launching, claims, and release

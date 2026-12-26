@@ -198,7 +198,6 @@ export function boardEnv(profile: Profile, env: Record<string, string | undefine
 // What launching the board touches outside the process, stubbed in tests.
 export interface LaunchDeps {
   server: (port: number) => Promise<ServerOn>
-  repos: (port: number) => Promise<ServerRepo[] | null>
   join: (port: number, root: string) => ReturnType<typeof joinServer>
   tmux: (args: string[]) => Promise<{ code: number; stderr: string }>
   hasSession: (name: string) => Promise<boolean>
@@ -208,7 +207,6 @@ export interface LaunchDeps {
 
 const realLaunchDeps: LaunchDeps = {
   server: serverOn,
-  repos: serverRepos,
   join: joinServer,
   tmux: async (args) => {
     try {
@@ -243,9 +241,11 @@ export async function launchBoard(root: string, port: number, profile: Profile, 
   if (r.code !== 0) return { state: 'failed', why: `could not start devboard in tmux: ${r.stderr.trim()}` }
   console.log(paintFor(process.stdout).dim(`Starting devboard in tmux session ${session}${profile.secrets === 'op' ? ' (approve the 1Password prompt if one appears)' : ''}...`))
   for (let i = 0; ; i++) {
-    const row = (await deps.repos(port))?.find((x) => x.root === root)
-    if (row?.state === 'up') return { state: 'started', key: row.key }
-    if (row) return { state: 'failed', why: row.error ?? `the board could not open ${root}` }
+    // It joined DEVBOARD_JOIN before answering; joining again gives this repo's key, or why it was refused.
+    if ((await deps.server(port)).state === 'server') {
+      const joined = await deps.join(port, root)
+      return joined.ok ? { state: 'started', key: joined.key } : { state: 'failed', why: joined.error }
+    }
     // A board that crashed takes its session with it, so don't sit out the wait.
     if (!(await deps.hasSession(session))) return { state: 'failed', why: 'the board exited before serving; run devboard start --foreground to see why' }
     if (i >= BOARD_WAIT_S) return { state: 'failed', why: `devboard did not come up on port ${port} within ${BOARD_WAIT_S}s; see tmux attach -t ${session}` }
