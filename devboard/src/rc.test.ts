@@ -95,7 +95,8 @@ describe('serverRefusal', () => {
   test('none for no server or the same profile; the profile, preview and foreign cases each say what to do', () => {
     expect(serverRefusal({ state: 'none' }, 20000, 'work')).toBeNull()
     expect(serverRefusal({ state: 'server', profile: 'work', preview: false }, 20000, 'work')).toBeNull()
-    expect(serverRefusal({ state: 'server', profile: 'bot', preview: false }, 20000, 'work')).toBe('the board on port 20000 runs as profile bot; start this repo with --profile bot or DEVBOARD_PROFILE=bot, or run a separate board with DEVBOARD_PORT=<another port>')
+    expect(serverRefusal({ state: 'server', profile: 'bot', preview: false }, 20000, 'work')).toBe('the board on port 20000 runs as profile bot; start this repo with DEVBOARD_PROFILE=bot (or devboard rc --profile bot), or run a separate board with DEVBOARD_PORT=<another port>')
+    expect(serverRefusal({ state: 'server', profile: null, preview: false }, 20000, 'work')).toBe('the board on port 20000 runs with no profile; run devboard stop and start it again, or run a separate board with DEVBOARD_PORT=<another port>')
     expect(serverRefusal({ state: 'server', profile: 'work', preview: true }, 20000, 'work')).toContain('a devboard preview')
     expect(serverRefusal({ state: 'foreign' }, 20000, 'work')).toContain('run devboard stop once')
   })
