@@ -106,7 +106,7 @@ describe('parseConfig', () => {
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: ['--model'] }, 'runnerArgs must be an object'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { codex: [] } }, 'unknown key runnerArgs.codex'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, runnerArgs: { claude: '--model m' } }, 'runnerArgs.claude must be an array of strings'],
-      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4302 }, 'devboard.json: port is no longer read: remove it; to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/settings.md)'],
+      [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 4302 }, 'devboard.json: port is no longer read: remove it; to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/configuration.md#settings)'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, port: 'x' }, 'port is no longer read: remove it; to choose one, set "port" in ~/.devboard/settings.json'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { db: {} } }, 'unknown key stations.db'],
       [{ issues: { kind: 'github', project: 'p' }, code: { kind: 'github' }, stations: { testDb: {} } }, 'stations.testDb.lockDir must be'],

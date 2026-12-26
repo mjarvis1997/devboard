@@ -1,4 +1,4 @@
-// Per-user settings in ~/.devboard/settings.json, and the address other devices use. See docs/settings.md.
+// Per-user settings in ~/.devboard/settings.json, and the address other devices use. See docs/configuration.md#settings.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

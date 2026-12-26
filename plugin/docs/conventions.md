@@ -23,7 +23,7 @@ If `devboard` is not on `PATH`, stop and point at [Install](install.md#the-cli).
 
 ## Account and main
 
-A session started with `_rc` or from devboard acts as the account in the user's devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md), which may be a machine account; a plain `claude` session acts as the user's own. Either way: push only `<prefix>*` branches, never merge, never push `main`, even when the account could. `<prefix>` is what `devboard branch prefix` prints (the config's `branchPrefix`, `claude/` by default).
+A session started with `_rc` or from devboard acts as the account in the user's devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#profiles), which may be a machine account; a plain `claude` session acts as the user's own. Either way: push only `<prefix>*` branches, never merge, never push `main`, even when the account could. `<prefix>` is what `devboard branch prefix` prints (the config's `branchPrefix`, `claude/` by default).
 
 ## Worktrees
 

@@ -1,5 +1,5 @@
 // Per-user profiles in ~/.devboard/profiles.json: the token and runners every session and board runs with.
-// Shape and selection: docs/profiles.md.
+// Shape and selection: docs/configuration.md#profiles.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -116,7 +116,7 @@ export function parseProfiles(raw: unknown, file: string, home: string = homedir
     const at = `profiles.${name}`
     if (!isObj(p)) throw bad(`${at} must be an object`)
     if ('claudeArgs' in p) {
-      throw bad(`${at}.claudeArgs is no longer read: replace it with "runners": { "claude": { "type": "claude", "args": ${JSON.stringify(p.claudeArgs)} } } (docs/profiles.md)`)
+      throw bad(`${at}.claudeArgs is no longer read: replace it with "runners": { "claude": { "type": "claude", "args": ${JSON.stringify(p.claudeArgs)} } } (docs/configuration.md#profiles)`)
     }
     for (const k of Object.keys(p)) if (!['envFile', 'secrets', 'runners', 'defaultRunner', 'stages', 'autoReview'].includes(k)) throw bad(`unknown key ${at}.${k}`)
     if (p.envFile !== undefined && (typeof p.envFile !== 'string' || p.envFile === '')) throw bad(`${at}.envFile must be a non-empty string`)
@@ -163,7 +163,7 @@ export function movedProfiles(env: Env = process.env, home: string = homedir(), 
 // The profile a set-up repo's session and board run as; there is no fallback to the user's own gh login.
 export function requireProfile(p: Profiles | null, name?: string, file: string = profilesFile(), moved: string | null = movedProfiles()): Profile {
   if (!p && moved) throw new ConfigError(moved)
-  if (!p) throw new ConfigError(`no profiles file at ${file}: sessions and the board take their GitHub token from a profile, so create one first (docs/profiles.md)`)
+  if (!p) throw new ConfigError(`no profiles file at ${file}: sessions and the board take their GitHub token from a profile, so create one first (docs/configuration.md#profiles)`)
   return pickProfile(p, name)
 }
 

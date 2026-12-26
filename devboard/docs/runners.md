@@ -17,7 +17,7 @@ A runner:
 - says what the board may show for its sessions: its `supports` says whether its sessions have a Join link (and the app it opens), stop on a question, and show a permission prompt;
 - runs its own [doctor](doctor.md) checks.
 
-There are two: Claude Code ([`src/runners/claude.ts`](../src/runners/claude.ts)), the default, and [Antigravity](#antigravity). Everything in these docs that names `claude`, Remote Control, or the Claude app is the Claude Code runner's. A profile picks its runners ([profiles.md](profiles.md)), per stage too: `"stages": { "review": "agy" }` keeps Claude Code for planning and coding and hands reviews to Antigravity.
+There are two: Claude Code ([`src/runners/claude.ts`](../src/runners/claude.ts)), the default, and [Antigravity](#antigravity). Everything in these docs that names `claude`, Remote Control, or the Claude app is the Claude Code runner's. A profile picks its runners ([Profiles](configuration.md#profiles)), per stage too: `"stages": { "review": "agy" }` keeps Claude Code for planning and coding and hands reviews to Antigravity.
 
 ## Antigravity
 

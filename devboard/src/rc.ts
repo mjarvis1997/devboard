@@ -303,7 +303,7 @@ export async function offerSetup(cwd: string = process.cwd()): Promise<number> {
   const { lines, canRun } = setupAdvice(cwd, root)
   for (const line of lines) console.log(line)
   console.log()
-  console.log(`Sessions take their GitHub token from a profile: add one to ${profilesFile()} (docs/profiles.md). With one, devboard rc also starts a session here before the repo is set up.`)
+  console.log(`Sessions take their GitHub token from a profile: add one to ${profilesFile()} (docs/configuration.md#profiles). With one, devboard rc also starts a session here before the repo is set up.`)
   if (!canRun || !process.stdin.isTTY) return 1
   console.log()
   if (!yes(prompt('Start Claude Code with /devboard:setup now?', 'y'))) return 1

@@ -713,7 +713,7 @@ export async function main(args: string[], deps: Deps = realDeps): Promise<numbe
       if (profiles) return rcProfile(pickProfile(profiles, name), args)
       const moved = movedProfiles()
       if (moved) throw new ConfigError(moved)
-      if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/profiles.md`)
+      if (profile !== undefined) throw new ConfigError(`no profiles file at ${profilesFile()}; see docs/configuration.md#profiles`)
       return offerSetup()
     }
     case 'shell':

@@ -7,14 +7,14 @@ tags: [dev, claude, github]
 
 # Claude + GitHub
 
-Claude Code sessions started with `_rc` (`devboard rc`) or from devboard act on GitHub as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md), kept in `~/.devboard/` on your machine. The repo names no account: each developer chooses their own, and nothing about it is committed here.
+Claude Code sessions started with `_rc` (`devboard rc`) or from devboard act on GitHub as the account in your devboard [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#profiles), kept in `~/.devboard/` on your machine. The repo names no account: each developer chooses their own, and nothing about it is committed here.
 
 # What the account needs
 
 - **Write** on this repo, as a collaborator or through its organization. `_rc` accepts a pending invitation when it starts.
 - **Write** on the `<board title>` project, to move issues on the board.
 
-A **machine account** (a separate GitHub account of yours) keeps Claude's reach apart from your own: it reaches only the repos it is invited to. Its classic PAT needs the `repo`, `read:org`, `project`, and `workflow` scopes: `project` moves issues on the board, and `workflow` lets it push branches that change `.github/workflows/`. Fine-grained PATs can't reach repos where the account is only a collaborator, so the invites are what limit its reach. [A profile's token](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md#a-profiles-token) covers the other kinds of token.
+A **machine account** (a separate GitHub account of yours) keeps Claude's reach apart from your own: it reaches only the repos it is invited to. Its classic PAT needs the `repo`, `read:org`, `project`, and `workflow` scopes: `project` moves issues on the board, and `workflow` lets it push branches that change `.github/workflows/`. Fine-grained PATs can't reach repos where the account is only a collaborator, so the invites are what limit its reach. [A profile's token](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#a-profiles-token) covers the other kinds of token.
 
 # Token delivery
 
