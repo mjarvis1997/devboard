@@ -2,6 +2,7 @@ import type { WaitingRow } from '../../src/waiting'
 import type { Session } from '../../src/types'
 import { appLink } from './appLink'
 import { useSupports } from './runners'
+import { api } from './base'
 
 const link = 'text-sky-400 hover:underline'
 
@@ -10,7 +11,7 @@ export function Resolve({ row }: { row: WaitingRow }) {
   if (row.kind === 'review') {
     if (row.plan) {
       return (
-        <a href={row.plan} target="_blank" rel="noreferrer" className={link}>
+        <a href={api(row.plan)} target="_blank" rel="noreferrer" className={link}>
           plan
         </a>
       )

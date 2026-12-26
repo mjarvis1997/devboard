@@ -26,6 +26,7 @@ import { Paper } from './paper'
 import { Scratch } from './scratch'
 import { NEED_TEXT } from './words'
 import './pets.css'
+import { api } from '../base'
 
 const SPOT_LABEL: Record<Spot, string> = {
   backlog: 'Bed: teammates',
@@ -234,7 +235,7 @@ function useNowPlaying(station: number | null): NowPlaying | null {
     if (station == null) return
     let live = true
     const ask = () =>
-      fetch(`/api/radio/${station}`)
+      fetch(api(`/api/radio/${station}`))
         .then((r) => r.json() as Promise<{ now: NowPlaying | null }>)
         .then((r) => live && setSong(r.now))
         .catch(() => {})
@@ -465,7 +466,7 @@ export function Pets() {
         <span className="flex-1" />
         <nav className="hud pointer-events-auto flex items-center gap-3 rounded-2xl px-3 py-2 text-sm">
           <MuteToggle muted={muted} onChange={setMuted} />
-          <a href="/" title="Back to the board" className="rounded bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700">
+          <a href={api('/')} title="Back to the board" className="rounded bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700">
             Board
           </a>
         </nav>
