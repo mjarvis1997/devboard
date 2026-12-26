@@ -161,7 +161,7 @@ _rc --profile work --effort high
 DEVBOARD_PROFILE=work devboard start
 ```
 
-Where there is no `devboard.json`, `rc` runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the default runner's `args` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate`, at the repo root (or where you are, outside a checkout), with no board, no `DEVBOARD_PORT`, and nothing written to the repo ([rc](cli.md#rc)).
+Without a `devboard.json`, `rc` still starts a session as the profile, with no board ([rc](cli.md#rc)).
 
 ### The env file
 
@@ -256,7 +256,7 @@ An unknown key, invalid JSON, a `remoteUrl` with a port or path, or a `port` not
 On a Linux machine several people share and reach over SSH and HTTPS, devboard runs in each user's account. In order:
 
 1. **Install**: each user [installs](install.md#install) devboard and adds the shell helpers to their rc file. Each account has its own [`~/.devboard`](#devboard), so users never see each other's state. Sign Claude Code in once per account; Remote Control (the board's **Join** link) needs it.
-2. **Port and host**: each user sets a [`port`](#port) the machine lets their account use and no other user's board holds; previews take `port + 1`. Set [`host`](#host) to `127.0.0.1` behind a forwarder.
-3. **HTTPS**: put the board behind a proxy on the same port forwarding to localhost (`tailscale serve --bg --https=<port> http://127.0.0.1:<port>`), and set [`remoteUrl`](#remoteurl) (such as `https://<machine>.<tailnet>.ts.net`). The board has no login: the proxy and network policy decide who opens it ([server.md](server.md#who-can-reach-it)).
+2. **Port and host**: each user sets a [`port`](#port) their account may use and no other user's board holds, and [`host`](#host) behind a forwarder.
+3. **HTTPS**: a proxy on the same port forwarding to localhost (`tailscale serve --bg --https=<port> http://127.0.0.1:<port>`), and [`remoteUrl`](#remoteurl) (such as `https://<machine>.<tailnet>.ts.net`). The board has no login: the proxy and network policy decide who opens it ([server.md](server.md#who-can-reach-it)).
 4. **Headless**: `caffeinate` is used only where it exists, so Linux skips it ([start](cli.md#start)); the browser isn't opened when `start` or `rc` ran over SSH; the board keeps running in tmux session `devboard-<prefix>` after SSH closes, until `devboard stop`.
 5. **Check**: [`devboard doctor`](cli.md#doctor) shows the port and its source, the preview port, the host, and whether another checkout's board holds the port. Plans live in the account that wrote them, so plan and work an issue from the same account ([Plans](trackers.md#plans)).

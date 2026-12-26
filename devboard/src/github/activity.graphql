@@ -1,4 +1,4 @@
-# The activity heatmap: PRs merged since a date, paged by `gh api --paginate`. See devboard/docs/pipeline.md.
+# The activity heatmap: PRs merged since a date, paged by `gh api --paginate`. See devboard/docs/board.md#pipeline.
 query Activity($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $endCursor) {
     nodes {

@@ -80,16 +80,16 @@ Once serving, the board opens in the default browser at its local URL ([`src/ope
    - A serving board is left as it is, whatever its profile, and not opened in the browser.
    - Another checkout's board, or anything else, on the port: stops with `start`'s message, since the session's hooks would reach the wrong board.
    - Launched [like `start`](#start): `devboard start --foreground` in the detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, running until [`devboard stop`](#stop). `rc` waits up to 2 minutes and prints its URLs; a board that can't start or exits early is a warning, and the session starts anyway. The browser opens as with `start`.
-4. **Session**: the profile's default [runner](runners.md), at the repo root:
+4. **Session**: the profile's default [runner](sessions.md#runners), at the repo root:
    - Claude Code: `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `runnerArgs.claude`, the runner's `args`, and your args. Later args win, so a one-off `--model` or `--effort` beats both pins.
-   - Antigravity: the [`agy` command](runners.md#antigravity) without its log file.
+   - Antigravity: the [`agy` command](sessions.md#antigravity) without its log file.
    - `secrets: "op"`: under `op run --env-file=<envFile> --no-masking`; `"none"`: `envFile` loaded as plain values; under `caffeinate -is` where it exists.
    - Exports `DEVBOARD_PORT`, so the session's hooks reach this board, and `DEVBOARD_PROFILE`, so a devboard started from the session uses the same profile.
    - Always the default runner; `stages` are for the board's launches.
 
 Outside a set-up repo (`_rc` works from any workspace):
 
-- A checkout with no `devboard.json`, or no checkout: the same session with no board, no `DEVBOARD_PORT`, nothing written to the repo ([Profiles](configuration.md#profiles)).
+- A checkout with no `devboard.json`, or no checkout: the same session (where you are, outside a checkout), with no board, no `DEVBOARD_PORT`, nothing written to the repo.
 - No profiles file either: says what's missing and how to set it up. At a terminal it offers to start `claude --plugin-dir <the bundled plugin> /devboard:setup` at the repo root as you, not a profile, since setup changes repo and board settings a profile's token often can't; otherwise it prints the command.
 - An invalid `devboard.json` is still an error, not a reason to fall back.
 
@@ -192,7 +192,7 @@ The workflow skills reach issues and PRs only through these, so they read the sa
 
 ### Required
 
-- **Tools and machine**: tools on `PATH` (`op` only when the profile has `secrets: "op"`); each runner type the profile uses passes its [runner](runners.md)'s checks (Claude Code: `claude` on `PATH` and logged in; Antigravity: `agy` on `PATH` and signed in, shown by `agy usage --json` exiting 0); `GITHUB_USERNAME`; the board port and its source (`DEVBOARD_PORT` or the settings file), the preview port after it, and the `host`, plus a `·` line naming the checkout when another one's board is on the port; no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](configuration.md#devboard)).
+- **Tools and machine**: tools on `PATH` (`op` only when the profile has `secrets: "op"`); each runner type the profile uses passes its [runner](sessions.md#runners)'s checks (Claude Code: `claude` on `PATH` and logged in; Antigravity: `agy` on `PATH` and signed in, shown by `agy usage --json` exiting 0); `GITHUB_USERNAME`; the board port and its source (`DEVBOARD_PORT` or the settings file), the preview port after it, and the `host`, plus a `·` line naming the checkout when another one's board is on the port; no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](configuration.md#devboard)).
 - **Profile**: your [profile](configuration.md#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. Skipped for a profile with no env file.
 - **Plugin and repo**: the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, with no installed copy left in your `~/.claude/settings.json` (the fix names the command that removes it); no duplicate hooks; `.devboard/worktrees/` ignored (the fix names `.gitignore` for a committed config, `.git/info/exclude` for a per-user one); the `workflow.worktreeSetup` script present when that setting starts with a path.
 - **Config**: the file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: tracker, workflow`). Defaults apply, so it never fails; it is how a file from an older `devboard init` catches up. Keys under an off station, and tracker moments, aren't listed. With no config it fails (`✗ config — none; running on GitHub defaults (no project board)`, fix `devboard init`), the worktrees ignore fix names `.git/info/exclude`, and the board check is skipped ([Running without a config](configuration.md#running-without-a-config)).

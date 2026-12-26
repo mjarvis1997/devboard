@@ -54,4 +54,4 @@ The plugin folder is also a native Antigravity plugin, for the Antigravity runne
 | `rules/AGENTS.md` | agy as the plugin's rules; Claude Code via its SessionStart hook | The [session rules](#session-rules) |
 | `.claude-plugin/`, `hooks/hooks.json` | Claude Code | |
 
-agy has no `--plugin-dir`, so devboard copies the folder to a git-ignored cache in the repo and adds it with `--add-dir` ([devboard's Antigravity](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/runners.md#antigravity)); nothing is installed in your agy config.
+agy has no `--plugin-dir`, so devboard copies the folder to a git-ignored cache in the repo and adds it with `--add-dir` ([devboard's Antigravity](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/sessions.md#antigravity)); nothing is installed in your agy config.

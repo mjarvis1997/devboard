@@ -54,7 +54,7 @@ The skills never set a board column by name: they run `devboard track <moment> <
 | `plan-started`, `plan-ready` | `/p` |
 | `work-started`, `work-ready` | `/devboard:work` |
 
-If `devboard track` prints a failure, say so in one line and carry on: the tracker is a signal to other devs, not a gate. A `move` needs a token with the `project` scope. `/devboard:setup` builds the mapping from the board's own states; this repo's moves Status through `Backlog`, `To Do`, `In Progress` (planning to ready PR) and `In Review`. devboard itself reads none of it ([Pipeline stages](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/pipeline.md)): an issue is on the board once assigned, and under Teammates when assigned only to another dev.
+If `devboard track` prints a failure, say so in one line and carry on: the tracker is a signal to other devs, not a gate. A `move` needs a token with the `project` scope. `/devboard:setup` builds the mapping from the board's own states; this repo's moves Status through `Backlog`, `To Do`, `In Progress` (planning to ready PR) and `In Review`. devboard itself reads none of it ([Pipeline stages](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/board.md#pipeline)): an issue is on the board once assigned, and under Teammates when assigned only to another dev.
 
 ## Traces
 
