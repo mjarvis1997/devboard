@@ -73,7 +73,7 @@ bun run --cwd <devboard clone>/devboard preview --root <target checkout>
 - Reads the target's `devboard.json`, lock dirs, and tmux sessions like your devboard, with its own sessions file (`~/.devboard/sessions/<owner>/<repo>/preview/`). Hooks still go to your board's port, so its sessions show only what tmux reports, and never a Join link.
 - No `op run` or `caffeinate`: it inherits the profile's env from the shell or session that starts it (with `secrets: "none"` Bun still loads the `envFile`).
 - For looking only: launch and stop sessions from your own devboard.
-- Exits 30 minutes after its last page closes (no page, no request), so a forgotten preview stops polling GitHub.
+- Exits 30 minutes after its last page closes (no page, no request), so a forgotten preview stops polling GitHub; run it again to bring it back.
 - Not listed on [other boards](server.md#other-boards), shows its repo name without a menu, and prints its URL without opening a browser.
 
 ### UI development
