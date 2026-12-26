@@ -48,7 +48,7 @@ From the issue's most urgent live session (refine, plan, work, or serve):
 
 ## Cards
 
-- With a mouse, hovering a cat previews its card where the pinned card goes, and clicking pins it. While a card is pinned (or the whiteboard list is open), hovering another cat or server shows that one's card until the pointer leaves, and the selection ring follows the card on screen. On a phone a tap opens the card, with no preview.
+- With a mouse, hovering a cat previews its card along the bottom, where the pinned card goes, and clicking pins it. While a card is pinned (or the whiteboard list is open), hovering another cat or server shows that one's card until the pointer leaves, and the selection ring follows the card on screen. On a phone a tap opens the card, with no preview.
 - The card (a bottom sheet on a phone) shows the cat's name, where it is and what that means, a status line in the board's session colours (yellow with its need when it waits on you, green with the verb while a session starts or runs; a server's hover tooltip shows the same dot), then the main page's card for its issue (`web/src/Card.tsx`, the same component, so labels, avatar, badges, step bar, `plan` · `work #n` links, live session lines, buttons, confirm prompts, and inline errors match).
 - **Join** leads its buttons for the session that produced its need (else any live session with a Remote Control URL). A plan-review cat with no session URL targets the board's plan page when this machine has the plan, such as from its notification. A generic cat has none.
 - Clicking elsewhere or Escape closes the card.
