@@ -1,0 +1,227 @@
+// One joined repo's board: the tracker and code host polled every minute (backing off after an error), sessions and locks every few seconds and
+// on every hook. Its snapshot is served by /api/state and pushed to /api/events subscribers on change. See docs/server.md.
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { ACTIVITY_DAYS, type MergedPr } from './activity'
+import { pauseUntil } from './backoff'
+import { HostError } from './hosts'
+import { tmuxSessions } from './launch'
+import { pidAlive, readStations } from './locks'
+import { readPlan } from './plans'
+import { isRefined } from './refined'
+import type { Repo } from './repo'
+import { activeProfile, profileRunners } from './profiles'
+import { runnerSupports } from './runners'
+import { Registry, type Session } from './sessions'
+import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type Pull, type PipelineIssue } from './stage'
+import { workWorktrees } from './traces'
+import type { BoardIssue, RateLimit, Snapshot, Stations } from './types'
+
+// Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
+const GITHUB_POLL_MS = 60_000
+// Lock files and tmux are local and cheap to read, so they refresh faster than GitHub.
+const LOCAL_POLL_MS = 3_000
+// The heatmap only needs day resolution, and its search pages through every merged PR.
+const ACTIVITY_POLL_MS = 60_000
+// How many done issues the Recently completed section shows.
+const RECENT_DONE = 10
+
+// An open issue none of whose assignees is this dashboard's dev; with the login unknown, every assigned issue is ours.
+export function isTeammate(issue: PipelineIssue, login: string | null): boolean {
+  return login !== null && issue.stage !== 'done' && !issue.claimedBy.includes(login)
+}
+
+// An unreadable profiles file fails the launch with its own error; the page still lists the built-in runner.
+function boardRunners(): Snapshot['profileRunners'] {
+  try {
+    return profileRunners(activeProfile())
+  } catch {
+    return profileRunners(null)
+  }
+}
+
+function retrying(e: unknown, until: number): string {
+  const message = e instanceof Error ? e.message : String(e)
+  return `${message} (retrying at ${new Date(until).toLocaleTimeString()})`
+}
+
+export interface BoardOptions {
+  login: string | null
+  now?: () => number
+}
+
+export class Board {
+  readonly registry: Registry
+  readonly login: string | null
+  private readonly now: () => number
+  // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
+  private pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
+  private stations: Stations
+  private activity: { prs: MergedPr[]; error?: string } = { prs: [] }
+  // No GitHub calls before this time (ms), set after a failure.
+  private githubPausedUntil = 0
+  // No heatmap polls before this time (ms), set after a heatmap failure that is not a spent budget.
+  private activityPausedUntil = 0
+  private snapshot: Snapshot
+  // Change detection ignores fetchedAt, which moves on every poll.
+  private lastKey = ''
+  private readonly listeners = new Set<(s: Snapshot) => void>()
+  private githubPoll: Promise<void> | null = null
+  private timers: ReturnType<typeof setInterval>[] = []
+  private closed = false
+
+  constructor(
+    readonly repo: Repo,
+    opts: BoardOptions,
+  ) {
+    this.login = opts.login
+    this.now = opts.now ?? Date.now
+    this.registry = new Registry({ file: join(repo.stateDir, 'devboard-sessions.json'), prefix: repo.config.sessionPrefix })
+    this.stations = this.readStations()
+    this.snapshot = this.build()
+  }
+
+  private readStations(): Stations {
+    return readStations(this.repo.config.stations, pidAlive, this.repo.config.branchPrefix)
+  }
+
+  // Each on-board issue's stage, from the last poll plus this machine's plan files and live sessions.
+  private pipelineIssues(live: Session[]): PipelineIssue[] {
+    const { repo, pipeline } = this
+    const issues = pipeline.issues.filter(onBoard).map((i) => {
+      const id = String(i.number)
+      const plan = readPlan(repo.plansDir, id)
+      const planSession = live.find((s) => s.verb === 'plan' && s.issue === id)
+      const reviewSession = live.find((s) => s.verb === 'review' && s.issue === id)
+      return deriveStage(i, pipeline.prs, {
+        plan: plan?.summary ?? null,
+        planUpdatedAt: plan?.updatedAt ?? null,
+        planSession: planSession ? { startedAt: planSession.startedAt } : null,
+        workSession: live.some((s) => s.verb === 'work' && s.issue === id),
+        reviewSession: reviewSession ? { idle: reviewSession.state === 'idle' } : null,
+        workTree: workWorktrees(id).some((w) => existsSync(join(repo.root, w))),
+        refined: isRefined(repo.refinedDir, id),
+      }, repo.config.branchPrefix)
+    })
+    return keepRecentDone(issues, RECENT_DONE)
+  }
+
+  private build(): Snapshot {
+    const { repo, pipeline, login } = this
+    const live = this.registry.live()
+    return {
+      repo: basename(repo.root),
+      boards: [],
+      fetchedAt: pipeline.fetchedAt,
+      rateLimit: pipeline.rateLimit,
+      login,
+      issues: this.pipelineIssues(live).map((i): BoardIssue => ({ ...i, teammate: isTeammate(i, login) })),
+      backlog: backlogIssues(pipeline.issues, (id) => isRefined(repo.refinedDir, id)),
+      sessions: this.registry.list(),
+      runners: runnerSupports(),
+      profileRunners: boardRunners(),
+      sessionPrefix: repo.config.sessionPrefix,
+      branchPrefix: repo.config.branchPrefix,
+      stations: this.stations,
+      appPort: repo.config.stations.servers?.appPort ?? null,
+      activity: this.activity,
+      ...(pipeline.error ? { error: pipeline.error } : {}),
+    }
+  }
+
+  getSnapshot(): Snapshot {
+    return this.snapshot
+  }
+
+  subscribe(fn: (s: Snapshot) => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  // Rebuild from the current sources and push to subscribers if anything changed.
+  refresh() {
+    this.snapshot = this.build()
+    const key = JSON.stringify({ ...this.snapshot, fetchedAt: null })
+    if (key === this.lastKey) return
+    this.lastKey = key
+    for (const fn of this.listeners) fn(this.snapshot)
+  }
+
+  // Pause GitHub calls until the budget resets when it is spent, else for the backoff; returns the error to show.
+  private pauseGithub(e: unknown): string {
+    this.githubPausedUntil = Math.max(this.githubPausedUntil, pauseUntil(e, this.now()))
+    return retrying(e, this.githubPausedUntil)
+  }
+
+  pollGithub(): Promise<void> {
+    this.githubPoll ??= this.fetchGithub().finally(() => {
+      this.githubPoll = null
+    })
+    return this.githubPoll
+  }
+
+  // A poll that starts after this call, not one already in flight that may predate a change just made on GitHub.
+  async pollGithubFresh() {
+    await this.githubPoll
+    await this.pollGithub()
+  }
+
+  private async fetchGithub() {
+    if (this.closed || this.now() < this.githubPausedUntil) return
+    const { hosts, config } = this.repo
+    try {
+      const [issues, prs] = await Promise.all([hosts.issues.listIssues(), hosts.code.listWorkPulls(config.branchPrefix)])
+      const rateLimit = hosts.code.budget?.() ?? null
+      if (rateLimit) console.log(`${this.repo.key}: GitHub rate limit: cost ${rateLimit.cost}, ${rateLimit.remaining}/${rateLimit.limit} left, resets ${rateLimit.resetAt}`)
+      this.pipeline = { fetchedAt: new Date(this.now()).toISOString(), rateLimit, issues, prs }
+    } catch (e) {
+      // Keep the last good issues so a GitHub hiccup does not blank the board.
+      this.pipeline = { ...this.pipeline, error: this.pauseGithub(e) }
+    }
+    this.refresh()
+  }
+
+  async pollActivity() {
+    if (this.closed || this.now() < Math.max(this.githubPausedUntil, this.activityPausedUntil)) return
+    // A day of slack, since the page buckets by local day and the search date is UTC.
+    const since = new Date(this.now() - (ACTIVITY_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)
+    try {
+      this.activity = { prs: await this.repo.hosts.code.listMerged(since) }
+    } catch (e) {
+      // Only a spent budget pauses the issue poll too; any other heatmap failure backs off the heatmap alone.
+      if (e instanceof HostError && e.reason === 'rate-limited') {
+        this.activity = { ...this.activity, error: this.pauseGithub(e) }
+      } else {
+        this.activityPausedUntil = pauseUntil(e, this.now())
+        this.activity = { ...this.activity, error: retrying(e, this.activityPausedUntil) }
+      }
+    }
+    this.refresh()
+  }
+
+  async pollLocal() {
+    if (this.closed) return
+    this.registry.reconcile(await tmuxSessions())
+    this.stations = this.readStations()
+    this.refresh()
+  }
+
+  start() {
+    void this.pollGithub()
+    void this.pollLocal()
+    void this.pollActivity()
+    this.timers.push(
+      setInterval(() => void this.pollGithub(), GITHUB_POLL_MS),
+      setInterval(() => void this.pollActivity(), ACTIVITY_POLL_MS),
+      setInterval(() => void this.pollLocal(), LOCAL_POLL_MS),
+    )
+  }
+
+  // Stops its polls and drops its listeners; its sessions keep running.
+  close() {
+    this.closed = true
+    for (const t of this.timers) clearInterval(t)
+    this.timers = []
+    this.listeners.clear()
+  }
+}
