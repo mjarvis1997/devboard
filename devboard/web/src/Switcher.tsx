@@ -75,18 +75,26 @@ export function Switcher({ repo }: { repo: string }) {
           <ul role="menu" className="min-w-48 max-w-[calc(100vw-2rem)] rounded-lg bg-zinc-900 p-1 text-sm font-normal text-zinc-200 shadow-xl ring-1 ring-zinc-700">
             {rows.map((r) => {
               const status = rowStatus(r)
+              const row = 'flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1'
+              const label = (
+                <>
+                  <span className="w-3 shrink-0 text-sky-300">{r.key === current ? '✓' : ''}</span>
+                  <span className="truncate">{r.name}</span>
+                  <Badge n={r.attention} />
+                  {status && <span className="text-xs text-zinc-500">{status.word}</span>}
+                </>
+              )
               return (
                 <li key={r.key} role="none" className="flex items-center gap-1">
-                  <a role="menuitem" href={`/${r.key}/`} title={r.key} className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 hover:bg-zinc-800 hover:text-sky-300">
-                    <span className="w-3 shrink-0 text-sky-300">{r.key === current ? '✓' : ''}</span>
-                    <span className="truncate">{r.name}</span>
-                    <Badge n={r.attention} />
-                    {status && (
-                      <span className="text-xs text-zinc-500" title={status.title}>
-                        {status.word}
-                      </span>
-                    )}
-                  </a>
+                  {status ? (
+                    <span role="menuitem" aria-disabled title={status.title} className={`${row} text-zinc-500`}>
+                      {label}
+                    </span>
+                  ) : (
+                    <a role="menuitem" href={`/${r.key}/`} title={r.key} className={`${row} hover:bg-zinc-800 hover:text-sky-300`}>
+                      {label}
+                    </a>
+                  )}
                   <button title={`Remove ${r.key} from the board`} aria-label={`Remove ${r.key}`} onClick={() => void remove(r.key)} className="rounded px-1.5 py-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400">
                     ×
                   </button>
