@@ -2,6 +2,7 @@
 import { issueRef } from '../../../src/issueId'
 import type { Cat, Need, Target } from '../../../src/pets'
 import { appLink } from '../appLink'
+import { api } from '../base'
 import { meow } from './meow'
 
 const NEED_WORDS: Record<Need, string> = {
@@ -15,8 +16,14 @@ const NEED_WORDS: Record<Need, string> = {
 // Notifications need a secure context, which over the tailnet's plain http means localhost only.
 export const canNotify = () => window.isSecureContext && 'Notification' in window
 
+export function targetLink(target: Target): { href: string; target?: string } {
+  if (target.kind === 'session') return appLink(target.url)
+  // A plan's path is below the repo prefix; the other targets are whole URLs.
+  return { href: target.kind === 'plan' ? api(target.url) : target.url, target: '_blank' }
+}
+
 export function openTarget(target: Target): void {
-  const link = target.kind === 'session' ? appLink(target.url) : { href: target.url, target: '_blank' }
+  const link = targetLink(target)
   if (link.target) window.open(link.href, link.target, 'noreferrer')
   else window.location.href = link.href
 }
