@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-26
+* **devboard reference regrouped**: [purpose](/purpose.md), the [guides](/guides/setup.md) ([daily usage](/guides/daily-usage.md), [features](/guides/features.md), [GitHub account and settings](/guides/github.md)) and [development](/dev/claude-github.md) pages are tightened and link the 8 regrouped devboard reference pages; the [index](/index.md) no longer says one page per topic.
+
 ## 2026-12-25
 * **Plugin setup pages merged**: [setup](/guides/setup.md) and [GitHub account and settings](/guides/github.md) link the plugin's new setup page.
 * **Plugin workflow pages merged**: [Claude ticket workflow](/dev/claude-ticket-workflow.md), [daily usage](/guides/daily-usage.md) and [purpose](/purpose.md) link the plugin's new workflow and session conventions pages.

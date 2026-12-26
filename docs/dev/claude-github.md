@@ -18,7 +18,7 @@ A **machine account** (a separate GitHub account of yours) keeps Claude's reach 
 
 # Token delivery
 
-The profile's env file holds the token as `GH_TOKEN=<token>`, with `secrets: "none"` (the default) in the profile and the file readable only by you (`chmod 600`). To keep the token off disk, use 1Password instead: `secrets: "op"` and an `op://` reference in the file, which `op run` resolves at launch. Either way the same file routes git over HTTPS with `gh` as the only credential helper, so pushes use that token, and for a machine account it sets the account as the committer of each commit while the author stays your own git identity. Your plain `gh` and `git` in other terminals keep using your personal login and SSH key.
+The profile's env file holds the token as `GH_TOKEN=<token>`, with `secrets: "none"` (the default) and the file readable only by you (`chmod 600`). To keep it off disk, use 1Password: `secrets: "op"` and an `op://` reference that `op run` resolves at launch. Either way the file routes git over HTTPS with `gh` as the only credential helper, so pushes use that token, and for a machine account sets it as committer while the author stays your own git identity. Plain `gh` and `git` in other terminals keep your personal login and SSH key.
 
 ```bash
 # start a session as your profile (eval "$(devboard shell)" in ~/.zshrc provides _rc)

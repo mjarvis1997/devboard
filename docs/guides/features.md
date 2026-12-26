@@ -12,7 +12,7 @@ devboard is a Claude Code plugin (the ticket-workflow skills) plus a board that 
 
 ## The board
 
-A dashboard on your machine for one repo. Its panels are **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this machine, never from a field anyone sets by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/board.md#pipeline).
+A dashboard on your machine for one repo: **Waiting on you** (what needs a person), **Stations** (the test database and dev servers), **Sessions** (every session the board started), the **Pipeline** (your issues, one lane per stage, with the button for the next stage), **Teammates**, **Recently completed** and **Backlog**. An issue's stage comes from GitHub and this machine, never a field set by hand. Reference: [the board](../../devboard/docs/board.md), [pipeline stages](../../devboard/docs/board.md#pipeline).
 
 ## Plan page
 
@@ -28,11 +28,11 @@ The grid icon in the header opens a heatmap of every PR merged into the repo in 
 
 ## Stations
 
-Shared resources a repo's scripts lock, such as the test database and the dev servers. The board shows who holds each and which issue is being served, and **Stop serving** tears the dev servers down. Reference: [server](../../devboard/docs/server.md#stations).
+Shared resources a repo's scripts lock, such as the test database and dev servers. The board shows who holds each and which issue is served; **Stop serving** tears the dev servers down. Reference: [server](../../devboard/docs/server.md#stations).
 
 ## Sessions and Join
 
-Every button starts a skill in its own tmux session. The board follows each one through the plugin's hooks, shows whether it is working, waiting or finished, and **Join** opens it in the Claude app. Reference: [sessions](../../devboard/docs/sessions.md).
+Every button starts a skill in its own tmux session. The board follows each through the plugin's hooks, shows whether it is working, waiting or finished, and **Join** opens it in the Claude app. Reference: [sessions](../../devboard/docs/sessions.md).
 
 ## Profiles and runners
 
@@ -44,11 +44,11 @@ To try a change to devboard itself before it is released, run a branch's board a
 
 ## Other boards
 
-Each repo has its own board. When you run more than one, the repo name in the header is a menu of the others. Reference: [server](../../devboard/docs/server.md#other-boards).
+Each repo has its own board; when you run several, the repo name in the header is a menu of the others. Reference: [server](../../devboard/docs/server.md#other-boards).
 
 ## Trackers
 
-At each workflow moment the skills run `devboard track`, which moves the issue on the project board, comments or assigns, as the repo's config maps it. GitHub is the only tracker for now. Reference: [trackers and code hosts](../../devboard/docs/trackers.md).
+At each workflow moment the skills run `devboard track`, which moves the issue on the project board, comments, or assigns, as the repo's config maps it. GitHub is the only tracker for now. Reference: [trackers](../../devboard/docs/trackers.md).
 
 ## Doctor
 

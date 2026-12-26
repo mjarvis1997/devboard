@@ -14,18 +14,18 @@ This takes you from nothing to a board running for one repo. You do the first th
 
 - [Bun](https://bun.sh) 1.3 or later and [Claude Code](https://claude.com/claude-code).
 - macOS or Linux. Both are tested in CI; Windows support is planned.
-- On a Linux machine shared with other users, also read [Running on a shared machine](../../devboard/docs/configuration.md#shared-machine).
+- On a Linux machine shared with other users, also read [Shared machine](../../devboard/docs/configuration.md#shared-machine).
 - Optional: 1Password, to keep your GitHub token off disk, and Tailscale, to open the board from your phone.
 
 ## 1. Install devboard
 
-devboard runs on Bun, so install it with `bun`, not `npm`. The same command upgrades it later.
+devboard runs on Bun, so install it with `bun`, not `npm`; the same command upgrades it later.
 
 ```bash
 bun add -g @ragtag-dev/devboard
 ```
 
-`devboard --version` confirms the install. The package carries the Claude Code plugin too, so there is nothing else to install: every session `_rc` or the board starts loads it. To use the plugin in a plain `claude` session, see [the plugin's install page](../../plugin/docs/install.md#the-plugin). More detail, including installing an unreleased build: [install reference](../../devboard/docs/install.md).
+`devboard --version` confirms the install. The package carries the Claude Code plugin, which every session `_rc` or the board starts loads, so there is nothing else to install; for a plain `claude` session see [the plugin's install page](../../plugin/docs/install.md#the-plugin). More detail, including unreleased builds: [install reference](../../devboard/docs/install.md).
 
 ## 2. Add the shell helpers
 
@@ -40,7 +40,7 @@ That gives you `_rc` (start a session, with the repo's board), `_devboard` (star
 
 ## 3. Write a profile
 
-A profile says which GitHub account your sessions and boards act as. It lives in `~/.devboard/profiles.json`, outside every repo, so each developer picks their own account. `devboard rc` and `devboard start` refuse to start without one.
+A profile says which GitHub account your sessions and boards act as. It lives in `~/.devboard/profiles.json`, outside every repo, so each developer picks their own; `devboard rc` and `devboard start` refuse to start without one.
 
 The short version: make a GitHub token, put it in an env file that only you can read (or an `op://` reference to it, with 1Password), and name that file in a profile. Which token to make, and the git lines the env file needs, are in the [profiles reference](../../devboard/docs/configuration.md#profiles). A machine account keeps Claude's GitHub access apart from yours: [GitHub account and settings](github.md).
 
