@@ -16,7 +16,7 @@ A dashboard on your machine for one repo. Its panels are **Waiting on you** (wha
 
 ## Plan page
 
-Each planned issue has a page that renders its plan, read-only, and updates as a work session ticks its steps. Plans are files on the machine that wrote them, never pushed. Reference: [plans](../../devboard/docs/plans.md).
+Each planned issue has a page that renders its plan, read-only, and updates as a work session ticks its steps. Plans are files on the machine that wrote them, never pushed. Reference: [plans](../../devboard/docs/trackers.md#plans).
 
 ## Cat room
 
@@ -52,4 +52,4 @@ At each workflow moment the skills run `devboard track`, which moves the issue o
 
 ## Doctor
 
-`devboard doctor` checks the machine and repo and prints the fix for anything missing. Reference: [doctor](../../devboard/docs/doctor.md).
+`devboard doctor` checks the machine and repo and prints the fix for anything missing. Reference: [doctor](../../devboard/docs/cli.md#doctor).

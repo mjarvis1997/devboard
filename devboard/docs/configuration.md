@@ -17,14 +17,14 @@ Each repo devboard serves has one `devboard.json`, read from the root `git rev-p
 ### Where it lives
 
 - **Committed**: `devboard.json` at the repo root, for a team sharing one config.
-- **Per-user**: `~/.devboard/repos/<owner>/<repo>/devboard.json`, keyed by the origin like [plans](plans.md) (`local/<checkout name>` without a GitHub origin), so every clone and worktree reads the same file and nothing is committed.
+- **Per-user**: `~/.devboard/repos/<owner>/<repo>/devboard.json`, keyed by the origin like [plans](trackers.md#plans) (`local/<checkout name>` without a GitHub origin), so every clone and worktree reads the same file and nothing is committed.
 - The committed file wins when it exists; the two are never merged.
 - `devboard init --project <board title>` writes the per-user file with every key at its default (`--committed`: the committed one). It prints `Wrote <path>` and a hint, never overwrites, and refuses the per-user file while a committed one exists.
 - With neither file the skills' commands still run ([Running without a config](#running-without-a-config)).
 
 ### Validation
 
-- Defaults stay in code: a missing key gets its default, so a release adding a key doesn't break an older file. [`devboard doctor`](doctor.md) lists the keys a file doesn't state.
+- Defaults stay in code: a missing key gets its default, so a release adding a key doesn't break an older file. [`devboard doctor`](cli.md#doctor) lists the keys a file doesn't state.
 - An invalid file stops devboard with an error naming the file and bad key, never falling back to defaults. Unknown keys are errors too, so a typo doesn't silently become a default.
 - `issues` (the tracker: issues, the board, its moves, comments, assignees) and `code` (the code host: PRs, accounts, repo settings) are required objects with a `kind`; `github` is the only kind of either for now, and the GitHub tracker also needs `project`, the board's title. Leaving either out is an error that shows what to add.
 - Old keys are errors that say what to do ([Upgrading](install.md#upgrading)): top-level `project` (move it into `issues`), `claudeArgs` (use `"runnerArgs": { "claude": <the same array> }`), and `port` (moved to [settings](#settings) in 0.38; the error says how to keep the number).
@@ -104,7 +104,7 @@ With no `devboard.json` in either place, the commands the skills call still work
 - With a non-GitHub `origin`, or none, the config, tracker, and code commands fail with one message: no `devboard.json`, origin isn't a GitHub repo, run `devboard init`. `branch` still uses `claude/`.
 - The board and its commands (`start`, `stop`, `preview`, `serving`, `link`, and `rc`'s board) need a config either way and fail with the `devboard init` error.
 
-[`devboard doctor`](doctor.md) shows the missing setup.
+[`devboard doctor`](cli.md#doctor) shows the missing setup.
 
 ## Profiles
 
@@ -112,8 +112,8 @@ A profile is a token and runners of your own, kept outside any repo, that sessio
 
 ### ~/.devboard
 
-- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](plans.md), each repo's [sessions](sessions.md) registry, the [running boards](server.md#other-boards) registry, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
-- Before 0.16 profiles were in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`. devboard no longer reads either; [`devboard doctor`](doctor.md) and `devboard rc` print the command that moves them.
+- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](trackers.md#plans), each repo's [sessions](sessions.md) registry, the [running boards](server.md#other-boards) registry, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
+- Before 0.16 profiles were in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`. devboard no longer reads either; [`devboard doctor`](cli.md#doctor) and `devboard rc` print the command that moves them.
 
 ### profiles.json
 
@@ -161,7 +161,7 @@ _rc --profile work --effort high
 DEVBOARD_PROFILE=work devboard start
 ```
 
-Where there is no `devboard.json`, `rc` runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the default runner's `args` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate`, at the repo root (or where you are, outside a checkout), with no board, no `DEVBOARD_PORT`, and nothing written to the repo ([rc](starting.md#rc)).
+Where there is no `devboard.json`, `rc` runs `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the default runner's `args` plus your args, under `op run` (with `secrets: "op"`) and `caffeinate`, at the repo root (or where you are, outside a checkout), with no board, no `DEVBOARD_PORT`, and nothing written to the repo ([rc](cli.md#rc)).
 
 ### The env file
 
@@ -258,5 +258,5 @@ On a Linux machine several people share and reach over SSH and HTTPS, devboard r
 1. **Install**: each user [installs](install.md#install) devboard and adds the shell helpers to their rc file. Each account has its own [`~/.devboard`](#devboard), so users never see each other's state. Sign Claude Code in once per account; Remote Control (the board's **Join** link) needs it.
 2. **Port and host**: each user sets a [`port`](#port) the machine lets their account use and no other user's board holds; previews take `port + 1`. Set [`host`](#host) to `127.0.0.1` behind a forwarder.
 3. **HTTPS**: put the board behind a proxy on the same port forwarding to localhost (`tailscale serve --bg --https=<port> http://127.0.0.1:<port>`), and set [`remoteUrl`](#remoteurl) (such as `https://<machine>.<tailnet>.ts.net`). The board has no login: the proxy and network policy decide who opens it ([server.md](server.md#who-can-reach-it)).
-4. **Headless**: `caffeinate` is used only where it exists, so Linux skips it ([start](starting.md#start)); the browser isn't opened when `start` or `rc` ran over SSH; the board keeps running in tmux session `devboard-<prefix>` after SSH closes, until `devboard stop`.
-5. **Check**: [`devboard doctor`](doctor.md) shows the port and its source, the preview port, the host, and whether another checkout's board holds the port. Plans live in the account that wrote them, so plan and work an issue from the same account ([Plans](plans.md)).
+4. **Headless**: `caffeinate` is used only where it exists, so Linux skips it ([start](cli.md#start)); the browser isn't opened when `start` or `rc` ran over SSH; the board keeps running in tmux session `devboard-<prefix>` after SSH closes, until `devboard stop`.
+5. **Check**: [`devboard doctor`](cli.md#doctor) shows the port and its source, the preview port, the host, and whether another checkout's board holds the port. Plans live in the account that wrote them, so plan and work an issue from the same account ([Plans](trackers.md#plans)).

@@ -29,8 +29,8 @@ This puts `devboard` and `devboard-hook` on `PATH` (`~/.bun/bin`). `devboard --v
 2. The plugin needs no install: the package carries it (skills and [session hooks](sessions.md#session-hooks)) and devboard's sessions [load it](cli.md#plugin-dir).
 3. Write a [profile](configuration.md#profiles): the GitHub token sessions and boards run with.
 4. Give each repo a [`devboard.json`](configuration.md), committed or per-user (`devboard init --project <board title>` writes the per-user one).
-5. Run [`devboard doctor`](doctor.md) to see what is left.
-6. Run `devboard start` (or `_devboard`) from the repo root ([start](starting.md#start)).
+5. Run [`devboard doctor`](cli.md#doctor) to see what is left.
+6. Run `devboard start` (or `_devboard`) from the repo root ([start](cli.md#start)).
 
 A machine several users share: [Shared machine](configuration.md#shared-machine).
 

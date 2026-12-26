@@ -63,7 +63,7 @@ function files(): [string, string][] {
 
 test('every relative link and anchor in the docs and skills resolves', () => {
   const list = files()
-  expect(list.length).toBeGreaterThan(50)
+  expect(list.length).toBeGreaterThan(40)
   expect(list.flatMap(([f, root]) => brokenLinks(f, readFileSync(f, 'utf8'), root, read))).toEqual([])
 })
 

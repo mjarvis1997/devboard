@@ -15,7 +15,7 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 - Keyed by tmux session name; reconciled with `tmux list-sessions` every 3 s.
 - Hook requests without `X-Devboard-Verb` or `X-Devboard-Issue` (your own sessions) are ignored.
 - A [free session](#free-sessions)'s hooks (`X-Devboard-Verb: session`) update `<prefix>-session-<n>`, which carries no issue (`issue: null`), so it is never tied to issue `n`.
-- Saved to `~/.devboard/sessions/<owner>/<repo>/devboard-sessions.json` (under `DEVBOARD_HOME` when set), keyed by the origin like [plans](plans.md), so a restart keeps each session's last hook state (a finished plan stays `idle`).
+- Saved to `~/.devboard/sessions/<owner>/<repo>/devboard-sessions.json` (under `DEVBOARD_HOME` when set), keyed by the origin like [plans](trackers.md#plans), so a restart keeps each session's last hook state (a finished plan stays `idle`).
 - Saved sessions whose tmux session is gone are marked `ended`; a `<prefix>-*` tmux session the file does not know (launched by hand) is adopted as `running`.
 - A hook that fires while the server is down is missed until the session's next event.
 - Each session records its [runner](runners.md) type (`runner`, from the launch, then from each hook's `X-Devboard-Runner`); the hook events become states through it, and its Join link (`joinUrl`) comes from it too, or stays null for a runner with no Join link.
@@ -53,11 +53,11 @@ A finished session is left running so you can still read or follow up in it, and
 Every Claude Code session started from a configured repo runs `devboard-hook` ([`bin/devboard-hook.sh`](../bin/devboard-hook.sh)) on its lifecycle events, registered by the `devboard` plugin's [`hooks/hooks.json`](../../plugin/hooks/hooks.json).
 
 - The plugin comes with devboard and is loaded per session with `--plugin-dir` ([install.md](../../plugin/docs/install.md#the-plugin)), so a plain `claude` session sends no events unless `CLAUDE_CODE_PLUGIN_DIRS` is set.
-- That file also holds three hooks that are not devboard's: one approves reads of the plugin's own files, one approves entering a session worktree under `.devboard/worktrees/` ([worktrees.md](worktrees.md)), and a `SessionStart` hook prints the plugin's session rules (`rules/AGENTS.md`) into the session's context.
+- That file also holds three hooks that are not devboard's: one approves reads of the plugin's own files, one approves entering a session worktree under `.devboard/worktrees/` ([Worktrees](trackers.md#worktrees)), and a `SessionStart` hook prints the plugin's session rules (`rules/AGENTS.md`) into the session's context.
 - Each `devboard-hook` entry runs only when `devboard-hook` is on `PATH`.
 - The script posts the hook's JSON payload (stdin) to `http://127.0.0.1:<port>/hooks/<Event>`. `<port>` is `DEVBOARD_PORT` (set by the launcher and `devboard rc`), else the `port` in [`~/.devboard/settings.json`](configuration.md#settings) (under `DEVBOARD_HOME` when set; read with `sed`, so no Bun start on every tool call), else 20000.
 - Headers, from the session's environment:
-  - `X-Devboard-Issue: $DEVBOARD_ISSUE`: the [issue id](traces.md#issue-ids) the session was launched for; empty for a session you started yourself;
+  - `X-Devboard-Issue: $DEVBOARD_ISSUE`: the [issue id](trackers.md#issue-ids) the session was launched for; empty for a session you started yourself;
   - `X-Devboard-Verb: $DEVBOARD_VERB`: `plan`, `work`, `serve`, `refine`, or `review`, or `session` for a [free session](#free-sessions), whose `X-Devboard-Issue` is its number; empty for your own sessions;
   - `X-Devboard-Runner: $DEVBOARD_RUNNER`: the [runner](runners.md) type the launcher started the session with; empty for your own sessions, which are read as the session's stored runner, else Claude Code.
 

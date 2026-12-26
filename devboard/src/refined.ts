@@ -1,4 +1,4 @@
-// This machine's refined markers: one empty file per issue a refine left ready to plan. See docs/traces.md.
+// This machine's refined markers: one empty file per issue a refine left ready to plan. See docs/trackers.md#traces.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

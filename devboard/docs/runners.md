@@ -15,7 +15,7 @@ A runner:
 - builds the command for an unattended board session (and the line that means it is ready for the typed prompt), the command `devboard rc` runs, the prompt that starts a plugin skill, and how the bundled plugin is loaded;
 - maps [hook events](sessions.md#session-hooks) to [session states](sessions.md#states) and finds a session's Join link;
 - says what the board may show for its sessions: its `supports` says whether its sessions have a Join link (and the app it opens), stop on a question, and show a permission prompt;
-- runs its own [doctor](doctor.md) checks.
+- runs its own [doctor](cli.md#doctor) checks.
 
 There are two: Claude Code ([`src/runners/claude.ts`](../src/runners/claude.ts)), the default, and [Antigravity](#antigravity). Everything in these docs that names `claude`, Remote Control, or the Claude app is the Claude Code runner's. A profile picks its runners ([Profiles](configuration.md#profiles)), per stage too: `"stages": { "review": "agy" }` keeps Claude Code for planning and coding and hands reviews to Antigravity.
 
