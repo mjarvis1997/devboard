@@ -1,5 +1,5 @@
 // The traces the workflow skills leave and devboard reads (the work branch, the project Status, the approach marker): each
-// has one formatter (used by the `devboard` helpers) and one reader (used by stage.ts and plans.ts), so they cannot drift. See docs/traces.md.
+// has one formatter (used by the `devboard` helpers) and one reader (used by stage.ts and plans.ts), so they cannot drift. See docs/trackers.md#traces.
 // Shared with the page, so no Bun/Node imports.
 
 import { ISSUE_ID_SOURCE, type IssueId } from './issueId'
@@ -37,7 +37,7 @@ export function parseWorkBranch(ref: string, prefix: string): { issue: IssueId; 
   return m ? { issue: m[1], slug: m[2] } : null
 }
 
-// Session worktrees live here under the checkout, made by `devboard worktree add`; see docs/worktrees.md.
+// Session worktrees live here under the checkout, made by `devboard worktree add`; see docs/trackers.md#worktrees.
 export const WORKTREES_DIR = '.devboard/worktrees'
 // Where Claude Code's EnterWorktree put them before; still read so sessions started before the move stay on the board.
 export const LEGACY_WORKTREES_DIR = '.claude/worktrees'

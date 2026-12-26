@@ -584,7 +584,7 @@ async function githubUsername(): Promise<string> {
 
 const boardHeadline = (root: string, me: string, profile: Profile, p: Paint) => headline([`devboard for ${root}`, `as ${me}`, `profile "${profile.name}"`], p)
 
-// See docs/starting.md.
+// See docs/cli.md#start.
 async function start(foreground: boolean): Promise<number> {
   const c = setupConfig()
   const root = repoRoot()

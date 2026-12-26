@@ -1,5 +1,5 @@
 // A plan file's markdown as HTML for the plan page: raw HTML escaped (plans quote issue text and the page is on the
-// tailnet), step headings anchored as `step-<n>`, ticks as disabled checkboxes. Format: docs/plans.md.
+// tailnet), step headings anchored as `step-<n>`, ticks as disabled checkboxes. Format: docs/trackers.md#plans.
 import { Marked, type Tokens } from 'marked'
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')

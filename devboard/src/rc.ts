@@ -1,5 +1,5 @@
 // `devboard rc`: an interactive session of the profile's default runner, as one of your profiles, with this
-// repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/starting.md#rc.
+// repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/cli.md#rc.
 import { readFileSync } from 'node:fs'
 import { boardOnPort, boardsDir, type RegisteredBoard } from './boards'
 import { hostsFor, type CodeHost } from './hosts'
@@ -118,7 +118,7 @@ const realStopDeps: StopDeps = {
   sleep: (ms) => Bun.sleep(ms),
 }
 
-// `devboard stop`: kill the board's tmux session, never whatever else holds the port. See docs/starting.md#stop.
+// `devboard stop`: kill the board's tmux session, never whatever else holds the port. See docs/cli.md#stop.
 export async function stopBoard(c: Config, deps: StopDeps = realStopDeps): Promise<{ line: string; code: number }> {
   const session = boardSession(c)
   const port = deps.port()
@@ -173,7 +173,7 @@ const realLaunchDeps: LaunchDeps = {
 export type LaunchResult = { state: 'started' | 'already' } | { state: 'taken' | 'failed'; why: string }
 
 // Start the board in its tmux session and wait for it to serve; env is asked for only when the port is free.
-// Shared by rc and devboard start, see docs/starting.md.
+// Shared by rc and devboard start, see docs/cli.md#start.
 export async function launchBoard(c: Config, root: string, port: number, profile: Profile, env: () => Promise<Record<string, string | undefined>>, deps: LaunchDeps = realLaunchDeps): Promise<LaunchResult> {
   const holder = await portHolder(port, root, deps.serving, deps.owner)
   if (holder.state === 'taken') return holder
