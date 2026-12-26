@@ -112,7 +112,7 @@ A profile is a token and runners of your own, kept outside any repo, that sessio
 
 ### ~/.devboard
 
-- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](trackers.md#plans), each repo's [sessions](sessions.md) registry, the [running boards](server.md#several-repos) registry, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
+- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](trackers.md#plans), each repo's [sessions](sessions.md) registry, the board server's [joined repos](server.md#several-repos) per port, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
 - Before 0.16 profiles were in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`. devboard no longer reads either; [`devboard doctor`](cli.md#doctor) and `devboard rc` print the command that moves them.
 
 ### profiles.json
@@ -232,9 +232,9 @@ An unknown key, invalid JSON, a `remoteUrl` with a port or path, or a `port` not
 
 ### port
 
-- The board's port for every repo: `start`, `rc`, `stop`, `link`, `doctor`, the server, and the [session hook](sessions.md#session-hooks) read it. [Previews](install.md#previewing-a-branch) run on `port + 1`. `DEVBOARD_PORT` overrides it for one run.
+- The board server's port, shared by every repo on it: `start`, `rc`, `stop`, `link`, `doctor`, the server, and the [session hook](sessions.md#session-hooks) read it. [Previews](install.md#previewing-a-branch) run on `port + 1`. `DEVBOARD_PORT` overrides it, which runs a separate server with its own list of repos, such as one for another profile.
 - Per user, not per repo, because it only has to differ between a machine's users: each picks their own, and a machine allowing only some ports can pick one of those.
-- One board runs at a time until one server serves every repo; `start` and `rc` refuse a port another checkout's board holds.
+- One server serves every repo you `start` ([Several repos](server.md#several-repos)); `start` and `rc` refuse a port held by a server of another profile or by something else.
 
 ### host
 
@@ -246,7 +246,7 @@ An unknown key, invalid JSON, a `remoteUrl` with a port or path, or a `port` not
 ### remoteUrl
 
 - The address in links devboard prints for other devices: the `remote` line from `start`, `preview`, and `rc`; `remote=` from `link` and `serving`.
-- A scheme (`http` or `https`) and host, no port or path; a trailing `/` is fine. devboard appends each board's or dev server's port: `devboard link 7` prints `remote=https://box.example.ts.net:20000/#7`.
+- A scheme (`http` or `https`) and host, no port or path; a trailing `/` is fine. devboard appends each board's or dev server's port: `devboard link 7` prints `remote=https://box.example.ts.net:20000/<owner>/<repo>/#7`.
 - Set, it replaces the tailnet URL, with or without Tailscale. Unset, `remote` is the tailnet URL over plain http, absent without Tailscale.
 - The proxy is yours: devboard assumes it listens on each board's and dev server's port and forwards to that port on localhost, such as `tailscale serve --bg --https=20000 http://localhost:20000` for a board on 20000.
 - The page's own links (the [repo switcher](board.md) and the served app's link) use the host the page was opened on.
@@ -258,5 +258,5 @@ On a Linux machine several people share and reach over SSH and HTTPS, devboard r
 1. **Install**: each user [installs](install.md#install) devboard and adds the shell helpers to their rc file. Each account has its own [`~/.devboard`](#devboard), so users never see each other's state. Sign Claude Code in once per account; Remote Control (the board's **Join** link) needs it.
 2. **Port and host**: each user sets a [`port`](#port) their account may use and no other user's board holds, and [`host`](#host) behind a forwarder.
 3. **HTTPS**: a proxy on the same port forwarding to localhost (`tailscale serve --bg --https=<port> http://127.0.0.1:<port>`), and [`remoteUrl`](#remoteurl) (such as `https://<machine>.<tailnet>.ts.net`). The board has no login: the proxy and network policy decide who opens it ([server.md](server.md#who-can-reach-it)).
-4. **Headless**: `caffeinate` is used only where it exists, so Linux skips it ([start](cli.md#start)); the browser isn't opened when `start` or `rc` ran over SSH; the board keeps running in tmux session `devboard-<prefix>` after SSH closes, until `devboard stop`.
-5. **Check**: [`devboard doctor`](cli.md#doctor) shows the port and its source, the preview port, the host, and whether another checkout's board holds the port. Plans live in the account that wrote them, so plan and work an issue from the same account ([Plans](trackers.md#plans)).
+4. **Headless**: `caffeinate` is used only where it exists, so Linux skips it ([start](cli.md#start)); the browser isn't opened when `start` or `rc` ran over SSH; the board server keeps running in tmux session `devboard` after SSH closes, until `devboard stop`.
+5. **Check**: [`devboard doctor`](cli.md#doctor) shows the port and its source, the preview port, the host, and what holds the port: the board server, with its profile and how many repos it serves, or something else. Plans live in the account that wrote them, so plan and work an issue from the same account ([Plans](trackers.md#plans)).

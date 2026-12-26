@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: CLI, start/rc/stop, doctor
-description: Read when looking up a devboard subcommand, starting or stopping the board (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands the skills call, or the helpers that print config, links, plan paths, branches, and worktrees.
+description: Read when looking up a devboard subcommand, starting the board server or adding a repo to it, or stopping it (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands the skills call, or the helpers that print config, links, plan paths, branches, and worktrees.
 resource: ../src/cli.ts
 tags: [devboard, cli, start, rc, doctor]
 ---
@@ -47,7 +47,7 @@ Tailscale is optional: with it, devboard also prints and links a tailnet URL for
 From the root of a repo with a [`devboard.json`](configuration.md), committed or per-user:
 
 ```bash
-# starts the board in tmux, opens it in the browser, and returns once it serves, printing the local and remote URLs
+# adds this repo to your board, starting the board server in tmux if it isn't running, and prints the repo's local and remote URLs
 devboard start
 ```
 
@@ -56,19 +56,21 @@ First, in the terminal so errors show where you typed ([`src/cli.ts`](../src/cli
 - **Username**: `GITHUB_USERNAME` (the claim), else a personal `gh` keyring login.
 - **Profile**: one of your [profiles](configuration.md#profiles), `DEVBOARD_PROFILE` else the default; refuses with none. `secrets: "op"`: the server runs under one `op run --env-file=<envFile>`, so its `gh` and every session it launches act as the profile's account without another Touch ID prompt. `secrets: "none"`: Bun loads the `envFile` (if set) as plain values.
 - **Page build**: from a source checkout whose `web/dist` is missing or older than its sources.
-- **Port**: your [`port`](configuration.md#port) setting (default 20000; `DEVBOARD_PORT` for one run). Every repo's board uses it, so one board runs at a time. A taken port stops `start` before binding, saying by what: another repo's board names its checkout (from the [running boards registry](server.md#several-repos)), or this checkout's board is already serving.
-- **Output**: a bold headline (`devboard for <root> · as <login> · profile "<name>"`), the URLs in a column, `local` (`http://localhost:20000`) and `remote` for other devices: `remoteUrl` with the port when set, else the tailnet URL (`http://<machine>.<tailnet>.ts.net:20000`) when Tailscale is installed (`tailscale` on `PATH` or the macOS app); plain http is fine for a dashboard. A dim hint names `devboard stop` and the `tmux attach` command. `rc` and `preview` print the same shape ([Output](#output)).
+- **Port**: your [`port`](configuration.md#port) setting (default 20000; `DEVBOARD_PORT` for a separate server on another port). One board server on it serves every repo you start ([Several repos](server.md#several-repos)), each under `/<owner>/<repo>/`.
+- **Output**: a bold headline (`devboard for <root> · as <login> · profile "<name>"`), the repo's URLs in a column, `local` (`http://localhost:20000/<owner>/<repo>/`) and `remote` for other devices: `remoteUrl` with the port when set, else the tailnet URL (`http://<machine>.<tailnet>.ts.net:20000/<owner>/<repo>/`) when Tailscale is installed (`tailscale` on `PATH` or the macOS app); plain http is fine for a dashboard. A dim hint names `devboard stop` and the `tmux attach` command. `rc` and `preview` print the same shape ([Output](#output)).
 - **Awake**: under `caffeinate -is` where it exists (macOS), keeping the machine awake for sessions.
 
-Then the server runs in the repo root, in the background:
+Then, by what answers on the port (its `/_devboard/info`):
 
-- In the detached tmux session `devboard-<prefix>`, the one [`rc`](#rc) uses; waits up to 2 minutes for it to answer (long enough for op's Touch ID), prints the URLs, and returns.
+- **Nothing**: starts the server in the background, in the detached tmux session `devboard` (`devboard-<port>` on a port other than your setting's), the one [`rc`](#rc) uses, with this checkout to join. It waits up to 2 minutes for the repo to be up on it (long enough for op's Touch ID), prints the URLs, and returns. It keeps running after the terminal or SSH connection closes, until [`devboard stop`](#stop); `tmux attach -t devboard` shows its log.
+- **The board server, as the same profile**: adds this repo to it and prints "joined the board on port N", or says it was already on it; no profile env or page build is needed.
+- **The board server, as another profile**: refuses, saying to start with `--profile <its profile>` or `DEVBOARD_PROFILE`, or to run a separate board with `DEVBOARD_PORT`. One server runs as one profile.
+- **Something else**, such as a devboard older than 0.51: refuses, saying to run `devboard stop` once.
+- The server refuses a repo whose config fails to load, whose `<owner>/<repo>` is already joined from another checkout (remove it in the switcher first), or whose `sessionPrefix` another joined repo uses (set a different one: two repos sharing it would adopt each other's tmux sessions); `start` exits 1 with that message.
 - Exits 1 early if the session ends before serving ("the board exited before serving; run devboard start --foreground to see why") or `tmux` isn't installed.
-- Keeps running after the terminal or SSH connection closes, until [`devboard stop`](#stop); `tmux attach -t devboard-<prefix>` shows its log.
-- This checkout's board already serving: says so, prints the URLs, exits 0. Another checkout's board, or anything else, on the port: exits 1 as above.
-- `--foreground` runs it in the terminal instead, stopped with Ctrl-C, to watch the log or use your own supervisor; there an already-serving board of this checkout exits 1 too.
+- `--foreground` runs the server in the terminal instead, stopped with Ctrl-C, to watch the log or use your own supervisor; it exits 1 when any server is already on the port.
 
-Once serving, the board opens in the default browser at its local URL ([`src/open.ts`](../src/open.ts)), unless a devboard page on the machine reconnects within a few seconds (so a restart adds no tab) or the launch came over SSH. SSH is read from the launching shell's environment: inside tmux, whoever started that tmux session counts, not who is attached.
+Once serving, a newly started server opens this repo's page in the default browser ([`src/open.ts`](../src/open.ts)), unless a devboard page on the machine reconnects within a few seconds (so a restart adds no tab) or the launch came over SSH. SSH is read from the launching shell's environment: inside tmux, whoever started that tmux session counts, not who is attached.
 
 ## rc
 
@@ -76,10 +78,10 @@ Once serving, the board opens in the default browser at its local URL ([`src/ope
 
 1. **Profile**: the session and its board run as one of your [profiles](configuration.md#profiles): `--profile`, else `DEVBOARD_PROFILE`, else the default. The repo doesn't say which account; with no profile `rc` refuses and says how to create one.
 2. **Access**: [checks the token reaches the repo](configuration.md#repo-access).
-3. **Board**: brings this repo's board up, unless `--no-devb` or this checkout's board already serves on your `port`.
-   - A serving board is left as it is, whatever its profile, and not opened in the browser.
-   - Another checkout's board, or anything else, on the port: stops with `start`'s message, since the session's hooks would reach the wrong board.
-   - Launched [like `start`](#start): `devboard start --foreground` in the detached tmux session `devboard-<prefix>`, outside `<prefix>-*` so the board doesn't adopt it, running until [`devboard stop`](#stop). `rc` waits up to 2 minutes and prints its URLs; a board that can't start or exits early is a warning, and the session starts anyway. The browser opens as with `start`.
+3. **Board**: adds this repo to your board [like `start`](#start), unless `--no-devb`.
+   - A server already on the port as the same profile takes the repo; it isn't opened in the browser.
+   - A server as another profile, or anything else, on the port: stops with `start`'s message.
+   - With nothing on the port, `devboard start --foreground` runs in the detached tmux session `devboard`, outside every `<prefix>-*` so no board adopts it, until [`devboard stop`](#stop). `rc` waits up to 2 minutes and prints the repo's URLs; a board that can't start, or can't take the repo, is a warning, and the session starts anyway. The browser opens as with `start`.
 4. **Session**: the profile's default [runner](sessions.md#runners), at the repo root:
    - Claude Code: `claude --permission-mode auto --remote-control --plugin-dir <the bundled plugin>` plus the repo's `runnerArgs.claude`, the runner's `args`, and your args. Later args win, so a one-off `--model` or `--effort` beats both pins.
    - Antigravity: the [`agy` command](sessions.md#antigravity) without its log file.
@@ -95,13 +97,13 @@ Outside a set-up repo (`_rc` works from any workspace):
 
 ## stop
 
-`devboard stop`, in the repo's checkout, kills the tmux session `devboard-<prefix>` that `rc` or `start` started and says so ([`src/rc.ts`](../src/rc.ts)).
+`devboard stop`, from anywhere, kills the board server's tmux session `devboard` (`devboard-<port>` on a port other than your setting's) that `rc` or `start` started, taking every repo on it down, and says so ([`src/rc.ts`](../src/rc.ts)). The next `start` brings back every repo it remembers.
 
 - No board running: says so.
-- Only the board: ticket sessions (`<prefix>-<verb>-<issue>`) and dev servers keep running.
-- A `start --foreground` board is stopped with Ctrl-C; `stop` leaves it, reports it, and exits 1.
+- Only the server: ticket sessions (`<prefix>-<verb>-<issue>`) and dev servers of every repo keep running.
+- A `start --foreground` server is stopped with Ctrl-C; `stop` leaves it, reports it, and exits 1.
 - Exits 1 with a warning when the port still answers 5 seconds after the kill.
-- Another checkout's board on the port: says which and kills nothing, since its tmux session may share this repo's name.
+- A devboard older than 0.51 on the port: in that checkout, `stop` kills its old session `devboard-<prefix>`, so run it there once after upgrading. To take one repo off the board without stopping the others, use **Remove** in the [switcher](board.md).
 
 ## shell
 
@@ -140,12 +142,12 @@ No `remote=` without [`remoteUrl`](configuration.md#remoteurl) or Tailscale. Pri
 `devboard link <issue>` prints this repo's dashboard URLs for one issue:
 
 ```text
-local=http://localhost:<port>/#<issue> remote=<remote>:<port>/#<issue>
+local=http://localhost:<port>/<owner>/<repo>/#<issue> remote=<remote>:<port>/<owner>/<repo>/#<issue>
 ```
 
-- No `remote=` without [`remoteUrl`](configuration.md#remoteurl) or Tailscale; the port as `start` picks it.
+- No `remote=` without [`remoteUrl`](configuration.md#remoteurl) or Tailscale; the port as `start` picks it; `<owner>/<repo>` is the session's `DEVBOARD_REPO`, else this checkout's key.
 - The page highlights the card the hash names and scrolls to it. Skills end with it to hand the next stage to a devboard button ([Handing off](../../plugin/docs/conventions.md#handing-off)).
-- `--plan` prints the issue's [plan page](board.md) instead (`/plan/<issue>` for `/#<issue>`), which `/p` gives when it finishes.
+- `--plan` prints the issue's [plan page](board.md) instead (`/<owner>/<repo>/plan/<issue>` for `/<owner>/<repo>/#<issue>`), which `/p` gives when it finishes.
 
 ## plan
 
@@ -192,7 +194,7 @@ The workflow skills reach issues and PRs only through these, so they read the sa
 
 ### Required
 
-- **Tools and machine**: tools on `PATH` (`op` only when the profile has `secrets: "op"`); each runner type the profile uses passes its [runner](sessions.md#runners)'s checks (Claude Code: `claude` on `PATH` and logged in; Antigravity: `agy` on `PATH` and signed in, shown by `agy usage --json` exiting 0); `GITHUB_USERNAME`; the board port and its source (`DEVBOARD_PORT` or the settings file), the preview port after it, and the `host`, plus a `·` line naming the checkout when another one's board is on the port; no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](configuration.md#devboard)).
+- **Tools and machine**: tools on `PATH` (`op` only when the profile has `secrets: "op"`); each runner type the profile uses passes its [runner](sessions.md#runners)'s checks (Claude Code: `claude` on `PATH` and logged in; Antigravity: `agy` on `PATH` and signed in, shown by `agy usage --json` exiting 0); `GITHUB_USERNAME`; the board port and its source (`DEVBOARD_PORT` or the settings file), the preview port after it, the `host`, and what is on the port (free, or the board server with its profile and how many repos it serves), plus a `·` line when something other than a devboard server holds it; no profiles or plans left in the pre-0.16 folders (the fix is the command that moves them into [`~/.devboard`](configuration.md#devboard)).
 - **Profile**: your [profile](configuration.md#profiles) (`DEVBOARD_PROFILE`, else the default) and its env file: `GH_TOKEN`, no `op://` reference left as a template placeholder, and git's credential helpers reset to only `gh`. Skipped for a profile with no env file.
 - **Plugin and repo**: the plugin bundled with this devboard, not declared by the repo's `.claude/settings.json`, with no installed copy left in your `~/.claude/settings.json` (the fix names the command that removes it); no duplicate hooks; `.devboard/worktrees/` ignored (the fix names `.gitignore` for a committed config, `.git/info/exclude` for a per-user one); the `workflow.worktreeSetup` script present when that setting starts with a path.
 - **Config**: the file devboard read, committed or per-user, with the keys this version knows that it doesn't state (`✓ config — <path> — not stated: tracker, workflow`). Defaults apply, so it never fails; it is how a file from an older `devboard init` catches up. Keys under an off station, and tracker moments, aren't listed. With no config it fails (`✗ config — none; running on GitHub defaults (no project board)`, fix `devboard init`), the worktrees ignore fix names `.git/info/exclude`, and the board check is skipped ([Running without a config](configuration.md#running-without-a-config)).

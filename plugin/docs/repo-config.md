@@ -16,11 +16,11 @@ Every key is in devboard's [Configuration](https://github.com/mjarvis1997/devboa
 | --- | --- |
 | `issues`, `code` | Required: `"issues": { "kind": "github", "project": "<board title>" }` and `"code": { "kind": "github" }`; `project` is where `move` actions write |
 | `tracker` | Maps [moments](conventions.md#moments) to actions on the board and issue; without it the skills write nothing to the board ([Tracker](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/trackers.md#tracker)) |
-| `sessionPrefix` | Unique among the machine's repos (for example `app` and `shop`), so tmux sessions don't collide |
+| `sessionPrefix` | Unique among the machine's repos (for example `app` and `shop`), so tmux sessions don't collide; the board server refuses a second repo with the same one |
 | `branchPrefix` | Default `claude/`, the prefix of every branch the skills push; the board finds work PRs by it, so a team agrees on one |
 | `stations.servers` | `up`, `down`, `appPort`, for `/devboard:serve`, usually running [`dev-stack.sh`](setup.md#scripts); without it serve says the repo has nothing to serve |
 
-- There is no port: the board's port is a per-user [setting](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#settings) (default 20000), so one board runs at a time. Nor anything about tokens or [accounts](conventions.md#account-and-main).
+- There is no port: the board's port is a per-user [setting](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#settings) (default 20000), and one board server on it serves every repo the user starts. Nor anything about tokens or [accounts](conventions.md#account-and-main).
 - The app's own ports, compose project and lock dir must be unique per repo too.
 - The frontend dev server must listen on all interfaces and accept `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`) so a served branch opens from a phone; setup's report says so rather than editing it.
 
