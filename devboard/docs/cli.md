@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: CLI, start/rc/stop, doctor
-description: Read when looking up a devboard subcommand, starting or stopping the board (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands and helpers the skills call.
+description: Read when looking up a devboard subcommand, starting or stopping the board (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands the skills call, or the helpers that print config, links, plan paths, branches, and worktrees.
 resource: ../src/cli.ts
 tags: [devboard, cli, start, rc, doctor]
 ---

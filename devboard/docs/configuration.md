@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: devboard.json, profiles, settings
-description: Read when writing a repo's devboard.json (committed or per-user) or running without one, choosing the GitHub account and token sessions run as (~/.devboard/profiles.json, its env file, repo access), setting the board's port, host, or remoteUrl (~/.devboard/settings.json), or running on a machine several users share.
+description: Read when writing a repo's devboard.json (committed or per-user) or running without one, choosing the GitHub account and token sessions run as (~/.devboard/profiles.json, its env file, repo access), setting the board's port, host, or remoteUrl (~/.devboard/settings.json), or running on a machine several users share (an HTTPS proxy, and what is skipped headless).
 resource: ../src/config.ts
 tags: [devboard, configuration, profiles, settings, auth]
 ---
