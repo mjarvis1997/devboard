@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Install, upgrade, preview, release
-description: Read when installing or upgrading devboard, upgrading past a version that needs a change from you, trying an unreleased build or branch (install-local, bun run preview, UI dev mode), or releasing.
+description: Read when installing devboard or checking its version, upgrading past a version that needs a change from you, trying an unreleased build or branch (install-local, bun run preview, UI dev mode), or releasing, or when a release run fails.
 resource: ../package.json
 tags: [devboard, install, upgrade, preview, release]
 ---

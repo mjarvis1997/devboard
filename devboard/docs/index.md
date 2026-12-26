@@ -8,9 +8,9 @@ These pages are written for agents: terse, grouped by task, read when a link sen
 
 # Getting started
 
-* [Install, upgrade, preview, release](install.md) - Read when installing or upgrading devboard, upgrading past a version that needs a change from you, trying an unreleased build or branch (install-local, bun run preview, UI dev mode), or releasing.
-* [devboard.json, profiles, settings](configuration.md) - Read when writing a repo's devboard.json (committed or per-user) or running without one, choosing the GitHub account and token sessions run as (~/.devboard/profiles.json, its env file, repo access), setting the board's port, host, or remoteUrl (~/.devboard/settings.json), or running on a machine several users share.
-* [CLI, start/rc/stop, doctor](cli.md) - Read when looking up a devboard subcommand, starting or stopping the board (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands and helpers the skills call.
+* [Install, upgrade, preview, release](install.md) - Read when installing devboard or checking its version, upgrading past a version that needs a change from you, trying an unreleased build or branch (install-local, bun run preview, UI dev mode), or releasing, or when a release run fails.
+* [devboard.json, profiles, settings](configuration.md) - Read when writing a repo's devboard.json (committed or per-user) or running without one, choosing the GitHub account and token sessions run as (~/.devboard/profiles.json, its env file, repo access), setting the board's port, host, or remoteUrl (~/.devboard/settings.json), or running on a machine several users share (an HTTPS proxy, and what is skipped headless).
+* [CLI, start/rc/stop, doctor](cli.md) - Read when looking up a devboard subcommand, starting or stopping the board (devboard start, stop) or your own session (devboard rc, _rc), running devboard doctor or acting on one of its lines, or using the issue and PR commands the skills call, or the helpers that print config, links, plan paths, branches, and worktrees.
 
 # Workflow state
 
