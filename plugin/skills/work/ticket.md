@@ -30,7 +30,7 @@ devboard track work-started <issue>
 
 ## 2. Worktree and environment
 
-Run `devboard worktree add work-<issue>` on its own, named exactly that, and enter it with the repo's **Worktree setup**, as [Worktrees](../../docs/conventions.md#worktrees) describes. All later steps run inside it; `<plan>` stays outside it.
+Run `devboard worktree add work-<issue>` on its own, named exactly that, and enter it as [Worktrees](../../docs/conventions.md#worktrees) describes. From its root, run the repo's **Worktree setup**; if it fails, stop and report, and don't work around it (for example by rendering secrets yourself). All later steps run inside it; `<plan>` stays outside it.
 
 ## 3. Branch
 
