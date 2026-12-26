@@ -20,7 +20,7 @@ Every key is in devboard's [Configuration](https://github.com/mjarvis1997/devboa
 | `branchPrefix` | Default `claude/`, the prefix of every branch the skills push; the board finds work PRs by it, so a team agrees on one |
 | `stations.servers` | `up`, `down`, `appPort`, for `/devboard:serve`, usually running [`dev-stack.sh`](setup.md#scripts); without it serve says the repo has nothing to serve |
 
-- There is no port: the board's port is a per-user [setting](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/settings.md) (default 20000), so one board runs at a time. Nor anything about tokens or [accounts](conventions.md#account-and-main).
+- There is no port: the board's port is a per-user [setting](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#settings) (default 20000), so one board runs at a time. Nor anything about tokens or [accounts](conventions.md#account-and-main).
 - The app's own ports, compose project and lock dir must be unique per repo too.
 - The frontend dev server must listen on all interfaces and accept `.ts.net` hosts (Vite: `server.host: true`, `allowedHosts: ['.ts.net']`) so a served branch opens from a phone; setup's report says so rather than editing it.
 

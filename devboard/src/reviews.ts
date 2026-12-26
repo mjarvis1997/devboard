@@ -1,4 +1,4 @@
-// The automatic reviews the board has started, for autoReview "once" (docs/profiles.md); best-effort, like the sessions registry.
+// The automatic reviews the board has started, for autoReview "once" (docs/configuration.md#profiles); best-effort, like the sessions registry.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { issueRef, type IssueId } from './issueId'

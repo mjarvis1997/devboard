@@ -30,7 +30,7 @@ tags: [devboard, cli]
 | `devboard status <n> [<status>]` | prints or sets an issue's Status by hand | [trackers.md](trackers.md#project-board) |
 | `devboard branch work\|prefix`, `devboard approach-marker` | print the work branch and the approach marker | [traces.md](traces.md) |
 | `devboard issue …`, `devboard pr …`, `devboard me`, `devboard auth` | reach the tracker and code host | [Issue and PR commands](#issue-and-pr-commands) |
-| `devboard preview` (`bun run preview` in a clone) | serves a branch's board | [preview.md](preview.md) |
+| `devboard preview` (`bun run preview` in a clone) | serves a branch's board | [Previewing a branch](install.md#previewing-a-branch) |
 
 ## Output
 
@@ -45,7 +45,7 @@ The commands people run by hand (`start`, `stop`, `rc`, `preview`, `doctor`, `in
 
 `devboard shell` prints shell functions for `~/.zshrc` (bash works too) that work in every repo, so no repo needs its own aliases ([`src/shell.ts`](../src/shell.ts)):
 
-- `_rc`: `devboard rc`, as one of your [profiles](profiles.md);
+- `_rc`: `devboard rc`, as one of your [profiles](configuration.md#profiles);
 - `_devboard`: `devboard start` from the repo root, which starts the board in the background;
 - `_check <branch>`: fetch and check out a remote branch, fast-forwarding;
 - `_reset`: hard-reset the current branch to its upstream.
@@ -76,7 +76,7 @@ The commands people run by hand (`start`, `stop`, `rc`, `preview`, `doctor`, `in
 worktree=<path> branch=<ref> issue=<id> app=http://localhost:<appPort> remote=<remote>:<appPort>
 ```
 
-- No `remote=` without [`remoteUrl`](settings.md#remoteurl) or Tailscale.
+- No `remote=` without [`remoteUrl`](configuration.md#remoteurl) or Tailscale.
 - Prints nothing when nothing is served; exits 1 when the station isn't configured.
 - The `serve` skill uses it to find the served worktree and its URLs.
 
@@ -88,7 +88,7 @@ worktree=<path> branch=<ref> issue=<id> app=http://localhost:<appPort> remote=<r
 local=http://localhost:<port>/#<issue> remote=<remote>:<port>/#<issue>
 ```
 
-- No `remote=` without [`remoteUrl`](settings.md#remoteurl) or Tailscale; the port as `devboard start` picks it.
+- No `remote=` without [`remoteUrl`](configuration.md#remoteurl) or Tailscale; the port as `devboard start` picks it.
 - The page highlights the card the hash names and scrolls it into view. The skills end with it to hand the next stage to a devboard button ([Handing off](../../plugin/docs/conventions.md#handing-off)).
 - `devboard link --plan <issue>` prints the issue's [plan page](board.md) instead (`/plan/<issue>` in place of `/#<issue>`), which `/p` gives when it finishes a plan.
 

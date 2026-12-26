@@ -16,7 +16,7 @@ Once a repo is [set up](setup.md), a day with devboard is: start the board, move
 - `devboard stop` stops it. Your ticket sessions and dev servers keep running.
 - One board runs at a time on your port; it's per-user, set in `~/.devboard/settings.json`.
 
-Details: [starting and stopping](../../devboard/docs/starting.md), [settings](../../devboard/docs/settings.md).
+Details: [starting and stopping](../../devboard/docs/starting.md), [settings](../../devboard/docs/configuration.md#settings).
 
 ## Your own session
 
@@ -43,4 +43,4 @@ When a session's work shows on GitHub, it reads **finished: close it**. Click **
 
 ## Upgrading
 
-Run `bun add -g @ragtag-dev/devboard` again. A few versions need a change to your config or profiles; devboard stops with an error that shows it, and [upgrading](../../devboard/docs/upgrading.md) lists them.
+Run `bun add -g @ragtag-dev/devboard` again. A few versions need a change to your config or profiles; devboard stops with an error that shows it, and [upgrading](../../devboard/docs/install.md#upgrading) lists them.

@@ -36,11 +36,11 @@ Every button starts a skill in its own tmux session. The board follows each one 
 
 ## Profiles and runners
 
-A profile picks the GitHub account sessions act as, per developer, and its runners pick the agent harness: Claude Code by default, or the Antigravity CLI, per stage if you like. Reference: [profiles](../../devboard/docs/profiles.md), [runners](../../devboard/docs/runners.md).
+A profile picks the GitHub account sessions act as, per developer, and its runners pick the agent harness: Claude Code by default, or the Antigravity CLI, per stage if you like. Reference: [profiles](../../devboard/docs/configuration.md#profiles), [runners](../../devboard/docs/runners.md).
 
 ## Previews
 
-To try a change to devboard itself before it is released, run a branch's board against any checkout. Reference: [previewing a branch](../../devboard/docs/preview.md).
+To try a change to devboard itself before it is released, run a branch's board against any checkout. Reference: [previewing a branch](../../devboard/docs/install.md#previewing-a-branch).
 
 ## Other boards
 

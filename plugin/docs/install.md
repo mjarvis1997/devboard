@@ -14,7 +14,7 @@ The devboard package carries the plugin, so installing devboard is the whole ins
 
 The skills write their GitHub traces through the `devboard` CLI and stop if it is not on `PATH` (devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/install.md)). The dashboard is optional: the hooks do nothing when no devboard is listening.
 
-Each dev, once per account on a machine, adds `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc` and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md), giving `_rc` (a session as the profile, board started first), `_devboard`, `_check` and `_reset` in every repo. `devboard doctor` in the repo shows what is left.
+Each dev, once per account on a machine, adds `eval "$(devboard shell)"` and `export GITHUB_USERNAME=<login>` to `~/.zshrc` and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#profiles), giving `_rc` (a session as the profile, board started first), `_devboard`, `_check` and `_reset` in every repo. `devboard doctor` in the repo shows what is left.
 
 ## The plugin
 

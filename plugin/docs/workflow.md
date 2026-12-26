@@ -73,7 +73,7 @@ Run it in `auto` mode, where a classifier approves routine actions and prompts o
 - **Read only.** It reads the PR in a `review-<issue>` worktree, may run **Verify**, and never commits or pushes.
 - **Unattended.** It asks nothing; a question for a person is a blocker. A human follows with **Re-work** or merges.
 
-The board runs reviews with the profile's `stages.review` runner, which may be another harness ([devboard's profiles](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md)). **Review** on your own card starts one, and the profile's `autoReview` starts one when `devboard track work-ready` reaches a running board: `once` on a PR's first ready, `always`, or `off` (the default). A PR marked ready by hand starts nothing.
+The board runs reviews with the profile's `stages.review` runner, which may be another harness ([devboard's profiles](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#profiles)). **Review** on your own card starts one, and the profile's `autoReview` starts one when `devboard track work-ready` reaches a running board: `once` on a PR's first ready, `always`, or `off` (the default). A PR marked ready by hand starts nothing.
 
 ## Design step
 
@@ -107,4 +107,4 @@ The plan folder is per user and outside the checkout, so another dev's board sho
 
 ### Plain http is not a secure context
 
-`crypto.randomUUID`, the clipboard and service workers need HTTPS (for example Tailscale Serve) when tried from another device. Set devboard's [`remoteUrl`](../../devboard/docs/settings.md) so printed links use it.
+`crypto.randomUUID`, the clipboard and service workers need HTTPS (for example Tailscale Serve) when tried from another device. Set devboard's [`remoteUrl`](../../devboard/docs/configuration.md#remoteurl) so printed links use it.

@@ -21,7 +21,7 @@ The board's server ([`src/server.ts`](../src/server.ts)) reads stations and othe
 
 Servers stay one per repo, and share only a registry of which are running ([`src/boards.ts`](../src/boards.ts)).
 
-- Every repo's board uses your one [`port`](settings.md#port), so normally one runs at a time; another runs beside it only on a port given with `DEVBOARD_PORT`.
+- Every repo's board uses your one [`port`](configuration.md#port), so normally one runs at a time; another runs beside it only on a port given with `DEVBOARD_PORT`.
 - Each server that is not a preview writes `~/.devboard/boards/<port>.json` (`{ name, port, pid, boot, root }`, `root` being the checkout it serves, under `DEVBOARD_HOME` when set) when it starts and removes it when it exits, so each user on a shared machine sees only their own boards.
 - The 3 s tick reads that directory into the snapshot's `boards`, leaving out its own port and dropping (and deleting) an entry whose pid is gone or whose `boot`, the machine's boot time, is not the current one. A board that was killed drops out too, and one from before a reboot is never listed even when its pid now belongs to another process.
 - The snapshot's `repo` is the board's own name; the page's [repo switcher](board.md#the-page) lists the others.
@@ -56,7 +56,7 @@ Other endpoints:
 
 `POST /api/moment { moment, issue }` is how a skill's `devboard track <moment> <issue>` tells the board, best-effort, from a session with `DEVBOARD_PORT` ([trackers.md](trackers.md#tracker)). 400 for an unknown moment or issue id; every moment but `work-ready` gets `{ ok: true }` and nothing else.
 
-On `work-ready`, the board applies its profile's `autoReview` ([profiles.md](profiles.md)):
+On `work-ready`, the board applies its profile's `autoReview` ([Profiles](configuration.md#profiles)):
 
 - `off` (or no profile): `{ ok: true }`. A profiles file it can't read answers with a line saying so and starts nothing.
 - Otherwise it re-polls GitHub with a poll that starts after the moment arrived (waiting out one already in flight, which may predate the ready), so the PR's ready state is current, then runs the `review` launch checks above (your own issue, in `work_review`, no review already working). With `once`, a work PR already in `<state folder>/devboard-reviews.json` is skipped.
@@ -80,5 +80,5 @@ A serve is one thing with one stop.
 ## Who can reach it
 
 - The server only answers loopback and Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), since by default it listens on `0.0.0.0`.
-- With `host` set to `127.0.0.1` behind a forwarder, every request is loopback, so the forwarder decides ([settings.md](settings.md#host)).
+- With `host` set to `127.0.0.1` behind a forwarder, every request is loopback, so the forwarder decides ([Settings](configuration.md#host)).
 - POSTs must be `Content-Type: application/json` so another site's page cannot trigger a launch. With `curl`, pass `-H 'Content-Type: application/json'`.

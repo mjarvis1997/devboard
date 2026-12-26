@@ -509,7 +509,7 @@ describe('config set', () => {
   test('port points at the settings file and leaves the config alone', async () => {
     const s = withFile()
     expect(await cli(['config', 'set', 'port', '4302'], s.deps)).toBe(1)
-    expect(s.err).toEqual(['port is no longer read from devboard.json: to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/settings.md)'])
+    expect(s.err).toEqual(['port is no longer read from devboard.json: to keep port 4302, set "port": 4302 in ~/.devboard/settings.json (docs/configuration.md#settings)'])
     expect(s.disk[USER]).toBe('{"issues":{"kind":"github","project":"p"},"code":{"kind":"github"}}')
   })
 

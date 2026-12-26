@@ -12,7 +12,7 @@ The server derives each issue's stage from GitHub and this machine's sessions, w
 
 ## Polling
 
-- The server: `devboard start`, or `bun run start` in `devboard/`; port `DEVBOARD_PORT`, else the [settings](settings.md) `port`, on the settings `host` (`0.0.0.0` by default).
+- The server: `devboard start`, or `bun run start` in `devboard/`; port `DEVBOARD_PORT`, else the [settings](configuration.md#settings) `port`, on the settings `host` (`0.0.0.0` by default).
 - Polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/github/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only branches starting with the config's `branchPrefix` count.
 - Stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds.
 - **Backlog**: open issues with no assignee are dropped from the stages first ([`onBoard`](../src/stage.ts)) and listed as `backlog` instead ([`backlogIssues`](../src/stage.ts): `{ id, title, url, labels, createdAt, updatedAt, commentCount, refined }`, `id` being the [issue id](traces.md) as on the pipeline issues, most recently updated first). Assigning an issue is what puts it in the lanes; closed issues stay whoever is assigned.
@@ -66,7 +66,7 @@ Only the 10 latest `done` issues by `completedAt` are kept.
 
 ## Token and rate limit
 
-- The server runs as its [profile](profiles.md): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs no `project` scope for the board; the skills' `devboard track` calls need it for `move` actions.
+- The server runs as its [profile](configuration.md#profiles): its `gh` uses the `GH_TOKEN` from the profile's `envFile`, which needs no `project` scope for the board; the skills' `devboard track` calls need it for `move` actions.
 - GraphQL is limited to 5000 points an hour per token, not requests, and every devboard, preview, and session using the same token shares its budget.
 - The pipeline query costs about 5 points, so a devboard spends about 300 an hour on it plus 60 or more on the heatmap (1 point a page); at the old 20 s cadence two devboards and their sessions ran the budget out.
 - The pipeline query also asks for its `rateLimit` (`cost`, `limit`, `remaining`, `resetAt`): the server logs it on every poll, and the page header shows it after the last poll's time as a small bar that fills as the budget is used (amber past four fifths), with the reset time. A failed poll keeps the last reading.

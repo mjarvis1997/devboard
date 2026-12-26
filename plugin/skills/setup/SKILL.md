@@ -84,7 +84,7 @@ When step 5.7 added the docs check, run the repo's test command once, so it is k
 
 Run `devboard doctor` (inside `_rc`, so its checks run as the profile's account) and include its ✗ lines with their fixes. Say why step 5.3 skipped the tracker mapping, when it did. Then list the setup steps that need a human, leaving out any already done:
 
-* every dev who runs sessions installs devboard, which carries the plugin, per devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/install.md), adds `eval "$(devboard shell)"` and `GITHUB_USERNAME` to `~/.zshrc`, and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/profiles.md);
+* every dev who runs sessions installs devboard, which carries the plugin, per devboard's [Install](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/install.md), adds `eval "$(devboard shell)"` and `GITHUB_USERNAME` to `~/.zshrc`, and writes a [profile](https://github.com/mjarvis1997/devboard/blob/main/devboard/docs/configuration.md#profiles);
 * the account steps from account.md that are still open;
 * when the board wasn't found: create the board and its states, give the session account Write on it, then run `/devboard:setup` again for the mapping; give the board a Board view grouped by Status;
 

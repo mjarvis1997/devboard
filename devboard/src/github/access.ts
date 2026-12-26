@@ -1,5 +1,5 @@
 // rc's launch check for a profile session: whether the profile's token reaches the repo, accepting a
-// pending collaborator invitation for it. See docs/profiles.md#repo-access.
+// pending collaborator invitation for it. See docs/configuration.md#repo-access.
 
 // owner/repo from a github.com remote URL (ssh or https), else null.
 export function githubRepo(remoteUrl: string): string | null {

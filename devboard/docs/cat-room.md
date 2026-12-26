@@ -67,7 +67,7 @@ From the issue's most urgent live session (refine, plan, work, or serve):
   - Clicking the whiteboard opens the full list, grouped by owner like the main page, with the same links to resolve each row.
 - **Session servers**: each Claude session is a big server along the left wall, live ones first (a row on the floor, then a row stacked on top, eight at most).
   - Its light strips, floor glow, and screen face are in the board's status-light colours: green and steaming while it is starting or running, yellow when it is waiting or idle (it needs you), dark once ended.
-  - The screen names its verb and issue; hovering previews its session card and clicking pins it, like a cat's: the session's name, its issue, its state in the same colours with its last event, and, like a row of the main page's Sessions list, **Join** (greyed out, with the reason in its tooltip, while a live session has no Remote Control URL yet; a [branch preview](preview.md) never gets one, since its hooks go to your own board) and **Stop** (**Close** once its skill is done; **Stop serving** for a serve).
+  - The screen names its verb and issue; hovering previews its session card and clicking pins it, like a cat's: the session's name, its issue, its state in the same colours with its last event, and, like a row of the main page's Sessions list, **Join** (greyed out, with the reason in its tooltip, while a live session has no Remote Control URL yet; a [branch preview](install.md#previewing-a-branch) never gets one, since its hooks go to your own board) and **Stop** (**Close** once its skill is done; **Stop serving** for a serve).
   - Clicking a server also rings its issue's cat.
 
 ## Alerts

@@ -87,7 +87,7 @@ export class ConfigError extends Error {}
 // The port moved to ~/.devboard/settings.json in 0.38: how to keep one, for the config error and config set.
 export function portMoved(port: unknown): string {
   const keep = isPort(port) ? `to keep port ${port}, set "port": ${port}` : 'to choose one, set "port"'
-  return `${keep} in ~/.devboard/settings.json (docs/settings.md)`
+  return `${keep} in ~/.devboard/settings.json (docs/configuration.md#settings)`
 }
 // No config at either location; unlike an invalid one, commands that need only a branch prefix carry on.
 export class NoConfigError extends ConfigError {}

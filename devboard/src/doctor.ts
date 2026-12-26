@@ -98,11 +98,11 @@ function home(d: DoctorDeps): Line {
 
 // The profile's env: a token, and git over HTTPS with only gh as the credential helper.
 function profileEnv(d: DoctorDeps): Line[] {
-  if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/profiles.md)')]
+  if ('error' in d.profile) return [fail('profile', d.profile.error, d.home.old.config ? 'run the devboard home fix above' : 'add a profile to ~/.devboard/profiles.json (docs/configuration.md#profiles)')]
   const { profile, text } = d.profile
   const out: Line[] = [ok('profile', profile.name)]
   if (!profile.envFile) return [...out, skip('profile env file', 'the profile has no envFile; sessions run as you')]
-  if (text === null) return [...out, fail('profile env file', `${profile.envFile} missing`, 'write it as docs/profiles.md shows')]
+  if (text === null) return [...out, fail('profile env file', `${profile.envFile} missing`, 'write it as docs/configuration.md#profiles shows')]
   const env = parseEnvFile(text)
   out.push(ok('profile env file', profile.envFile))
   out.push(env.GH_TOKEN ? ok('env file: GH_TOKEN') : fail('env file: GH_TOKEN', 'not set', 'add GH_TOKEN=op://<vault>/<item>/<field> (the token reference)'))
@@ -116,7 +116,7 @@ function profileEnv(d: DoctorDeps): Line[] {
   const reset = helpers.length >= 2 && helpers[0] === '' && helpers.at(-1) === '!gh auth git-credential'
   out.push(reset
     ? ok('env file: credential helpers')
-    : fail('env file: credential helpers', 'a global credential helper can win over GH_TOKEN', 'set credential.helper to "" then "!gh auth git-credential" in GIT_CONFIG_* (docs/profiles.md)'))
+    : fail('env file: credential helpers', 'a global credential helper can win over GH_TOKEN', 'set credential.helper to "" then "!gh auth git-credential" in GIT_CONFIG_* (docs/configuration.md#profiles)'))
   return out
 }
 
