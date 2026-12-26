@@ -62,11 +62,11 @@ First, in the terminal so errors show where you typed ([`src/cli.ts`](../src/cli
 
 Then, by what answers on the port (its `/_devboard/info`):
 
-- **Nothing**: starts the server in the background, in the detached tmux session `devboard` (`devboard-<port>` on a port other than your setting's), the one [`rc`](#rc) uses, with this checkout to join. It waits up to 2 minutes for the repo to be up on it (long enough for op's Touch ID), prints the URLs, and returns. It keeps running after the terminal or SSH connection closes, until [`devboard stop`](#stop); `tmux attach -t devboard` shows its log.
+- **Nothing**: starts the server in the background, in the detached tmux session `devboard` (`devboard-<port>` on a port other than your setting's), the one [`rc`](#rc) uses, with this checkout to join. It waits up to 2 minutes for the server to answer (long enough for op's Touch ID), prints the URLs, and returns; if the server refuses this repo it says why at once, and keeps serving the repos it remembered. It keeps running after the terminal or SSH connection closes, until [`devboard stop`](#stop); `tmux attach -t devboard` shows its log.
 - **The board server, as the same profile**: adds this repo to it and prints "joined the board on port N", or says it was already on it; no profile env or page build is needed.
 - **The board server, as another profile**: refuses, saying to start with `--profile <its profile>` or `DEVBOARD_PROFILE`, or to run a separate board with `DEVBOARD_PORT`. One server runs as one profile.
 - **Something else**, such as a devboard older than 0.51: refuses, saying to run `devboard stop` once.
-- The server refuses a repo whose config fails to load, whose `<owner>/<repo>` is already joined from another checkout (remove it in the switcher first), or whose `sessionPrefix` another joined repo uses (set a different one: two repos sharing it would adopt each other's tmux sessions); `start` exits 1 with that message.
+- The server refuses a repo whose config fails to load, whose `<owner>/<repo>` is already up from another checkout (remove it in the switcher first; one that is `gone` or `failed` is replaced), or whose `sessionPrefix` another joined repo uses (set a different one: two repos sharing it would adopt each other's tmux sessions); `start` exits 1 with that message.
 - Exits 1 early if the session ends before serving ("the board exited before serving; run devboard start --foreground to see why") or `tmux` isn't installed.
 - `--foreground` runs the server in the terminal instead, stopped with Ctrl-C, to watch the log or use your own supervisor; it exits 1 when any server is already on the port.
 

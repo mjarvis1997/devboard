@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { attention } from './attention'
 import { Board } from './board'
-import { findRepoRoot, forbidSingletons, originUrl, repoKey } from './config'
+import { findRepoRoot, forbidSingletons } from './config'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Check, type Verb } from './launch'
 import { FREE_VERB, freeSessionName, nextFreeNumber } from './names'
@@ -327,8 +327,6 @@ interface Entry {
   state: RepoState
   error?: string
   board?: Board
-  // false for a startup join that failed: shown, but not remembered.
-  remember: boolean
 }
 
 // What /_devboard/repos lists for each joined repo.
@@ -354,7 +352,6 @@ export interface ServerDeps {
   open: (root: string) => Repo
   // The checkout's top-level folder, or null when the path is not in a git checkout.
   gitRoot: (path: string) => string | null
-  keyOf: (root: string) => string
   exists: (path: string) => boolean
   remote: (c: Context) => string | undefined
   // Tests leave the boards' polls off.
@@ -368,7 +365,7 @@ export function createServer(deps: ServerDeps) {
 
   function save() {
     if (!deps.joinedFile) return
-    writeJoined(deps.joinedFile, { repos: [...entries.values()].filter((e) => e.remember).map(({ key, root }) => ({ key, root })), last })
+    writeJoined(deps.joinedFile, { repos: [...entries.values()].map(({ key, root }) => ({ key, root })), last })
   }
 
   function drop(key: string) {
@@ -379,7 +376,8 @@ export function createServer(deps: ServerDeps) {
   // The checks a repo passes before it joins, in order; the message of the first it fails.
   function refusal(repo: Repo): string | null {
     for (const e of entries.values()) {
-      if (e.key === repo.key && e.root !== repo.root) return `${repo.key} is already on the board from ${e.root}; remove it in the switcher first`
+      // One that isn't up gives way: with no board up there is no switcher to remove it in.
+      if (e.key === repo.key && e.root !== repo.root && e.state === 'up') return `${repo.key} is already on the board from ${e.root}; remove it in the switcher first`
     }
     const prefix = repo.config.sessionPrefix
     const clash = [...entries.values()].find((e) => e.key !== repo.key && e.board?.repo.config.sessionPrefix === prefix)
@@ -390,7 +388,7 @@ export function createServer(deps: ServerDeps) {
   function add(repo: Repo) {
     drop(repo.key)
     const board = new Board(repo, { login: deps.login })
-    entries.set(repo.key, { key: repo.key, root: repo.root, state: 'up', board, remember: true })
+    entries.set(repo.key, { key: repo.key, root: repo.root, state: 'up', board })
     if (deps.startBoards) board.start()
   }
 
@@ -413,14 +411,6 @@ export function createServer(deps: ServerDeps) {
     return { ok: true, key: repo.key, already: false }
   }
 
-  // A startup join that failed shows in the switcher, so start can report it.
-  function fail(path: string, error: string) {
-    const root = deps.gitRoot(path) ?? path
-    const key = deps.keyOf(root)
-    if (entries.get(key)?.state === 'up') return
-    entries.set(key, { key, root, state: 'failed', error, remember: false })
-  }
-
   function remove(key: string): boolean {
     if (!entries.has(key)) return false
     drop(key)
@@ -436,16 +426,16 @@ export function createServer(deps: ServerDeps) {
     last = remembered.last
     for (const { key, root } of remembered.repos) {
       if (!deps.exists(root)) {
-        entries.set(key, { key, root, state: 'gone', remember: true })
+        entries.set(key, { key, root, state: 'gone' })
         continue
       }
       try {
         const repo = deps.open(root)
         const why = refusal(repo)
-        if (why) entries.set(key, { key, root, state: 'failed', error: why, remember: true })
+        if (why) entries.set(key, { key, root, state: 'failed', error: why })
         else add(repo)
       } catch (e) {
-        entries.set(key, { key, root, state: 'failed', error: message(e), remember: true })
+        entries.set(key, { key, root, state: 'failed', error: message(e) })
       }
     }
   }
@@ -540,7 +530,7 @@ export function createServer(deps: ServerDeps) {
     return c.text('page not built: run bun run build in devboard/', 404)
   })
 
-  return { app, join: joinRepo, fail, remove, restore, rows, home, entries }
+  return { app, join: joinRepo, remove, restore, rows, home, entries }
 }
 
 if (import.meta.main) {
@@ -566,7 +556,6 @@ if (import.meta.main) {
         return null
       }
     },
-    keyOf: (root) => repoKey(originUrl(root), root),
     exists: existsSync,
     remote: (c) => getConnInfo(c).remote.address,
     startBoards: true,
@@ -586,7 +575,8 @@ if (import.meta.main) {
   if (toJoin) {
     const r = server.join(toJoin)
     if (r.ok) joined = r.key
-    else server.fail(toJoin, r.error)
+    // devboard start joins again once the server answers, and reports the refusal where it was typed.
+    else console.error(`could not join ${toJoin}: ${r.error}`)
   }
   console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}, serving ${server.rows().map((r) => `${r.key} (${r.state})`).join(', ') || 'no repos yet'}`)
   if (process.env.DEVBOARD_OPEN === '1' && !PREVIEW && joined) {

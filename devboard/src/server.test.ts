@@ -109,7 +109,6 @@ describe('the board server', () => {
       joinedFile: file,
       open,
       gitRoot: (path) => [...checkouts.keys()].find((r) => path === r || path.startsWith(`${r}/`)) ?? null,
-      keyOf: (root) => checkouts.get(root)?.key ?? `local/${basename(root)}`,
       exists: existsSync,
       remote: (c) => c.req.header('x-addr') ?? '127.0.0.1',
       startBoards: false,
@@ -170,6 +169,28 @@ describe('the board server', () => {
       expect((await r.json()).error).toContain(error)
     }
     expect(server.rows().map((r) => r.key)).toEqual(['o/a'])
+  })
+
+  test('a clone of a remembered repo: refused while the first is up, and takes over once it is gone', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'devboard-joined-'))
+    const file = join(home, '20000.json')
+    const first = machine(file)
+    const a1 = first.add('a1', 'o/a', 'pa')
+    first.server.join(a1)
+
+    const again = machine(file, first.dir)
+    again.add('a1', 'o/a', 'pa')
+    const a2 = again.add('a2', 'o/a', 'pa')
+    again.server.restore()
+    expect(again.server.join(a2)).toMatchObject({ ok: false, status: 409 })
+    expect(again.server.rows()).toMatchObject([{ key: 'o/a', root: a1, state: 'up' }])
+
+    rmSync(a1, { recursive: true })
+    const moved = machine(file, first.dir)
+    moved.add('a2', 'o/a', 'pa')
+    moved.server.restore()
+    expect(moved.server.join(a2)).toEqual({ ok: true, key: 'o/a', already: false })
+    expect(readJoined(file).repos).toEqual([{ key: 'o/a', root: a2 }])
   })
 
   test('join is refused from the tailnet; remove works from it', async () => {
