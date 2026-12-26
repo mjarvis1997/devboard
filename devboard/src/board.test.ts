@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Board } from './board'
+import { Board, pollDue, UNVIEWED_POLL_MS, VIEWED_POLL_MS } from './board'
 import { config, forbidSingletons } from './config'
 import type { CodeHost, IssueTracker } from './hosts'
 import type { Repo } from './repo'
@@ -63,5 +63,31 @@ describe('Board', () => {
     a.refresh()
     expect(a.getSnapshot().sessions.map((s) => s.name)).toEqual(['td-work-5'])
     expect(b.getSnapshot().sessions).toEqual([])
+  })
+})
+
+describe('pollDue', () => {
+  test('never polled is due; a minute with a page open, five without', () => {
+    expect(pollDue(null, 0, 0)).toBe(true)
+    expect(pollDue(0, 1, VIEWED_POLL_MS - 1)).toBe(false)
+    expect(pollDue(0, 1, VIEWED_POLL_MS)).toBe(true)
+    expect(pollDue(0, 0, VIEWED_POLL_MS)).toBe(false)
+    expect(pollDue(0, 0, UNVIEWED_POLL_MS)).toBe(true)
+  })
+
+  test('the first viewer polls at once only when the last poll is over a minute old', async () => {
+    let now = 1_000_000
+    const { repo: r, calls } = repo('o/f', 'tf', [])
+    const b = new Board(r, { login: 'me', now: () => now })
+    await b.pollGithub()
+    now += 30_000
+    b.setViewers(1)
+    await Bun.sleep(0)
+    expect(calls.list).toBe(1)
+    b.setViewers(0)
+    now += VIEWED_POLL_MS
+    b.setViewers(1)
+    await Bun.sleep(0)
+    expect(calls.list).toBe(2)
   })
 })

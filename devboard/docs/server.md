@@ -1,14 +1,14 @@
 ---
 type: Reference
 title: Server
-description: Read when working on the server's stations, its registry of running boards, its launch, claim, assign and stop endpoints, serving a branch, or who may reach it.
+description: Read when working on the server's stations, how one server serves several repos (routing, the joined list, /_devboard), its launch, claim, assign and stop endpoints, serving a branch, or who may reach it.
 resource: ../src/server.ts
 tags: [devboard, server, api]
 ---
 
 # Server
 
-The board's server ([`src/server.ts`](../src/server.ts)) reads stations and other boards on its 3 s tick, and launches, claims, stops, and serves through a small JSON API.
+The board's server ([`src/server.ts`](../src/server.ts)) serves every joined repo under its own prefix, reads stations on its 3 s tick, and launches, claims, stops, and serves through a small JSON API.
 
 ## Stations
 
@@ -16,16 +16,22 @@ The board's server ([`src/server.ts`](../src/server.ts)) reads stations and othe
 - `testdb.holder` and `testdb.waiters` (oldest first; dead pids dropped) and `servers.holder`, each `{ pid, issue, branch, since }`.
 - A lock file with no `issue` (a run without `DEVBOARD_ISSUE`, or a ticket branch whose own `dev-stack.sh` predates the field) takes it from a `<branchPrefix><id>-*` branch name; an `issue` that isn't a valid issue id counts as none; otherwise it is a run from someone's own terminal.
 
-## Other boards
+## Several repos
 
-Servers stay one per repo and share only a registry of which are running ([`src/boards.ts`](../src/boards.ts)).
+One server on your [`port`](configuration.md#port) serves every repo you run `devboard start` in; another runs beside it only on a port given with `DEVBOARD_PORT`.
 
-- Every repo's board uses your one [`port`](configuration.md#port), so normally one runs at a time; another runs beside it only on a port given with `DEVBOARD_PORT`.
-- Each non-preview server writes `~/.devboard/boards/<port>.json` (`{ name, port, pid, boot, root }`, `root` the checkout it serves) on start and removes it on exit, so each user on a shared machine sees only their own boards.
-- The tick reads that folder into the snapshot's `boards`, leaving out its own port and dropping (and deleting) an entry whose pid is gone or whose `boot`, the machine's boot time, isn't the current one: a killed board drops out, and one from before a reboot is never listed even if its pid now belongs to another process.
-- The snapshot's `repo` is the board's own name; the page's [repo switcher](board.md#the-page) lists the others.
-- `start`, `rc`, and `stop` read the port's entry to tell this checkout's board from another's; an entry from before 0.38 has no `root`, so counts as another's.
-- A board on a devboard older than 0.12.0 never registers, so it isn't listed until restarted on a newer one.
+- **Repo and Board.** Each joined checkout is a `Repo` ([`src/repo.ts`](../src/repo.ts): its key, root, config, state, plans and refined folders, and its hosts, whose `gh` runs in the checkout) and a `Board` ([`src/board.ts`](../src/board.ts): its sessions registry, snapshot, listeners and polls). Server code reads only its `Repo`: at startup the server calls `forbidSingletons()`, after which `config()`, `repoRoot()` and `stateDir()` with no argument throw.
+- **Routing.** A repo's board, pages and API live under `/<owner>/<repo>/` (its `repoKey`, `local/<name>` without a GitHub origin): `/<owner>/<repo>/api/…` and `/<owner>/<repo>/hooks/<event>`. An unknown prefix on `api` or `hooks` is a 404 listing the joined keys. Built assets stay at `/assets/…`. `/` redirects to the repo whose page was opened last, else the first one up; with none joined it says to run `devboard start`.
+- **Unprefixed hooks.** `POST /hooks/<event>`, from a session launched before hooks carried the repo, goes to the joined repo whose root holds the payload's `cwd` (worktrees included); with none, it is dropped with `ok`.
+- **The joined list.** `~/.devboard/joined/<port>.json` (`{ repos: [{ key, root }], last }`, under `DEVBOARD_HOME`) remembers the repos across restarts. On start the server rejoins each: a checkout that is gone shows as `gone`, one whose config fails as `failed` with the error, and neither stops the others. A preview reads and writes none.
+- **Polling.** A board with an open page (an `/api/events` stream) polls the tracker and the heatmap every 60 s, one without every 5 min; the first page to open polls at once when the last poll is older than 60 s. Sessions and locks stay on the 3 s tick for every board.
+
+The server's own endpoints are under `/_devboard/`, which no GitHub owner can clash with:
+
+- `GET /_devboard/info`: `{ profile, port, pid, preview }`.
+- `GET /_devboard/repos`: `[{ key, name, root, state: up|failed|gone, error?, attention }]`, `attention` being the board's waiting sessions plus idle plan sessions whose plan is done ([`src/attention.ts`](../src/attention.ts)).
+- `POST /_devboard/join { root }`, from loopback only, since it names a path on the machine. It answers `{ ok, key, already }`, or a 409 when the folder is missing or not a git checkout, its config fails to load, its key is already joined from another checkout (remove that first), or another joined repo uses its `sessionPrefix` (two repos sharing one would adopt each other's tmux sessions).
+- `POST /_devboard/remove { key }`, from the page too: stops that board's polls and drops it from the list; its sessions keep running.
 
 ## Launching, claims, and release
 

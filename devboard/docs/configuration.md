@@ -112,7 +112,7 @@ A profile is a token and runners of your own, kept outside any repo, that sessio
 
 ### ~/.devboard
 
-- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](trackers.md#plans), each repo's [sessions](sessions.md) registry, the [running boards](server.md#other-boards) registry, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
+- `~/.devboard` is devboard's one per-user folder ([`src/home.ts`](../src/home.ts)): `profiles.json` and env files, your [plans](trackers.md#plans), each repo's [sessions](sessions.md) registry, the [running boards](server.md#several-repos) registry, per-user `devboard.json` files, and [settings](#settings). `DEVBOARD_HOME` names another folder for all of them.
 - Before 0.16 profiles were in `~/.config/devboard/` and plans in `~/.local/share/devboard/plans/`. devboard no longer reads either; [`devboard doctor`](cli.md#doctor) and `devboard rc` print the command that moves them.
 
 ### profiles.json

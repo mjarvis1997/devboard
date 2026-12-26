@@ -55,7 +55,7 @@ Versions that need something from you. Rows marked **stops**: until you make the
 | --- | --- | --- |
 | 0.28 | `devboard.json` declares its tracker and code host; `project` moves into the tracker | replace `"project": "<board title>"` with `"issues": { "kind": "github", "project": "<board title>" }` and add `"code": { "kind": "github" }` ([keys](configuration.md#keys)). **stops** |
 | 0.31 | `claudeArgs` is gone | in `devboard.json` replace `"claudeArgs": [...]` with `"runnerArgs": { "claude": [...] }`; in a profile in `~/.devboard/profiles.json`, with `"runners": { "claude": { "type": "claude", "args": [...] } }` ([Profiles](configuration.md#profiles)). **stops** |
-| 0.36 | the sessions registry and running-boards registry moved from the temp folder to `~/.devboard` ([sessions.md](sessions.md), [server.md](server.md#other-boards)) | nothing: old files are ignored, sessions still in tmux show `running` until their next hook, and a board on an older devboard is missing from the repo switcher until restarted. |
+| 0.36 | the sessions registry and running-boards registry moved from the temp folder to `~/.devboard` ([sessions.md](sessions.md), [server.md](server.md#several-repos)) | nothing: old files are ignored, sessions still in tmux show `running` until their next hook, and a board on an older devboard is missing from the repo switcher until restarted. |
 | 0.37 | the other-devices URL that `link`, `serving`, `start`, `preview`, and `rc` print is `remote` (`remote=` / `remote:`), not `tailnet` | a script that reads `tailnet=` must read `remote=`: the tailnet URL as before, or [`remoteUrl`](configuration.md#remoteurl) when set. |
 | 0.38 | the board port moved from `devboard.json` to your [settings](configuration.md#settings) | remove `port` from every `devboard.json`, committed and per-user; to keep the number, set `"port"` in `~/.devboard/settings.json` on each machine. **stops**. Unset, boards move to 20000 and previews to 20001, so bookmarked URLs change. |
 | 0.44 | `start`, `preview`, `rc` label URLs `local` and `remote` in a column, no colon; `config` prints `Config from <path>` (or `Config: GitHub defaults, no devboard.json`), not `file=<path>`; `init` prints `Wrote <path>` and a hint, not the bare path ([Output](cli.md#output)) | scripts reading `remote:`, `file=`, or `init`'s path read the new lines. `serving` and `link` still print `remote=` and `local=` |
@@ -74,7 +74,7 @@ bun run --cwd <devboard clone>/devboard preview --root <target checkout>
 - No `op run` or `caffeinate`: it inherits the profile's env from the shell or session that starts it (with `secrets: "none"` Bun still loads the `envFile`).
 - For looking only: launch and stop sessions from your own devboard.
 - Exits 30 minutes after its last page closes (no page, no request), so a forgotten preview stops polling GitHub; run it again to bring it back.
-- Not listed on [other boards](server.md#other-boards), shows its repo name without a menu, and prints its URL without opening a browser.
+- Not listed on [other boards](server.md#several-repos), shows its repo name without a menu, and prints its URL without opening a browser.
 
 ### UI development
 

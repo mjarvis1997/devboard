@@ -19,7 +19,6 @@ import { boardSession, isSetUp, launchBoard, offerSetup, portHolder, printUrls, 
 import { SHELL_INIT } from './shell'
 import { error, headline, hint, paintFor, plain, urlLines, type Paint } from './style'
 import { dashboardPort, loadSettings, previewPort, remoteBase, settingsFile } from './settings'
-import { boardOnPort, boardsDir } from './boards'
 import { APPROACH_MARKER, isStatus, planPath, STATUS, workBranch } from './traces'
 import { isMoment, MOMENTS, runMoment } from './tracker'
 import type { LockEntry } from './types'
@@ -182,7 +181,7 @@ const realDeps: Deps = {
       },
       listening: serving,
       port: { port: dashboardPort(), from: process.env.DEVBOARD_PORT ? 'DEVBOARD_PORT' : settingsFile(), host: loadSettings().host },
-      owner: (port) => boardOnPort(boardsDir(), port),
+      owner: () => null,
       home: { dir: devboardHome(), old: leftBehind() },
       pluginDir: pluginDir(),
       configFile: isConfigured() ? { path: configFile()!, raw: rawConfig(), committed: configCommitted() } : null,

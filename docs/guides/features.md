@@ -44,7 +44,7 @@ To try a change to devboard itself before it is released, run a branch's board a
 
 ## Other boards
 
-Each repo has its own board; when you run several, the repo name in the header is a menu of the others. Reference: [server](../../devboard/docs/server.md#other-boards).
+Each repo has its own board; when you run several, the repo name in the header is a menu of the others. Reference: [server](../../devboard/docs/server.md#several-repos).
 
 ## Trackers
 

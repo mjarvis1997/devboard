@@ -2,10 +2,11 @@
 import { Hono, type Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
 import { streamSSE } from 'hono/streaming'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { attention } from './attention'
 import { Board } from './board'
-import { boardsDir, bootTime, registerBoard, unregisterBoard } from './boards'
-import { forbidSingletons, repoRoot } from './config'
+import { findRepoRoot, forbidSingletons, originUrl, repoKey } from './config'
 import { isIssueId, issueRef, type IssueId } from './issueId'
 import { CLAIMING, assign, checkAssign, checkLaunch, claim, launch, launchFree, stop, stopFree, stopServing, tmuxSessions, type Check, type Verb } from './launch'
 import { FREE_VERB, freeSessionName, nextFreeNumber } from './names'
@@ -13,7 +14,8 @@ import { openBrowser, openUnlessPage } from './open'
 import { readPlan } from './plans'
 import { activeProfile, runnerByName, runnerForStage } from './profiles'
 import { nowPlaying, STATIONS } from './radio'
-import { openRepo } from './repo'
+import { joinedFile, readJoined, writeJoined } from './joined'
+import { openRepo, type Repo } from './repo'
 import { onWorkReady, readReviews, writeReviews, type WorkReadyDeps } from './reviews'
 import { sessionName } from './sessions'
 import { dashboardPort, listenFailure, loadSettings } from './settings'
@@ -189,7 +191,9 @@ export function boardRoutes(): Hono<BoardEnv> {
       const unsubscribe = b.subscribe((s) => void send(s))
       const heartbeat = setInterval(() => void stream.write(': ping\n\n'), HEARTBEAT_MS)
       openStreams++
+      b.setViewers(b.getViewers() + 1)
       await new Promise<void>((resolve) => stream.onAbort(resolve))
+      b.setViewers(b.getViewers() - 1)
       openStreams--
       lastRequestAt = Date.now()
       clearInterval(heartbeat)
@@ -309,65 +313,281 @@ export function boardRoutes(): Hono<BoardEnv> {
   return r
 }
 
-// Every joined repo's board, by its key.
-export const boards = new Map<string, Board>()
+// The joined repo whose checkout holds path (its root or a worktree under it), the deepest when roots nest; null when none does.
+export function repoForPath(repos: { key: string; root: string }[], path: string): string | null {
+  const holds = repos.filter((r) => path === r.root || path.startsWith(r.root.endsWith('/') ? r.root : `${r.root}/`))
+  return holds.sort((a, b) => b.root.length - a.root.length)[0]?.key ?? null
+}
 
-const app = new Hono<BoardEnv>()
+export type RepoState = 'up' | 'failed' | 'gone'
 
-app.use('*', async (c, next) => {
-  if (!allowedAddress(getConnInfo(c).remote.address)) return c.text('forbidden', 403)
-  lastRequestAt = Date.now()
-  // A JSON body forces a CORS preflight, so another site's page cannot POST here.
-  if (c.req.method === 'POST' && !c.req.header('content-type')?.startsWith('application/json')) {
-    return c.json({ error: 'expected Content-Type: application/json' }, 415)
+interface Entry {
+  key: string
+  root: string
+  state: RepoState
+  error?: string
+  board?: Board
+  // false for a startup join that failed: shown, but not remembered.
+  remember: boolean
+}
+
+// What /_devboard/repos lists for each joined repo.
+export interface RepoRow {
+  key: string
+  name: string
+  root: string
+  state: RepoState
+  error?: string
+  attention: number
+}
+
+export type JoinResult = { ok: true; key: string; already: boolean } | { ok: false; status: 400 | 403 | 409; error: string }
+
+// What the server reads from the machine, stubbed in tests.
+export interface ServerDeps {
+  port: number
+  preview: boolean
+  login: string | null
+  profile: () => string | null
+  // null: remember nothing (a preview).
+  joinedFile: string | null
+  open: (root: string) => Repo
+  // The checkout's top-level folder, or null when the path is not in a git checkout.
+  gitRoot: (path: string) => string | null
+  keyOf: (root: string) => string
+  exists: (path: string) => boolean
+  remote: (c: Context) => string | undefined
+  // Tests leave the boards' polls off.
+  startBoards: boolean
+}
+
+// The board server: every joined repo's Board under /<owner>/<repo>/, and /_devboard/* for the CLI and the switcher. See docs/server.md.
+export function createServer(deps: ServerDeps) {
+  const entries = new Map<string, Entry>()
+  let last: string | null = null
+
+  function save() {
+    if (!deps.joinedFile) return
+    writeJoined(deps.joinedFile, { repos: [...entries.values()].filter((e) => e.remember).map(({ key, root }) => ({ key, root })), last })
   }
-  await next()
-})
 
-// Still one repo per process: every request goes to it.
-app.use('*', async (c, next) => {
-  const [board] = boards.values()
-  if (board) c.set('board', board)
-  await next()
-})
+  function drop(key: string) {
+    entries.get(key)?.board?.close()
+    entries.delete(key)
+  }
 
-app.route('/', boardRoutes())
+  // The checks a repo passes before it joins, in order; the message of the first it fails.
+  function refusal(repo: Repo): string | null {
+    for (const e of entries.values()) {
+      if (e.key === repo.key && e.root !== repo.root) return `${repo.key} is already on the board from ${e.root}; remove it in the switcher first`
+    }
+    const prefix = repo.config.sessionPrefix
+    const clash = [...entries.values()].find((e) => e.key !== repo.key && e.board?.repo.config.sessionPrefix === prefix)
+    if (clash) return `sessionPrefix "${prefix}" is already used by ${clash.key} on this board; set a different "sessionPrefix" in this repo's devboard.json (two repos sharing one would adopt each other's tmux sessions)`
+    return null
+  }
 
-// The built page (web/dist); index.html for any other path.
-app.get('*', async (c) => {
-  const path = new URL(c.req.url).pathname
-  const file = Bun.file(join(WEB_DIST, path.includes('..') ? 'index.html' : path))
-  if (path !== '/' && (await file.exists())) return new Response(file)
-  const index = Bun.file(join(WEB_DIST, 'index.html'))
-  if (await index.exists()) return new Response(index)
-  return c.text('page not built: run bun run build in devboard/', 404)
-})
+  function add(repo: Repo) {
+    drop(repo.key)
+    const board = new Board(repo, { login: deps.login })
+    entries.set(repo.key, { key: repo.key, root: repo.root, state: 'up', board, remember: true })
+    if (deps.startBoards) board.start()
+  }
+
+  function joinRepo(path: string): JoinResult {
+    if (!deps.exists(path)) return { ok: false, status: 409, error: `no such folder: ${path}` }
+    const root = deps.gitRoot(path)
+    if (!root) return { ok: false, status: 409, error: `not a git checkout: ${path}` }
+    const current = [...entries.values()].find((e) => e.root === root && e.state === 'up')
+    if (current) return { ok: true, key: current.key, already: true }
+    let repo: Repo
+    try {
+      repo = deps.open(root)
+    } catch (e) {
+      return { ok: false, status: 409, error: message(e) }
+    }
+    const why = refusal(repo)
+    if (why) return { ok: false, status: 409, error: why }
+    add(repo)
+    save()
+    return { ok: true, key: repo.key, already: false }
+  }
+
+  // A startup join that failed shows in the switcher, so start can report it.
+  function fail(path: string, error: string) {
+    const root = deps.gitRoot(path) ?? path
+    const key = deps.keyOf(root)
+    if (entries.get(key)?.state === 'up') return
+    entries.set(key, { key, root, state: 'failed', error, remember: false })
+  }
+
+  function remove(key: string): boolean {
+    if (!entries.has(key)) return false
+    drop(key)
+    if (last === key) last = null
+    save()
+    return true
+  }
+
+  // Joins every remembered repo: a missing checkout shows as gone, one that fails to open as failed.
+  function restore() {
+    if (!deps.joinedFile) return
+    const remembered = readJoined(deps.joinedFile)
+    last = remembered.last
+    for (const { key, root } of remembered.repos) {
+      if (!deps.exists(root)) {
+        entries.set(key, { key, root, state: 'gone', remember: true })
+        continue
+      }
+      try {
+        const repo = deps.open(root)
+        const why = refusal(repo)
+        if (why) entries.set(key, { key, root, state: 'failed', error: why, remember: true })
+        else add(repo)
+      } catch (e) {
+        entries.set(key, { key, root, state: 'failed', error: message(e), remember: true })
+      }
+    }
+  }
+
+  function rows(): RepoRow[] {
+    return [...entries.values()]
+      .map((e) => ({ key: e.key, name: basename(e.root), root: e.root, state: e.state, ...(e.error ? { error: e.error } : {}), attention: e.board ? attention(e.board.getSnapshot()) : 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key))
+  }
+
+  // Where / goes: the last-viewed repo, else the first that is up.
+  function home(): string | null {
+    const up = rows().filter((r) => r.state === 'up')
+    return up.find((r) => r.key === last)?.key ?? up[0]?.key ?? null
+  }
+
+  const app = new Hono<BoardEnv>()
+
+  app.use('*', async (c, next) => {
+    if (!allowedAddress(deps.remote(c))) return c.text('forbidden', 403)
+    lastRequestAt = Date.now()
+    // A JSON body forces a CORS preflight, so another site's page cannot POST here.
+    if (c.req.method === 'POST' && !c.req.header('content-type')?.startsWith('application/json')) {
+      return c.json({ error: 'expected Content-Type: application/json' }, 415)
+    }
+    await next()
+  })
+
+  app.get('/_devboard/info', (c) => c.json({ profile: deps.profile(), port: deps.port, pid: process.pid, preview: deps.preview }))
+
+  app.get('/_devboard/repos', (c) => c.json(rows()))
+
+  // Names a path on this machine, so only the CLI here may join.
+  app.post('/_devboard/join', async (c) => {
+    if (!isLoopback(deps.remote(c))) return c.json({ error: 'repos join only from this machine (devboard start)' }, 403)
+    const { root } = await c.req.json().catch(() => ({}))
+    if (typeof root !== 'string' || root === '') return c.json({ error: 'expected { root: <checkout path> }' }, 400)
+    const r = joinRepo(root)
+    return r.ok ? c.json(r) : c.json({ error: r.error }, r.status)
+  })
+
+  app.post('/_devboard/remove', async (c) => {
+    const { key } = await c.req.json().catch(() => ({}))
+    if (typeof key !== 'string' || !remove(key)) return c.json({ error: `no repo ${key} on this board` }, 404)
+    return c.json({ ok: true })
+  })
+
+  // From a session launched before hooks carried the repo, or a runner without DEVBOARD_REPO: routed by the session's cwd.
+  app.post('/hooks/:event', async (c) => {
+    const payload = await c.req.json().catch(() => ({}))
+    const cwd = typeof payload?.cwd === 'string' ? payload.cwd : null
+    const up = [...entries.values()].filter((e) => e.board)
+    const key = cwd ? repoForPath(up, cwd) : null
+    const board = key ? entries.get(key)?.board : undefined
+    if (board) hook(board, c.req.param('event'), c.req.header('x-devboard-issue'), c.req.header('x-devboard-verb'), c.req.header('x-devboard-runner'), payload)
+    return c.text('ok')
+  })
+
+  const withBoard = async (c: Context<BoardEnv>, next: () => Promise<void>) => {
+    const key = `${c.req.param('owner')}/${c.req.param('repo')}`
+    const board = entries.get(key)?.board
+    if (!board) return c.json({ error: `no repo ${key} on this board`, joined: [...entries.keys()] }, 404)
+    c.set('board', board)
+    await next()
+  }
+  app.use('/:owner/:repo/api/*', withBoard)
+  app.use('/:owner/:repo/hooks/*', withBoard)
+  app.route('/:owner/:repo', boardRoutes())
+
+  // The built page (web/dist): its files, index.html for a joined repo's pages, and / to a repo.
+  app.get('*', async (c) => {
+    const path = new URL(c.req.url).pathname
+    if (path === '/') {
+      const to = home()
+      if (to) return c.redirect(`/${to}/`)
+      return c.text('No repos on this board yet: run devboard start in a checkout.')
+    }
+    const file = Bun.file(join(WEB_DIST, path))
+    if (!path.includes('..') && (await file.exists())) return new Response(file)
+    const [owner, repo] = path.split('/').filter(Boolean)
+    const key = `${owner}/${repo}`
+    if (!repo || !entries.has(key)) return c.redirect('/')
+    if (last !== key) {
+      last = key
+      save()
+    }
+    const index = Bun.file(join(WEB_DIST, 'index.html'))
+    if (await index.exists()) return new Response(index)
+    return c.text('page not built: run bun run build in devboard/', 404)
+  })
+
+  return { app, join: joinRepo, fail, remove, restore, rows, home, entries }
+}
 
 if (import.meta.main) {
-  const repo = openRepo(repoRoot())
   // From here a missed singleton read throws instead of reading the wrong repo.
   forbidSingletons()
-  const board = new Board(repo, { login: LOGIN })
-  boards.set(repo.key, board)
-  board.start()
+  const server = createServer({
+    port: PORT,
+    preview: PREVIEW,
+    login: LOGIN,
+    profile: () => {
+      try {
+        return activeProfile()?.name ?? null
+      } catch {
+        return null
+      }
+    },
+    joinedFile: PREVIEW ? null : joinedFile(PORT),
+    open: (root) => openRepo(root),
+    gitRoot: (path) => {
+      try {
+        return findRepoRoot(path)
+      } catch {
+        return null
+      }
+    },
+    keyOf: (root) => repoKey(originUrl(root), root),
+    exists: existsSync,
+    remote: (c) => getConnInfo(c).remote.address,
+    startBoards: true,
+  })
   // 0.0.0.0 by default so the tailnet can reach it; the middleware above limits who may.
   const host = loadSettings().host
   try {
-    Bun.serve({ port: PORT, hostname: host, idleTimeout: 60, fetch: app.fetch })
+    Bun.serve({ port: PORT, hostname: host, idleTimeout: 60, fetch: server.app.fetch })
   } catch (e) {
     if ((e as { code?: string }).code !== 'EADDRINUSE') throw e
     console.error(listenFailure(host, PORT))
     process.exit(1)
   }
-  console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}`)
-  if (!PREVIEW) {
-    registerBoard(boardsDir(), { name: repo.name, port: PORT, pid: process.pid, boot: bootTime(), root: repo.root })
-    process.on('exit', () => unregisterBoard(boardsDir(), PORT, process.pid))
-    // A signal handler replaces the default exit, so each one exits itself.
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit())
+  server.restore()
+  const toJoin = process.env.DEVBOARD_JOIN
+  let joined: string | null = null
+  if (toJoin) {
+    const r = server.join(toJoin)
+    if (r.ok) joined = r.key
+    else server.fail(toJoin, r.error)
   }
-  if (process.env.DEVBOARD_OPEN === '1' && !PREVIEW) {
-    void openUnlessPage({ pageSeen: () => localPageSeen, open: () => openBrowser(`http://localhost:${PORT}`), sleep: Bun.sleep })
+  console.log(`devboard on http://localhost:${PORT}${LOGIN ? ` as ${LOGIN}` : ' (GITHUB_USERNAME unset: launches disabled)'}, serving ${server.rows().map((r) => `${r.key} (${r.state})`).join(', ') || 'no repos yet'}`)
+  if (process.env.DEVBOARD_OPEN === '1' && !PREVIEW && joined) {
+    void openUnlessPage({ pageSeen: () => localPageSeen, open: () => openBrowser(`http://localhost:${PORT}/${joined}/`), sleep: Bun.sleep })
   }
   if (PREVIEW) {
     setInterval(() => {

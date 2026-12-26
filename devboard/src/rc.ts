@@ -1,7 +1,6 @@
 // `devboard rc`: an interactive session of the profile's default runner, as one of your profiles, with this
 // repo's devboard brought up first. Replaces the per-repo claude-remote.sh. See docs/cli.md#rc.
 import { readFileSync } from 'node:fs'
-import { boardOnPort, boardsDir, type RegisteredBoard } from './boards'
 import { hostsFor, type CodeHost } from './hosts'
 import { CONFIG_FILE, configSource, findRepoRoot, repoRoot, userConfigFile, type Config } from './config'
 import { run } from './exec'
@@ -75,8 +74,15 @@ export async function serving(port: number): Promise<boolean> {
   }
 }
 
+// The board on a port and the checkout it serves; replaced by the shared server's /_devboard/info.
+export interface RegisteredBoard {
+  name: string
+  port: number
+  pid: number
+  root?: string
+}
 export type Owner = (port: number) => RegisteredBoard | null
-const owner: Owner = (port) => boardOnPort(boardsDir(), port)
+const owner: Owner = () => null
 
 // Who holds the board port: nobody, this checkout's board, or something else, with what to do about it.
 export type PortHolder = { state: 'free' } | { state: 'ours' } | { state: 'taken'; why: string }

@@ -1,4 +1,5 @@
-// One joined repo's board: the tracker and code host polled every minute (backing off after an error), sessions and locks every few seconds and
+// One joined repo's board: the tracker and code host polled every minute while its page is open, else every five (backing off after an
+// error), sessions and locks every few seconds and
 // on every hook. Its snapshot is served by /api/state and pushed to /api/events subscribers on change. See docs/server.md.
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -17,12 +18,19 @@ import { backlogIssues, deriveStage, keepRecentDone, onBoard, type Issue, type P
 import { workWorktrees } from './traces'
 import type { BoardIssue, RateLimit, Snapshot, Stations } from './types'
 
-// Every devboard and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5.
-const GITHUB_POLL_MS = 60_000
+// Every board and session shares the token's 5000-point hourly GraphQL budget; a poll costs about 5. A repo whose page
+// is open polls the tracker every minute, the others every five (the heatmap with them: it only needs day resolution).
+export const VIEWED_POLL_MS = 60_000
+export const UNVIEWED_POLL_MS = 300_000
+// How often a board checks whether a poll is due.
+const TICK_MS = 15_000
 // Lock files and tmux are local and cheap to read, so they refresh faster than GitHub.
 const LOCAL_POLL_MS = 3_000
-// The heatmap only needs day resolution, and its search pages through every merged PR.
-const ACTIVITY_POLL_MS = 60_000
+
+// Whether a poll last started at lastPoll (ms; null: never) is due now.
+export function pollDue(lastPoll: number | null, viewers: number, now: number): boolean {
+  return lastPoll === null || now - lastPoll >= (viewers > 0 ? VIEWED_POLL_MS : UNVIEWED_POLL_MS)
+}
 // How many done issues the Recently completed section shows.
 const RECENT_DONE = 10
 
@@ -67,6 +75,11 @@ export class Board {
   private lastKey = ''
   private readonly listeners = new Set<(s: Snapshot) => void>()
   private githubPoll: Promise<void> | null = null
+  // When the last tracker and heatmap polls started (ms).
+  private lastGithub: number | null = null
+  private lastActivity: number | null = null
+  // Open /api/events streams on this board.
+  private viewers = 0
   private timers: ReturnType<typeof setInterval>[] = []
   private closed = false
 
@@ -111,7 +124,6 @@ export class Board {
     const live = this.registry.live()
     return {
       repo: basename(repo.root),
-      boards: [],
       fetchedAt: pipeline.fetchedAt,
       rateLimit: pipeline.rateLimit,
       login,
@@ -168,6 +180,7 @@ export class Board {
 
   private async fetchGithub() {
     if (this.closed || this.now() < this.githubPausedUntil) return
+    this.lastGithub = this.now()
     const { hosts, config } = this.repo
     try {
       const [issues, prs] = await Promise.all([hosts.issues.listIssues(), hosts.code.listWorkPulls(config.branchPrefix)])
@@ -184,6 +197,7 @@ export class Board {
   async pollActivity() {
     if (this.closed || this.now() < Math.max(this.githubPausedUntil, this.activityPausedUntil)) return
     // A day of slack, since the page buckets by local day and the search date is UTC.
+    this.lastActivity = this.now()
     const since = new Date(this.now() - (ACTIVITY_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)
     try {
       this.activity = { prs: await this.repo.hosts.code.listMerged(since) }
@@ -206,13 +220,29 @@ export class Board {
     this.refresh()
   }
 
+  // An open page counts as a viewer; the first one polls at once when the last poll is older than a viewed board's interval.
+  setViewers(n: number) {
+    const was = this.viewers
+    this.viewers = Math.max(0, n)
+    if (was === 0 && this.viewers > 0 && !this.closed) this.tick()
+  }
+
+  getViewers(): number {
+    return this.viewers
+  }
+
+  // The polls that are due.
+  tick() {
+    const now = this.now()
+    if (pollDue(this.lastGithub, this.viewers, now)) void this.pollGithub()
+    if (pollDue(this.lastActivity, this.viewers, now)) void this.pollActivity()
+  }
+
   start() {
-    void this.pollGithub()
     void this.pollLocal()
-    void this.pollActivity()
+    this.tick()
     this.timers.push(
-      setInterval(() => void this.pollGithub(), GITHUB_POLL_MS),
-      setInterval(() => void this.pollActivity(), ACTIVITY_POLL_MS),
+      setInterval(() => this.tick(), TICK_MS),
       setInterval(() => void this.pollLocal(), LOCAL_POLL_MS),
     )
   }
