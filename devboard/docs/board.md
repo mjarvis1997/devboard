@@ -14,7 +14,12 @@ The board is a dashboard on your machine for the [ticket workflow](../../plugin/
 
 Waiting on you, Stations, and Sessions share the top row (60/20/20 on a laptop). Pipeline, Teammates, Recently completed, and Backlog fold behind the caret on their heading.
 
-- **Repo name and switcher**: the header shows the repo's name (the checkout's directory name) beside the devboard title. With other devboards running on this machine it is a menu of them, by name; picking one opens that board's main page in the same tab, on the host the page was opened on, so it works on localhost and over the tailnet. Otherwise plain text ([Several repos](server.md#several-repos)).
+- **URLs**: each repo's board is at `/<owner>/<repo>/` on your board server (`/local/<name>/` without a GitHub origin), its plan pages at `…/plan/<issue>` and the cat room at `…/pets`; `/` goes to the repo opened last ([Several repos](server.md#several-repos)).
+- **Repo name and switcher**: the header shows the repo's name (the checkout's directory name) beside the devboard title, as a menu of every repo on the board server, refreshed every 5 s from `/_devboard/repos`.
+  - The current repo has a ✓. Each repo with sessions wanting you (waiting on a permission or a question, or an idle plan session whose plan is done) has an amber count, and the button shows the total of the other repos'.
+  - A repo whose checkout is gone, or whose config fails to load, shows `gone` or `failed` in dim text, with the error as its tooltip.
+  - Picking a repo opens its board in the same tab, on the host the page was opened on, so it works on localhost and over the tailnet.
+  - **×** removes a repo from the board after a confirm: its polls stop and it is forgotten, but its sessions keep running. Removing the current one goes to `/`. `devboard start` in its checkout adds it back.
 - **Activity**: the grid icon at the top right, on the title's row, opens a heatmap of every PR merged into the repo in the last 30 days (work and any other branch), one square per local day, greener with more merges (0 / 1 / 2–3 / 4–5 / 6+). Hovering a square previews that day's PRs by title; clicking or tapping pins it.
 - **Cat room**: the cat-face icon beside Activity opens [`/pets`](cat-room.md).
 - **Waiting on you** (top, loudest): every plan ready to read, work review, and session waiting on a permission prompt or question, each with the link or place that resolves it. A work review is left out while its review session works on the PR (the card shows `reviewing`), and returns once the session goes idle.
@@ -82,11 +87,11 @@ The server derives each issue's stage from GitHub and this machine's sessions, w
 
 ### Polling
 
-- The server is `devboard start`, or `bun run start` in `devboard/`, on port `DEVBOARD_PORT`, else your [`port`](configuration.md#port) setting, on your `host` (`0.0.0.0` by default).
-- Polls GitHub every 60 s with one GraphQL request ([`pipeline.graphql`](../src/github/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only `branchPrefix` branches count.
+- The server is `devboard start`, or `bun run start` in `devboard/`, on port `DEVBOARD_PORT`, else your [`port`](configuration.md#port) setting, on your `host` (`0.0.0.0` by default); one server polls for every repo on it.
+- Polls GitHub every 60 s while the repo's page is open, else every 5 min ([Several repos](server.md#several-repos)), with one GraphQL request ([`pipeline.graphql`](../src/github/pipeline.graphql)): open issues, the 30 most recently updated closed issues, and the 50 most recently updated open, merged, or closed PRs, of which only `branchPrefix` branches count.
 - Stages are derived again on every 3 s local tick, so a plan written or ticked shows within seconds.
 - **Backlog**: open issues with no assignee are dropped from the stages first ([`onBoard`](../src/stage.ts)) and listed as `backlog` ([`backlogIssues`](../src/stage.ts): `{ id, title, url, labels, createdAt, updatedAt, commentCount, refined }`, `id` the [issue id](trackers.md#issue-ids) as on pipeline issues, most recently updated first). Assigning puts an issue in the lanes; closed issues stay whoever is assigned.
-- **Activity**: separately, every minute, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/github/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones.
+- **Activity**: separately, on the same schedule, it pages through a search for PRs merged in the last 31 days ([`activity.graphql`](../src/github/activity.graphql), [`activity.ts`](../src/activity.ts)) for the heatmap; the page buckets them by local day, so the extra day covers timezones.
 
 ### Stages
 

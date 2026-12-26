@@ -42,9 +42,9 @@ A profile picks the GitHub account sessions act as, per developer, and its runne
 
 To try a change to devboard itself before it is released, run a branch's board against any checkout. Reference: [previewing a branch](../../devboard/docs/install.md#previewing-a-branch).
 
-## Other boards
+## Several repos
 
-Each repo has its own board; when you run several, the repo name in the header is a menu of the others. Reference: [server](../../devboard/docs/server.md#several-repos).
+One board server serves every repo you run `devboard start` in, each at its own `/<owner>/<repo>/` URL. The repo name in the header is a menu of them, with a count of the sessions waiting on you in each, and removes a repo you no longer want. Reference: [server](../../devboard/docs/server.md#several-repos).
 
 ## Trackers
 

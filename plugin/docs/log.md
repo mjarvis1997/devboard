@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-26
+* **One board server**: [repo config](/repo-config.md) says one board server serves every repo the user starts, and that it refuses a second repo with the same `sessionPrefix`.
+
 ## 2026-12-25
 * **Skills link the conventions**: the skills keep their steps and commands and link [session conventions](/conventions.md) for the rules they share (preconditions, account and `main`, worktrees, claims, moments, commit messages, editing files, handing off) and [OKF](/okf.md#keeping-it-current) for docs upkeep, instead of restating them; `/devboard:setup` reads [setting up a repo](/setup.md) and [repo config](/repo-config.md) up front and links the other pages at the steps that use them.
 * **Setup pages merged**: [install and hooks](/install.md) takes in `hooks.md` and `antigravity.md`, [repo config and workflow settings](/repo-config.md) takes in `workflow-settings.md`, and the new [setting up a repo](/setup.md) replaces `setup-output.md` and `repo-settings.md`; all are tightened, as is [OKF docs bundles](/okf.md), and listed in the [index](/index.md). The bundle now has six pages; doctor's repo-settings hints, hook and template comments, and older log entries link the new pages.

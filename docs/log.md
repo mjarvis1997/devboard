@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-26
+* **One board server for every repo**: [features](/guides/features.md) describes Several repos, one server serving each repo you start under `/<owner>/<repo>/`, with the header switcher and its attention counts.
 * **devboard reference regrouped**: [purpose](/purpose.md), the [guides](/guides/setup.md) ([daily usage](/guides/daily-usage.md), [features](/guides/features.md), [GitHub account and settings](/guides/github.md)) and [development](/dev/claude-github.md) pages are tightened and link the 8 regrouped devboard reference pages; the [index](/index.md) no longer says one page per topic.
 
 ## 2026-12-25
