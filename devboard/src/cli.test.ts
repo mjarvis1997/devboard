@@ -73,6 +73,7 @@ function stub(
     configFile: () => '/r/devboard.json',
     git: async () => { throw new Error('not in this test') },
     boardPort: () => undefined,
+    repoKey: () => 'o/r',
     notifyBoard: async () => { throw new Error('not in this test') },
     files: () => ({
       committed: '/r/devboard.json',
@@ -89,13 +90,13 @@ function stub(
 
 describe('linkLine', () => {
   test('the board URLs with the issue in the hash; remote only with a base URL', () => {
-    expect(linkLine('7', 4300, 'http://mac.tail.ts.net')).toBe('local=http://localhost:4300/#7 remote=http://mac.tail.ts.net:4300/#7')
-    expect(linkLine('7', 4300, 'https://box.example.ts.net')).toBe('local=http://localhost:4300/#7 remote=https://box.example.ts.net:4300/#7')
-    expect(linkLine('7', 4301, null)).toBe('local=http://localhost:4301/#7')
-    expect(linkLine('ENG-45', 4301, null)).toBe('local=http://localhost:4301/#ENG-45')
+    expect(linkLine('7', 4300, 'http://mac.tail.ts.net', 'o/r')).toBe('local=http://localhost:4300/o/r/#7 remote=http://mac.tail.ts.net:4300/o/r/#7')
+    expect(linkLine('7', 4300, 'https://box.example.ts.net', 'o/r')).toBe('local=http://localhost:4300/o/r/#7 remote=https://box.example.ts.net:4300/o/r/#7')
+    expect(linkLine('7', 4301, null, 'local/repo')).toBe('local=http://localhost:4301/local/repo/#7')
+    expect(linkLine('ENG-45', 4301, null, 'o/r')).toBe('local=http://localhost:4301/o/r/#ENG-45')
   })
   test('with plan, the plan page', () => {
-    expect(linkLine('7', 4300, 'http://mac.tail.ts.net', true)).toBe('local=http://localhost:4300/plan/7 remote=http://mac.tail.ts.net:4300/plan/7')
+    expect(linkLine('7', 4300, 'http://mac.tail.ts.net', 'o/r', true)).toBe('local=http://localhost:4300/o/r/plan/7 remote=http://mac.tail.ts.net:4300/o/r/plan/7')
   })
 })
 
@@ -217,7 +218,7 @@ describe('cli helpers', () => {
     expect(told).toEqual([])
     s.deps.boardPort = () => '20100'
     expect(await cli(['track', 'work-ready', '56'], s.deps)).toBe(0)
-    expect(told).toEqual([['20100', 'work-ready', '56']])
+    expect(told).toEqual([['20100', 'o/r', 'work-ready', '56']])
     expect(s.out).toEqual(['#56 review started (autoReview once)'])
     s.deps.notifyBoard = async () => null
     expect(await cli(['track', 'work-ready', '56'], s.deps)).toBe(0)
@@ -235,14 +236,14 @@ describe('cli helpers', () => {
       },
     })
     try {
-      expect(await notifyBoard(String(board.port), 'work-ready', '56')).toBe('started')
-      expect(got).toEqual([['/api/moment', 'application/json', { moment: 'work-ready', issue: '56' }]])
-      expect(await notifyBoard(String(board.port), 'work-ready', '56')).toBeNull()
+      expect(await notifyBoard(String(board.port), 'o/r', 'work-ready', '56')).toBe('started')
+      expect(got).toEqual([['/o/r/api/moment', 'application/json', { moment: 'work-ready', issue: '56' }]])
+      expect(await notifyBoard(String(board.port), 'o/r', 'work-ready', '56')).toBeNull()
     } finally {
       board.stop(true)
     }
     // A port nothing listens on: refused at once.
-    expect(await notifyBoard('1', 'work-ready', '56', 500)).toBeNull()
+    expect(await notifyBoard('1', 'o/r', 'work-ready', '56', 500)).toBeNull()
   })
 
   test('track with an unknown moment exits 1 listing the moments', async () => {
@@ -346,7 +347,7 @@ describe('cli helpers', () => {
   })
 
   test('the board commands need a config: setupConfig\'s error, exit 1', async () => {
-    for (const args of [['stop'], ['serving'], ['link', '7']]) {
+    for (const args of [['serving'], ['link', '7']]) {
       const s = stub()
       s.deps.setupConfig = () => {
         throw new NoConfigError('no devboard.json in /r; run devboard init')
@@ -354,6 +355,17 @@ describe('cli helpers', () => {
       expect(await cli(args, s.deps)).toBe(1)
       expect(s.err).toEqual(['no devboard.json in /r; run devboard init'])
     }
+  })
+
+  test('stop needs no config: the server is every repo\'s; a config only names a pre-0.51 board\'s session', async () => {
+    const s = stub()
+    const got: unknown[] = []
+    s.deps.stop = async (c) => (got.push(c?.sessionPrefix ?? null), { line: 'Stopped devboard on port 1', code: 0 })
+    s.deps.config = () => {
+      throw new NoConfigError('no devboard.json')
+    }
+    expect(await cli(['stop'], s.deps)).toBe(0)
+    expect(got).toEqual([null])
   })
 
   test('config with no file names the defaults', async () => {

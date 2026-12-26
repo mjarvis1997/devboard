@@ -34,7 +34,7 @@ const GH: Record<string, string> = {
 
 const PROFILE = { name: 'work', envFile: '/h/work.env', secrets: 'op' as const, runners: { claude: { type: 'claude', args: [] } }, defaultRunner: 'claude', stages: {}, autoReview: 'off' as const }
 
-function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown>; committed?: boolean; ignored?: boolean; listening?: boolean; owner?: string } = {}): DoctorDeps {
+function deps(over: { files?: Record<string, string | null>; user?: Record<string, string | null>; gh?: Record<string, string | null>; env?: Record<string, string>; profile?: DoctorDeps['profile']; pluginDir?: string | null; old?: DoctorDeps['home']['old']; raw?: Record<string, unknown>; committed?: boolean; ignored?: boolean; server?: Awaited<ReturnType<DoctorDeps['server']>> } = {}): DoctorDeps {
   const files = { ...FILES, ...over.files }
   const user = { ...USER_FILES, ...over.user }
   const gh = { ...GH, ...over.gh }
@@ -45,9 +45,8 @@ function deps(over: { files?: Record<string, string | null>; user?: Record<strin
     has: () => true,
     read: (p) => files[p] ?? null,
     readUser: (p) => user[p] ?? null,
-    listening: async () => over.listening ?? false,
     port: { port: 20000, from: '/h/.devboard/settings.json', host: '0.0.0.0' },
-    owner: () => (over.owner ? { name: 'x', port: 20000, pid: 1, root: over.owner } : null),
+    server: async () => over.server ?? { state: 'none' },
     home: { dir: '/h/.devboard', old: over.old ?? { config: null, plans: null } },
     pluginDir: over.pluginDir === undefined ? '/pkg/plugin' : over.pluginDir,
     configFile: { path: '/r/devboard.json', raw: over.raw ?? defaultConfig('Board'), committed: over.committed ?? true },
@@ -206,11 +205,11 @@ describe('doctor', () => {
     expect((await doctor(c, deps())).filter((r) => r.group === 'optional').map((r) => r.name)).toEqual(['servers: bin/dev/dev-stack.sh', 'test DB', 'OKF docs bundle', 'main ruleset', 'bot-branches ruleset', 'delete branch on merge'])
   })
 
-  test('the port line names its source and the preview port; another checkout on it is info', async () => {
+  test('the port line names its source, the preview port, and the server on it; something else on it is info', async () => {
     const port = async (over: Parameters<typeof deps>[0]) => (await doctor(c, deps(over))).filter((r) => r.name.startsWith('devboard port'))
     expect(await port({})).toEqual([{ name: 'devboard port', status: 'ok', group: 'required', detail: '20000 from /h/.devboard/settings.json, previews on 20001, on 0.0.0.0 (free)' }])
-    expect((await port({ listening: true, owner: '/r' })).map((r) => r.detail)).toEqual(['20000 from /h/.devboard/settings.json, previews on 20001, on 0.0.0.0 (a devboard is serving)'])
-    expect((await port({ listening: true, owner: '/code/other' }))[1]).toMatchObject({ name: 'devboard port in use', status: 'info', detail: 'by the board for /code/other' })
+    expect((await port({ server: { state: 'server', profile: 'work', joined: 2 } })).map((r) => r.detail)).toEqual(['20000 from /h/.devboard/settings.json, previews on 20001, on 0.0.0.0 (the board server, as profile work, with 2 repos)'])
+    expect((await port({ server: { state: 'foreign' } }))[1]).toMatchObject({ name: 'devboard port in use', status: 'info', detail: 'by something that is not a devboard server' })
   })
 
   test('the config line names the file, and the keys it does not state', async () => {

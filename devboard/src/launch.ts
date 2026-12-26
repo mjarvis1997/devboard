@@ -143,14 +143,15 @@ const SKILLS: Record<Verb, string> = { plan: 'p', work: 'work', serve: 'serve', 
 // What the launcher reads from devboard.json and the board's profile, passed in its environment; with a launch,
 // also the stage's runner's command (bundled plugin first, so every session has the skills and hooks) and its prompt.
 // A free launch names its runner and has no prompt.
-export function launcherEnv(repo: Pick<Repo, 'root' | 'config'>, launch: { verb: Verb; issue: IssueId } | { free: string; runner: NamedRunner } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
+export function launcherEnv(repo: Pick<Repo, 'key' | 'root' | 'config'>, launch: { verb: Verb; issue: IssueId } | { free: string; runner: NamedRunner } | null, profile: Profile | null = activeProfile(), plugin: string | null = pluginDir()): Record<string, string> {
   const c = repo.config
   const env: Record<string, string> = {
     DEVBOARD_ROOT: repo.root,
     DEVBOARD_PREFIX: c.sessionPrefix,
     DEVBOARD_ENV_FILE: profile?.envFile ?? '',
-    // The sessions' hooks post here, so they reach this board and not another repo's.
+    // The sessions' hooks post to this server, at this repo's prefix.
     DEVBOARD_PORT: String(dashboardPort()),
+    DEVBOARD_REPO: repo.key,
   }
   if (!launch) return env
   const free = 'free' in launch
