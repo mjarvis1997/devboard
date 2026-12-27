@@ -1,5 +1,8 @@
 # Documentation Update Log
 
+## 2026-12-27
+* **Finished sessions close by themselves**: a running board ends a refine, plan, work or review session once its skill is done ([States](/sessions.md#states), [Polling](/server.md#several-repos)), retrying a failed close on the next poll; the switcher's `attention` counts waiting sessions only, and the idle-review replace now covers a review not yet closed.
+
 ## 2026-12-26
 * **Repos that aren't up**: a `gone` or `failed` repo is no link in the [switcher](/board.md#the-page), its page redirects to `/`, and another checkout of it can take its place ([Several repos](/server.md#several-repos)); [start](/cli.md#start) reports a new server's refusal at once, and names `DEVBOARD_PROFILE` for a server on another profile.
 * **One server for every repo**: [Several repos](/server.md#several-repos) replaces Other boards: each joined repo under `/<owner>/<repo>/` with its own `Repo` and `Board`, the joined list in `~/.devboard/joined/<port>.json`, the `/_devboard` API, unprefixed hooks routed by `cwd`, and a 5-minute poll for repos with no open page. [start, rc and stop](/cli.md#start) start the server or join it, refuse another profile's server, and stop every repo; [link](/cli.md#link), [track](/trackers.md#tracker) and the [session hook](/sessions.md#session-hooks) carry the repo prefix (`DEVBOARD_REPO`); the [switcher](/board.md#the-page) lists the joined repos with attention counts and removes them; [Upgrading](/install.md#upgrading) has the 0.51 row (run `devboard stop` once); [port](/configuration.md#port), [Shared machine](/configuration.md#shared-machine), [Polling](/board.md#polling), [preview](/install.md#previewing-a-branch) and [doctor](/cli.md#doctor) follow.
