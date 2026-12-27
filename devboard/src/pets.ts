@@ -66,9 +66,9 @@ export const ZONE_FOR_STAGE: Partial<Record<Stage, Zone>> = {
 
 export const ZONES: Zone[] = ['backlog', 'bed', 'mirror', 'map', 'door', 'desk']
 
-export type Need = 'food' | 'water' | 'hungry' | 'play' | 'pets'
+export type Need = 'food' | 'water' | 'hungry' | 'play'
 
-const NEED_ORDER: Need[] = ['food', 'water', 'hungry', 'play', 'pets']
+const NEED_ORDER: Need[] = ['food', 'water', 'hungry', 'play']
 
 // An idle session left waiting for input this long makes its cat hungry.
 export const HUNGRY_AFTER_MS = 5 * 60_000
@@ -82,7 +82,8 @@ export interface IssueNeed {
 function sessionNeed(s: Session, issue: BoardIssue | undefined, now: number): Need | null {
   if (s.state === 'waiting') return s.waitingOn === 'question' ? 'water' : 'food'
   if (s.state !== 'idle') return null
-  if (finished(s, issue)) return 'pets'
+  // The board is closing it.
+  if (finished(s, issue)) return null
   return now - Date.parse(s.lastEventAt) > HUNGRY_AFTER_MS ? 'hungry' : 'play'
 }
 

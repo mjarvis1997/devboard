@@ -197,10 +197,10 @@ describe('needs', () => {
     expect(issueNeed(todo, [session('plan', 1, { state: 'ended', waitingOn: 'permission' })])).toBeNull()
   })
 
-  test('an idle plan session wants to play before plan review and pets after', () => {
+  test('an idle plan session wants to play before plan review and needs nothing after, as the board closes it', () => {
     const idle = [session('plan', 1, { state: 'idle' })]
     expect(issueNeed(issue(1, 'planning'), idle)?.need).toBe('play')
-    expect(issueNeed(issue(1, 'plan_review'), idle)?.need).toBe('pets')
+    expect(issueNeed(issue(1, 'plan_review'), idle)).toBeNull()
   })
 
   test('an idle serve session wants to play: the branch is up to try', () => {
@@ -220,7 +220,7 @@ describe('needs', () => {
     const idle = [session('work', 1, { state: 'idle', lastEventAt: new Date(at).toISOString() })]
     expect(issueNeed(issue(1, 'working'), idle, at + HUNGRY_AFTER_MS)?.need).toBe('play')
     expect(issueNeed(issue(1, 'working'), idle, at + HUNGRY_AFTER_MS + 1)?.need).toBe('hungry')
-    expect(issueNeed(issue(1, 'plan_review'), [session('plan', 1, { state: 'idle', lastEventAt: idle[0].lastEventAt })], at + HUNGRY_AFTER_MS + 1)?.need).toBe('pets')
+    expect(issueNeed(issue(1, 'plan_review'), [session('plan', 1, { state: 'idle', lastEventAt: idle[0].lastEventAt })], at + HUNGRY_AFTER_MS + 1)).toBeNull()
   })
 })
 

@@ -39,7 +39,7 @@ The workflow behind these buttons: [the plugin's workflow](../../plugin/docs/wor
 
 ## Closing sessions
 
-When a session's work shows on GitHub, it reads **finished: close it**. **Close** ends only the Claude process; the PR, issue and transcript stay. Leaving it open allows follow-ups but blocks starting the same skill on that issue again.
+When a session's work shows on GitHub, the board closes it. That ends only the Claude process; the PR, issue and transcript stay, and the same skill can be started again on that issue right away.
 
 ## Upgrading
 

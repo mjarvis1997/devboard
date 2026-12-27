@@ -24,7 +24,7 @@ tags: [devboard, pets, ui]
 | Plan ready, Work review | Door | waits by the door (on you) |
 | Working | Desk | types on the laptop |
 
-- A To Do cat goes to the mirror while its refine session is starting, running, waiting, idle, or finished but open, and walks back to bed once the session ends.
+- A To Do cat goes to the mirror while its refine session is starting, running, waiting, or idle, and walks back to bed once the session ends.
 - Cats are low-poly figures that walk or hop to a new spot when the stage changes, and pop in or out when they appear or leave.
 - Teammates' open issues nap in the rose teammates' bed beside the lavender To Do bed, whatever their stage.
 - A cat's coat and name come from a hash of the issue id (a GitHub issue's number itself), so it looks the same on every device and after a reload.
@@ -39,7 +39,6 @@ From the issue's most urgent live session (refine, plan, work, or serve):
 | question | **water** |
 | idle, waiting for input, or serving a branch to try | **yarn** (play) |
 | idle for over 5 minutes (so the page meows again) | **drumstick** (hungry) |
-| finished, to close | **heart** (pets) |
 
 - With no session need, a cat whose plan or work review waits on you is bored and shows **yarn** too. `starting` and `running` sessions need nothing, and a cat whose session is busy is never bored.
 - In the board's status-light colours: a need shows its emoji in an amber thought bubble over an amber ring; a starting or running session gets an emerald ring.
@@ -65,7 +64,7 @@ From the issue's most urgent live session (refine, plan, work, or serve):
   - Clicking it opens the full list, grouped by owner, with the main page's links to resolve each row.
 - **Session servers**: each Claude session is a big server along the left wall, live ones first (a row on the floor, then a row stacked on top, eight at most).
   - Light strips, floor glow, and screen face use the status-light colours: green and steaming while starting or running, yellow when waiting or idle (it needs you), dark once ended.
-  - The screen names its verb and issue; hovering previews its session card and clicking pins it, like a cat's: the session's name, issue, state in the same colours with its last event, and, like a row of the main page's Sessions list, **Join** (greyed out, with the reason in its tooltip, while a live session has no Remote Control URL yet; a [branch preview](install.md#previewing-a-branch) never gets one, since its hooks go to your own board) and **Stop** (**Close** once its skill is done; **Stop serving** for a serve).
+  - The screen names its verb and issue; hovering previews its session card and clicking pins it, like a cat's: the session's name, issue, state in the same colours with its last event, and, like a row of the main page's Sessions list, **Join** (greyed out, with the reason in its tooltip, while a live session has no Remote Control URL yet; a [branch preview](install.md#previewing-a-branch) never gets one, since its hooks go to your own board) and **Stop** (**Stop serving** for a serve).
   - Clicking a server also rings its issue's cat.
 
 ## Alerts

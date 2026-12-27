@@ -32,7 +32,7 @@ Shared resources a repo's scripts lock, such as the test database and dev server
 
 ## Sessions and Join
 
-Every button starts a skill in its own tmux session. The board follows each through the plugin's hooks, shows whether it is working, waiting or finished, and **Join** opens it in the Claude app. Reference: [sessions](../../devboard/docs/sessions.md).
+Every button starts a skill in its own tmux session. The board follows each through the plugin's hooks, shows whether it is working or waiting, closes it once its skill is done, and **Join** opens it in the Claude app. Reference: [sessions](../../devboard/docs/sessions.md).
 
 ## Profiles and runners
 

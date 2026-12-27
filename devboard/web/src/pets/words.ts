@@ -23,5 +23,4 @@ export const NEED_TEXT: Record<Need, string> = {
   water: 'Thirsty: a question is waiting',
   hungry: 'Hungry: idle over 5 min, waiting for you',
   play: 'Wants to play: idle, waiting for you',
-  pets: 'Wants pets: finished, close the session',
 }

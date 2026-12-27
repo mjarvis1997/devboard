@@ -280,7 +280,7 @@ function Sessions({ board }: { board: Snapshot }) {
                 </span>
               </div>
               <Actions
-                actions={sessionActions(s, issue, board.sessionPrefix)}
+                actions={sessionActions(s, board.sessionPrefix)}
                 lead={joinable(s, board.runners) ? <JoinButton session={s} /> : undefined}
               />
             </li>
