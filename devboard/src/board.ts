@@ -6,7 +6,8 @@ import { basename, join } from 'node:path'
 import { ACTIVITY_DAYS, type MergedPr } from './activity'
 import { pauseUntil } from './backoff'
 import { HostError } from './hosts'
-import { tmuxSessions } from './launch'
+import { finished } from './finished'
+import { stop, tmuxSessions, type Verb } from './launch'
 import { pidAlive, readStations } from './locks'
 import { readPlan } from './plans'
 import { isRefined } from './refined'
@@ -56,12 +57,15 @@ function retrying(e: unknown, until: number): string {
 export interface BoardOptions {
   login: string | null
   now?: () => number
+  // Ends a finished session; defaults to the launcher's stop, as the page's Stop does.
+  closeSession?: (s: Session) => Promise<void>
 }
 
 export class Board {
   readonly registry: Registry
   readonly login: string | null
   private readonly now: () => number
+  private readonly closeSession: (s: Session) => Promise<void>
   // The last good poll's raw issues and PRs; stages are derived in build(), so plan ticks show on the local tick.
   private pipeline: { fetchedAt: string | null; rateLimit: RateLimit | null; issues: Issue[]; prs: Pull[]; error?: string } = { fetchedAt: null, rateLimit: null, issues: [], prs: [] }
   private stations: Stations
@@ -82,6 +86,10 @@ export class Board {
   private viewers = 0
   private timers: ReturnType<typeof setInterval>[] = []
   private closed = false
+  // Finished sessions close only after start(), so Boards built in tests never stop anything.
+  private started = false
+  // Sessions whose close is under way, so a refresh during it does not stop them again.
+  private readonly closing = new Set<string>()
 
   constructor(
     readonly repo: Repo,
@@ -89,6 +97,10 @@ export class Board {
   ) {
     this.login = opts.login
     this.now = opts.now ?? Date.now
+    this.closeSession = opts.closeSession ?? (async (s) => {
+      await stop(this.repo, s.verb as Verb, s.issue!)
+      await this.pollLocal()
+    })
     this.registry = new Registry({ file: join(repo.stateDir, 'devboard-sessions.json'), prefix: repo.config.sessionPrefix })
     this.stations = this.readStations()
     this.snapshot = this.build()
@@ -153,10 +165,24 @@ export class Board {
   // Rebuild from the current sources and push to subscribers if anything changed.
   refresh() {
     this.snapshot = this.build()
+    this.autoClose()
     const key = JSON.stringify({ ...this.snapshot, fetchedAt: null })
     if (key === this.lastKey) return
     this.lastKey = key
     for (const fn of this.listeners) fn(this.snapshot)
+  }
+
+  // Ends each session whose skill is done (docs/sessions.md#states); a failed close is retried on the next refresh.
+  private autoClose() {
+    if (!this.started || this.closed) return
+    for (const s of this.registry.live()) {
+      if (s.issue === null || this.closing.has(s.name)) continue
+      if (!finished(s, this.snapshot.issues.find((i) => i.id === s.issue))) continue
+      this.closing.add(s.name)
+      void this.closeSession(s)
+        .catch((e) => console.error(`${this.repo.key}: could not close ${s.name}: ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => this.closing.delete(s.name))
+    }
   }
 
   // Pause GitHub calls until the budget resets when it is spent, else for the backoff; returns the error to show.
@@ -239,6 +265,7 @@ export class Board {
   }
 
   start() {
+    this.started = true
     void this.pollLocal()
     this.tick()
     this.timers.push(
@@ -250,6 +277,7 @@ export class Board {
   // Stops its polls and drops its listeners; its sessions keep running.
   close() {
     this.closed = true
+    this.started = false
     for (const t of this.timers) clearInterval(t)
     this.timers = []
     this.listeners.clear()

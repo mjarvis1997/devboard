@@ -6,6 +6,7 @@ import { Board, pollDue, UNVIEWED_POLL_MS, VIEWED_POLL_MS } from './board'
 import { config, forbidSingletons } from './config'
 import type { CodeHost, IssueTracker } from './hosts'
 import type { Repo } from './repo'
+import type { Session } from './sessions'
 import type { Issue } from './stage'
 
 // Read before forbidSingletons.
@@ -63,6 +64,68 @@ describe('Board', () => {
     a.refresh()
     expect(a.getSnapshot().sessions.map((s) => s.name)).toEqual(['td-work-5'])
     expect(b.getSnapshot().sessions).toEqual([])
+  })
+})
+
+describe('auto-close', () => {
+  beforeAll(() => forbidSingletons())
+  afterAll(() => forbidSingletons(false))
+
+  // A board whose closes are recorded (or fail while fail.on is set); started marks it as start() would, without its timers.
+  function closingBoard(key: string, started = true) {
+    const closed: string[] = []
+    const fail = { on: false }
+    const b = new Board(repo(key, key.replace('/', ''), [issue(7)]).repo, {
+      login: 'me',
+      closeSession: async (s: Session) => {
+        closed.push(s.name)
+        if (fail.on) throw new Error('tmux gone')
+      },
+    })
+    if (started) (b as unknown as { started: boolean }).started = true
+    return { b, closed, fail }
+  }
+
+  test('an idle review closes once after start(), however often the board refreshes', async () => {
+    const { b, closed } = closingBoard('o/g')
+    await b.pollGithub()
+    b.registry.hook('Stop', '7', 'review', {})
+    b.refresh()
+    b.refresh()
+    await Bun.sleep(0)
+    expect(closed).toEqual(['og-review-7'])
+  })
+
+  test('a board that was never started closes nothing', async () => {
+    const { b, closed } = closingBoard('o/h', false)
+    b.registry.hook('Stop', '7', 'review', {})
+    b.refresh()
+    await Bun.sleep(0)
+    expect(closed).toEqual([])
+  })
+
+  test('running and waiting sessions, and an idle plan whose issue has no plan yet, stay open', async () => {
+    const { b, closed } = closingBoard('o/i')
+    await b.pollGithub()
+    b.registry.hook('PostToolUse', '7', 'review', {})
+    b.registry.hook('PermissionRequest', '7', 'refine', {})
+    b.registry.hook('Stop', '7', 'plan', {})
+    b.refresh()
+    await Bun.sleep(0)
+    expect(b.getSnapshot().issues.find((i) => i.id === '7')?.stage).not.toBe('plan_review')
+    expect(closed).toEqual([])
+  })
+
+  test('a failed close is tried again on the next refresh', async () => {
+    const { b, closed, fail } = closingBoard('o/j')
+    fail.on = true
+    b.registry.hook('Stop', '7', 'review', {})
+    b.refresh()
+    await Bun.sleep(0)
+    fail.on = false
+    b.refresh()
+    await Bun.sleep(0)
+    expect(closed).toEqual(['oj-review-7', 'oj-review-7'])
   })
 })
 

@@ -39,14 +39,14 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 | `idle` | the turn finished (`Stop`); see below |
 | `ended` | the session exited or its tmux session is gone; listed for 10 minutes |
 
-An `idle` session shows **finished: close it** with a `Close` button once the skill's work shows on GitHub, else **idle: waiting for input** (waiting for you to type; always so for a free session, which has no skill to finish):
+An `idle` session is finished once the skill's work shows on GitHub, else it shows **idle: waiting for input** (waiting for you to type; always so for a free session or a serve, which have no skill to finish). A session is finished when its skill is:
 
 - plan → plan ready or later, i.e. the plan file was written after the session started;
 - work → work review or later;
 - refine → the issue closed (split or not planned) or changed on GitHub after the session started (body rewritten or questions commented);
 - review → as soon as it is idle, since it runs one turn: idle means it posted its review or gave up.
 
-A finished session is left running so you can read or follow up, and closed with one click.
+A running board closes a finished session by itself ([`src/finished.ts`](../src/finished.ts)): it ends the Claude process and its tmux session, as Stop does, so the same skill can be launched on the issue again at once. A close that fails is logged and tried again on the next local poll.
 
 ## Session hooks
 
