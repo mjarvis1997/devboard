@@ -99,7 +99,7 @@ export function rng(seed: number): () => number {
   }
 }
 
-const NEED_GLYPH: Record<Need, string> = { food: '🐟', water: '💧', hungry: '🍗', play: '🧶', pets: '💗' }
+const NEED_GLYPH: Record<Need, string> = { food: '🐟', water: '💧', hungry: '🍗', play: '🧶' }
 // The board's status lights: amber when a session waits on you, emerald while one is running.
 export const LIGHT = { waiting: '#fbbf24', active: '#34d399' }
 

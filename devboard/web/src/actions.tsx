@@ -27,21 +27,20 @@ export const STOP_SERVING: Action = {
   hint: 'Take the dev servers down, end the serve session, and remove its worktree',
   danger: true,
 }
-export const CLOSE_HINT = 'The skill is done: end the idle session and close its tmux window'
 
 export function sessionLabel(s: Session, issue: BoardIssue | undefined, servingIssue: IssueId | null): string {
   if (s.verb === 'serve' && s.state !== 'ended') {
     if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
     return s.issue !== null && servingIssue === s.issue && s.state === 'idle' ? `serving ${issueRef(s.issue)}` : 'starting the dev servers'
   }
-  if (finished(s, issue)) return 'finished: close it'
+  if (finished(s, issue)) return 'finished: closing'
   if (s.state === 'waiting') return `waiting: ${s.waitingOn}`
   if (s.state === 'idle') return 'idle: waiting for input'
   return s.state
 }
 
-// Yellow when the session needs a human: a prompt, a question, or an idle turn (finished, waiting
-// for input, or serving a branch for you to try).
+// Yellow when the session needs a human: a prompt, a question, or an idle turn (waiting for input, or serving a branch
+// for you to try); a finished one shows so only until the board closes it.
 export function sessionTone(s: Session): string {
   if (s.state === 'ended') return 'text-zinc-500'
   if (s.state === 'waiting' || s.state === 'idle') return 'text-amber-300'
@@ -59,11 +58,11 @@ export function stopAction(s: Session, prefix: string): Action | null {
   return { label: 'Stop', path: '/api/stop', body: { verb: s.verb, issue: s.issue }, hint: STOP_HINT, danger: true }
 }
 
-// A session's own stop, or Close once its skill is done: the main page's Sessions list and a cat-room server card.
-export function sessionActions(s: Session, issue: BoardIssue | undefined, prefix: string): Action[] {
+// A session's own stop: the main page's Sessions list and a cat-room server card.
+export function sessionActions(s: Session, prefix: string): Action[] {
   const stop = s.state !== 'ended' ? stopAction(s, prefix) : null
   if (!stop) return []
-  return [finished(s, issue) ? { ...stop, label: 'Close', hint: CLOSE_HINT, danger: false } : stop]
+  return [stop]
 }
 
 // `canServe`: devboard.json has a dev-servers station, without which there is no Serve or Stop serving.
@@ -90,7 +89,7 @@ export function cardActions(issue: BoardIssue, live: Session[], servingIssue: Is
   if (serving) actions.push(STOP_SERVING)
   for (const s of live) {
     const stop = s.verb === 'serve' || s.verb === FREE_VERB ? null : stopAction(s, '')
-    if (stop) actions.push({ ...stop, ...(finished(s, issue) ? { label: `Close ${s.verb}`, hint: CLOSE_HINT, danger: false } : { label: `Stop ${s.verb}` }) })
+    if (stop) actions.push({ ...stop, label: `Stop ${s.verb}` })
   }
   // A teammate's issue is theirs to launch; the server would refuse it as claimed anyway.
   return issue.teammate ? actions.filter((a) => a.path !== '/api/launch') : actions

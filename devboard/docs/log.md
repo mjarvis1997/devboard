@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-27
+* **No more Close**: the [board](/board.md#happy-path) and [cat room](/cat-room.md) drop **finished: close it**, the **Close** button and the heart (pets) need; a finished session reads **finished: closing** ([States](/sessions.md#states)) until the board ends it, and [Upgrading](/install.md#upgrading) has the 0.52 row.
 * **Finished sessions close by themselves**: a running board ends a refine, plan, work or review session once its skill is done ([States](/sessions.md#states), [Polling](/server.md#several-repos)), retrying a failed close on the next poll; the switcher's `attention` counts waiting sessions only, and the idle-review replace now covers a review not yet closed.
 
 ## 2026-12-26

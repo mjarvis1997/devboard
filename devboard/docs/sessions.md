@@ -15,7 +15,7 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 - Keyed by tmux session name; reconciled with `tmux list-sessions` every 3 s.
 - Hook requests without `X-Devboard-Verb` or `X-Devboard-Issue` (your own sessions) are ignored.
 - A [free session](#free-sessions)'s hooks (`X-Devboard-Verb: session`) update `<prefix>-session-<n>`, which carries no issue (`issue: null`), so it is never tied to issue `n`.
-- Saved to `~/.devboard/sessions/<owner>/<repo>/devboard-sessions.json`, keyed by the origin like [plans](trackers.md#plans), so a restart keeps each session's last hook state (a finished plan stays `idle`).
+- Saved to `~/.devboard/sessions/<owner>/<repo>/devboard-sessions.json`, keyed by the origin like [plans](trackers.md#plans), so a restart keeps each session's last hook state (a finished plan stays `idle` until the restarted board closes it).
 - Saved sessions whose tmux session is gone are marked `ended`; a `<prefix>-*` tmux session the file doesn't know (launched by hand) is adopted as `running`.
 - A hook fired while the server is down is missed until the session's next event.
 - Each session records its [runner](#runners) type (`runner`, from the launch, then each hook's `X-Devboard-Runner`), which turns hook events into states and gives its Join link (`joinUrl`), null for a runner with none.
@@ -39,7 +39,7 @@ The server keeps a registry of the sessions it launched, fed by the plugin's [se
 | `idle` | the turn finished (`Stop`); see below |
 | `ended` | the session exited or its tmux session is gone; listed for 10 minutes |
 
-An `idle` session is finished once the skill's work shows on GitHub, else it shows **idle: waiting for input** (waiting for you to type; always so for a free session or a serve, which have no skill to finish). A session is finished when its skill is:
+An `idle` session is finished once the skill's work shows on GitHub, and shows **finished: closing** until the board has closed it; else it shows **idle: waiting for input** (waiting for you to type; always so for a free session or a serve, which have no skill to finish). A session is finished when its skill is:
 
 - plan → plan ready or later, i.e. the plan file was written after the session started;
 - work → work review or later;

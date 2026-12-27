@@ -10,7 +10,6 @@ const NEED_WORDS: Record<Need, string> = {
   water: 'is thirsty: a question is waiting',
   hungry: 'is hungry: idle over 5 min, waiting for your input',
   play: 'wants to play: waiting for your input',
-  pets: 'wants pets: finished, close it',
 }
 
 // Notifications need a secure context, which over the tailnet's plain http means localhost only.

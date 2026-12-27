@@ -49,7 +49,7 @@ interface Sound {
 
 const newSounds = (): Record<SoundSpot, Sound> => ({ desk: new Typing(), mirror: new Purr(), map: new Paper(), post: new Scratch(), tree: new Hum() })
 
-const NEED_ICON: Record<Need, string> = { food: '🐟', water: '💧', hungry: '🍗', play: '🧶', pets: '💗' }
+const NEED_ICON: Record<Need, string> = { food: '🐟', water: '💧', hungry: '🍗', play: '🧶' }
 
 // The basket opens the PR heatmap; its sleeping cats have no cards, as too many sit too close to hover one by one.
 const BASKET = 'basket'
@@ -150,7 +150,7 @@ function ServerCard({ session: s, board }: { session: Session; board: Snapshot }
           · {s.lastEvent ?? 'no events yet'} {ago(s.lastEventAt)}
         </span>
       </p>
-      <Actions key={s.name} actions={sessionActions(s, issue, board.sessionPrefix)} lead={s.state !== 'ended' ? <JoinButton session={s} /> : undefined} />
+      <Actions key={s.name} actions={sessionActions(s, board.sessionPrefix)} lead={s.state !== 'ended' ? <JoinButton session={s} /> : undefined} />
     </>
   )
 }
